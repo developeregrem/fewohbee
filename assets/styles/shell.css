@@ -267,8 +267,11 @@
    N px wide, an element with app-more-until-N (a tile, a section of the sheet, "More") only below.
    N comes from _app_nav.html.twig in 20 px steps. app-more-active-until-N takes the mark off
    "More" from where the current page stands in the bar itself. Above all, the slots share the width equally;
-   from 600 px a slot keeps at least the width of its name, which the steps leave room for. */
-@media (min-width: 600px) {
+   from 400 px, the first step, a slot keeps at least the width of its name, which the steps leave
+   room for. Below, the bar holds only the tabs and "More", which share it even on the narrowest
+   phone; a page beside them needs 8 + 6 * 70 px at least (cut off between 520 and 560 px while
+   this began at 600 px: "Housekeeping" got the equal share of 76 px). */
+@media (min-width: 400px) {
     .app-bottomnav-item {
         min-width: auto;
     }
