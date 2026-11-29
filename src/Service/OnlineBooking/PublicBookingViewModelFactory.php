@@ -11,6 +11,7 @@ use App\Exception\PublicBookingException;
 use App\Repository\GuestCategoryRepository;
 use App\Service\Localization\ContentTranslator;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Intl\Countries;
 
@@ -33,6 +34,7 @@ class PublicBookingViewModelFactory
         private readonly PublicBookingRequestMapper $requestMapper,
         private readonly GuestCategoryRepository $guestCategoryRepository,
         private readonly LoggerInterface $logger,
+        private readonly ClockInterface $clock,
         private readonly ?ContentTranslator $contentTranslator = null,
     ) {
     }
@@ -76,6 +78,8 @@ class PublicBookingViewModelFactory
         bool $embed,
         ?string $errorMessage,
     ): array {
+        $now = $this->clock->now();
+
         return [
             'embed' => $embed,
             'config' => $config,
@@ -84,7 +88,11 @@ class PublicBookingViewModelFactory
             'errorMessage' => $errorMessage,
             'successMessage' => $this->resolveSuccessMessage($request, $config),
             'submitFallbackNotice' => false,
-            'minArrivalDate' => new \DateTimeImmutable('today')->format('Y-m-d'),
+            'minArrivalDate' => $now->format('Y-m-d'),
+            // The calendar decides which days have passed from these, not from the
+            // guest's clock: arrivals are validated against the server's date.
+            'serverNow' => $now->format(\DateTimeInterface::ATOM),
+            'serverTimeZone' => $now->getTimezone()->getName(),
             'maxDepartureDate' => $this->restrictionService->getMaxDepartureDate()?->format('Y-m-d'),
             'availabilityChecked' => false,
             'formState' => $this->abuseProtectionService->createFormState(false),

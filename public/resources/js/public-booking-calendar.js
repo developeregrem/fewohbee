@@ -55,6 +55,64 @@
         return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
     }
 
+    /**
+     * A function returning the server's current date as a day key.
+     *
+     * The server validates arrivals against its own date, so neither the guest's
+     * time zone nor a wrong clock may decide which days have passed. The page brings
+     * the server's time and zone along; the guest's clock only measures how long the
+     * page has been open, so the calendar still moves on at the property's midnight.
+     */
+    function serverToday(serverNow, timeZone) {
+        var renderedAt = Date.parse(serverNow || '');
+        if (isNaN(renderedAt)) {
+            // No server time to go by: the guest's own date is the best guess left.
+            return function () {
+                return toKey(new Date());
+            };
+        }
+
+        var skew = renderedAt - Date.now();
+        var dayAt = zonedDay(timeZone) || fixedOffsetDay(serverNow);
+        return function () {
+            return dayAt(Date.now() + skew);
+        };
+    }
+
+    /** Day key of an instant in a named zone, or null when the browser lacks the zone. */
+    function zonedDay(timeZone) {
+        if (!timeZone) {
+            return null;
+        }
+        var format;
+        try {
+            format = new Intl.DateTimeFormat('en-US', {
+                timeZone: timeZone, year: 'numeric', month: '2-digit', day: '2-digit'
+            });
+        } catch (error) {
+            return null;
+        }
+        return function (instant) {
+            var parts = {};
+            format.formatToParts(new Date(instant)).forEach(function (part) {
+                parts[part.type] = part.value;
+            });
+            return parts.year + '-' + parts.month + '-' + parts.day;
+        };
+    }
+
+    /**
+     * Day key of an instant at the UTC offset the server time was given in. Only off
+     * when a daylight saving change falls between page load and midnight.
+     */
+    function fixedOffsetDay(serverNow) {
+        var match = /([+-])(\d{2}):?(\d{2})$/.exec(serverNow);
+        var offset = match ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3])) * 60000 : 0;
+        return function (instant) {
+            return new Date(instant + offset).toISOString().slice(0, 10);
+        };
+    }
+
     /** Whole months between two month starts. */
     function monthDiff(from, to) {
         return (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
@@ -83,12 +141,13 @@
         this.nights = {};
         this.loadedMonths = {};
         this.room = null;
-        /** The server's today: it validates the stay, so the guest's clock may not undercut it. */
-        this.serverToday = root.dataset.fhbCalendarToday || null;
-        this.todayKey = this.currentToday();
+        this.today = serverToday(root.dataset.fhbCalendarNow, root.dataset.fhbCalendarTimezone);
+        this.todayKey = this.today();
         /** Exclusive end of the booking horizon once the server reported it. */
         this.horizonEnd = null;
-        this.firstMonth = startOfMonth(new Date());
+        // The server's month, not the guest's: on the last evening of a month a guest
+        // further east would otherwise not even see the server's today.
+        this.firstMonth = startOfMonth(fromKey(this.todayKey));
         this.lastMonth = addMonths(this.firstMonth, this.monthsAhead - 1);
         this.viewMonth = this.firstMonth;
         this.selectionStart = null;
@@ -102,19 +161,12 @@
         this.bindGrid();
 
         this.restoreRoom();
-        this.restoreSelection();
+        // Hide the date fields before anything writes to them: a hidden input's value
+        // is its value attribute, so switching the type afterwards would bring back
+        // the server-rendered dates over whatever the calendar put in.
         this.takeOverDateFields();
+        this.restoreSelection();
     }
-
-    /**
-     * The first day a stay may start: the later of the server's and the guest's
-     * today. A browser a day behind the server would otherwise offer a day the
-     * server rejects; one ahead simply moves on at its own midnight.
-     */
-    Calendar.prototype.currentToday = function () {
-        var local = toKey(new Date());
-        return this.serverToday !== null && this.serverToday > local ? this.serverToday : local;
-    };
 
     /* ── Month navigation ─────────────────────────────────────────────── */
 
@@ -499,7 +551,7 @@
         var self = this;
         // Re-read on every paint: a page left open past midnight must not keep
         // offering yesterday, nor hold on to an arrival that has passed since.
-        this.todayKey = this.currentToday();
+        this.todayKey = this.today();
         if (this.selectionStart && this.selectionStart < this.todayKey) {
             this.clearSelection();
             this.clearForm();
@@ -665,8 +717,12 @@
 
         var from = this.fromInput.value;
         var to = this.toInput.value;
-        // A stale page can carry an arrival that has passed since; drop it.
+        // The fields turn hidden once the calendar takes over, so they must not carry
+        // what the calendar does not show: Continue would submit it unseen. That
+        // covers an arrival that has passed since the page was rendered — e.g. a
+        // restored page or a round trip across midnight — and incomplete periods.
         if (!from || !to || from >= to || from < this.todayKey) {
+            this.clearForm();
             return;
         }
 
@@ -675,6 +731,7 @@
         // Open the window on the arrival month rather than making the guest navigate
         // back to their own booking.
         this.goTo(startOfMonth(fromKey(from)));
+        this.describeSelection();
     };
 
     /** Empty the date fields, e.g. when a new arrival starts a fresh selection. */

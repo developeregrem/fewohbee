@@ -14,6 +14,7 @@ use App\Service\OnlineBooking\PublicBookingService;
 use App\Service\OnlineBooking\PublicBookingViewModelFactory;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -88,6 +89,7 @@ final class PublicBookingViewModelFactoryTest extends TestCase
             $this->createStub(PublicBookingRequestMapper::class),
             $this->createStub(GuestCategoryRepository::class),
             $this->createStub(LoggerInterface::class),
+            new MockClock(),
         );
     }
 }
