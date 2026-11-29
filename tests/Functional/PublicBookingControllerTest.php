@@ -135,6 +135,43 @@ final class PublicBookingControllerTest extends WebTestCase
         self::assertStringNotContainsString('<b>"ca. 17 Uhr"</b>', (string) $client->getResponse()->getContent());
     }
 
+    /** Ensure the offer says which period its prices cover and the salutation starts with a readable prompt. */
+    public function testOfferNamesThePeriodAndSalutationHasAPrompt(): void
+    {
+        $client = self::createClient();
+        $config = $this->createEnabledConfig();
+
+        $publicBookingService = $this->createStub(PublicBookingService::class);
+        $publicBookingService->method('validateEnabledConfig')->willReturn(null);
+        $publicBookingService->method('buildSelectionPreview')->willReturn($this->singleRoomPreview());
+        $publicBookingService->method('createBooking')
+            ->willThrowException(new PublicBookingException('online_booking.error.booker_required'));
+        $this->overrideBookingServices($publicBookingService, $config, $this->createNoopAbuseProtectionService());
+
+        $crawler = $client->request('POST', '/book', [
+            'intent' => 'submit',
+            'dateFrom' => '2099-05-10',
+            'dateTo' => '2099-05-12',
+            'persons' => 1,
+            'roomsCount' => 1,
+            'occ_category:1_p1' => 1,
+        ]);
+
+        self::assertResponseIsSuccessful();
+        $translator = self::getContainer()->get('translator');
+        $locale = $client->getRequest()->getLocale();
+        self::assertStringContainsString(
+            $translator->trans('online_booking.public.selection.price_period', ['%count%' => 2], null, $locale),
+            $crawler->filter('.fhb-offer-hint')->text()
+        );
+        self::assertSame(
+            $translator->trans('online_booking.public.select_placeholder', [], null, $locale),
+            $crawler->filter('select[name="salutation"] option[value=""]')->text()
+        );
+        // Past step 1 the search button only re-runs the search, so it is not the main action.
+        self::assertStringContainsString('btn-outline-primary', $crawler->filter('button[name="intent"][value="availability"]')->attr('class'));
+    }
+
     /** Ensure an empty setting leaves the comment field without a placeholder. */
     public function testCommentFieldHasNoPlaceholderByDefault(): void
     {
