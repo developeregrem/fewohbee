@@ -22,12 +22,14 @@
     {% endif %}
 {% endblock %}
 
-{% block page_title %}{{ 'nav.templates'|trans }}{% endblock %}
+{% set pageTitle = (isNew|default(false) ? 'templates.add' : 'templates.edit')|trans %}
+{% block page_title %}{{ pageTitle }}{% endblock %}
 
 {% block content %}
+{# The editor is a workplace: name, type and switches stand compact above it, so the text starts
+   high up; saving is the save bar at the end of the form (floating on touch screens). #}
 <div class="container" data-controller="settings templates">
     <form id="entry-form-{{ template.id }}"
-          class="form-horizontal"
           role="form"
           method="POST"
           data-controller="template-editor"
@@ -43,79 +45,90 @@
           data-templates-current-id="{{ template.id }}"
           data-templates-custom-fonts="{{ customFontOptions|json_encode|e('html_attr') }}">
 
+        <twig:PageHeader :title="pageTitle" :back="path('settings.templates.overview')" :backLabel="'nav.templates'|trans">
+            {# Page margins and format of a PDF template; shown for PDF types only (template_editor_controller.js) #}
+            <twig:IconButton icon="gear" :label="'templates.params'|trans" class="d-none"
+                             data-template-editor-target="pdfParamsPanel"
+                             data-bs-toggle="offcanvas" :data-bs-target="'#pdfParamsOffcanvas-' ~ template.id"/>
+        </twig:PageHeader>
+
         <div id="flash-message-overlay"></div>
 
-        {# ── Compact metadata bar ── #}
-        <div class="card mb-2">
-            <div class="card-body py-2 px-3">
-                <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <input type="text" class="form-control form-control-sm" style="max-width:300px" name="name-{{ template.id }}" id="name-{{ template.id }}" value="{{ template.name }}" required placeholder="{{ 'templates.name'|trans }}">
-                    {% if template.isVariant() %}
-                        {# A variant keeps the type of the template it translates (TemplatesService). #}
-                        <span class="badge text-bg-info" title="{{ 'templates.variant.of'|trans({'%name%': template.baseTemplate.name}) }}">
-                            <i class="fas fa-language me-1" aria-hidden="true"></i>{{ language_name(template.locale, false) }}
-                        </span>
-                    {% endif %}
-                    <select name="type-{{ template.id }}" class="form-select form-select-sm w-auto pe-5" id="template-type" data-action="change->template-editor#onTemplateTypeChange"{% if template.isVariant() %} disabled{% endif %}>
-                        {% for type in types %}
-                            <option value="{{ type.id }}" data-template-type-name="{{ type.name }}"{% if template.templateType and template.templateType.id == type.id %} selected{% endif %}>{{ type.name|trans }}</option>
-                        {% endfor %}
-                    </select>
-                    {% if template.isVariant() %}
-                        <input type="hidden" name="type-{{ template.id }}" value="{{ template.templateType.id }}">
-                    {% else %}
-                    <div class="form-check form-switch form-check-inline m-0">
-                        <input type="checkbox" class="form-check-input" name="default-{{ template.id }}" id="default-{{ template.id }}" {% if template.isDefault %}checked{% endif %}>
-                        <label for="default-{{ template.id }}" class="form-check-label small">{{ 'templates.default'|trans }}</label>
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-7">
+                        <label class="form-label small mb-1" for="name-{{ template.id }}">
+                            {{- 'templates.name'|trans -}}
+                            {% if template.isVariant() %}
+                                {# A variant keeps the type of the template it translates (TemplatesService). #}
+                                <span class="badge text-info-emphasis bg-info-subtle ms-1" title="{{ 'templates.variant.of'|trans({'%name%': template.baseTemplate.name}) }}">
+                                    <i class="fas fa-language me-1" aria-hidden="true"></i>{{ language_name(template.locale, false) }}
+                                </span>
+                            {% endif %}
+                        </label>
+                        <input type="text" class="form-control" name="name-{{ template.id }}" id="name-{{ template.id }}" value="{{ template.name }}" required>
                     </div>
-                    {% endif %}
-                    <div class="form-check form-switch form-check-inline m-0 ms-2">
-                    <input type="checkbox" class="form-check-input" name="hidden-{{ template.id }}" id="hidden-{{ template.id }}" data-template-editor-target="hiddenSwitch" data-action="change->template-editor#updatePaymentMeansVisibility" {% if not isNew|default(false) and template.isHidden %}checked{% endif %}>
-                    <label for="hidden-{{ template.id }}" class="form-check-label small" data-bs-toggle="tooltip" title="{{ 'templates.hidden.tooltip'|trans }}">{{ 'templates.hidden'|trans }}</label>
-                    </div>
-                    <div class="ms-auto d-flex align-items-center gap-1">
-                        <button type="button" class="btn btn-outline-secondary btn-sm d-none" data-template-editor-target="pdfParamsPanel" data-bs-toggle="offcanvas" data-bs-target="#pdfParamsOffcanvas-{{ template.id }}" title="{{ 'templates.params'|trans }}">
-                            <i class="fas fa-gear" aria-hidden="true"></i>
-                        </button>
-                        <a class="btn btn-outline-secondary btn-sm" href="{{ path('settings.templates.overview') }}" title="{{ 'button.back'|trans }}">
-                            <i class="fas fa-arrow-left" aria-hidden="true"></i>
-                        </a>
-                        <button type="submit" class="btn btn-primary btn-sm">{{ 'button.save'|trans }}</button>
+                    <div class="col-md-5">
+                        <label class="form-label small mb-1" for="template-type">{{ 'templates.type'|trans }}</label>
+                        <select name="type-{{ template.id }}" class="form-select" id="template-type" data-action="change->template-editor#onTemplateTypeChange"{% if template.isVariant() %} disabled{% endif %}>
+                            {% for type in types %}
+                                <option value="{{ type.id }}" data-template-type-name="{{ type.name }}"{% if template.templateType and template.templateType.id == type.id %} selected{% endif %}>{{ type.name|trans }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if template.isVariant() %}
+                            <input type="hidden" name="type-{{ template.id }}" value="{{ template.templateType.id }}">
+                        {% endif %}
                     </div>
                 </div>
-                {# Own row like the subject of mail templates: in the bar above it pushed the buttons onto a second line.
-                   A language variant follows the binding of the template it translates. #}
-                {% if not template.isVariant() %}
-                <div class="mt-3 d-none" data-template-editor-target="paymentMeansField">
-                    {# The help icon sits outside the label: on touch screens a tap on a label focuses the select instead #}
-                    <div class="mb-1">
-                        <label for="paymentMeans-{{ template.id }}" class="form-label small mb-0">{{ 'templates.payment_means'|trans }}</label>
-                        <span class="ms-1 text-muted" data-bs-toggle="tooltip" title="{{ 'templates.payment_means.tooltip'|trans }}">
-                            <i class="fas fa-circle-question"></i>
-                        </span>
+                <div class="d-flex flex-wrap column-gap-4 row-gap-1 mt-3">
+                    {% if not template.isVariant() %}
+                        <div class="form-check form-switch mb-0">
+                            <input type="checkbox" class="form-check-input" name="default-{{ template.id }}" id="default-{{ template.id }}" {% if template.isDefault %}checked{% endif %}>
+                            <label for="default-{{ template.id }}" class="form-check-label">{{ 'templates.default'|trans }}</label>
+                        </div>
+                    {% endif %}
+                    <div class="form-check form-switch mb-0">
+                        <input type="checkbox" class="form-check-input" name="hidden-{{ template.id }}" id="hidden-{{ template.id }}" data-template-editor-target="hiddenSwitch" data-action="change->template-editor#updatePaymentMeansVisibility" {% if not isNew|default(false) and template.isHidden %}checked{% endif %}>
+                        <label for="hidden-{{ template.id }}" class="form-check-label" data-bs-toggle="tooltip" title="{{ 'templates.hidden.tooltip'|trans }}">{{ 'templates.hidden'|trans }}</label>
                     </div>
-                    <select name="paymentMeans-{{ template.id }}" id="paymentMeans-{{ template.id }}" class="form-select form-select-sm" style="max-width:300px">
-                        <option value="">{{ 'templates.payment_means.all'|trans }}</option>
-                        {% for means in enum_cases('App\\Entity\\Enum\\PaymentMeansCode') %}
-                            <option value="{{ means.value }}"{% if template.paymentMeans is not null and template.paymentMeans == means %} selected{% endif %}>{{ means.name|trans }}</option>
-                        {% endfor %}
-                    </select>
+                </div>
+                {# A language variant follows the binding of the template it translates. #}
+                {% if not template.isVariant() %}
+                <div class="row mt-3 d-none" data-template-editor-target="paymentMeansField">
+                    <div class="col-md-7">
+                        {# The help icon sits outside the label: on touch screens a tap on a label focuses the select instead #}
+                        <div class="mb-1">
+                            <label for="paymentMeans-{{ template.id }}" class="form-label small mb-0">{{ 'templates.payment_means'|trans }}</label>
+                            <span class="ms-1 text-body-secondary" data-bs-toggle="tooltip" title="{{ 'templates.payment_means.tooltip'|trans }}">
+                                <i class="fas fa-circle-question" aria-hidden="true"></i>
+                            </span>
+                        </div>
+                        <select name="paymentMeans-{{ template.id }}" id="paymentMeans-{{ template.id }}" class="form-select">
+                            <option value="">{{ 'templates.payment_means.all'|trans }}</option>
+                            {% for means in enum_cases('App\\Entity\\Enum\\PaymentMeansCode') %}
+                                <option value="{{ means.value }}"{% if template.paymentMeans is not null and template.paymentMeans == means %} selected{% endif %}>{{ means.name|trans }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                 </div>
                 {% endif %}
-                <div class="mt-3 d-none" data-template-editor-target="subjectRow">
-                    <label for="subject-{{ template.id }}" class="form-label small mb-1">{{ 'templates.subject'|trans }}</label>
-                    <div class="input-group input-group-sm" style="max-width:600px" data-template-editor-target="subjectInputGroup">
-                        <input type="text" class="form-control" id="subject-{{ template.id }}" name="subject-{{ template.id }}" value="{{ template.subject }}" data-template-editor-target="subjectInput" autocomplete="off">
-                        <button type="button"
-                            class="btn btn-outline-secondary shadow-none"
-                            data-action="click->template-editor#openSubjectVariablePicker"
-                            data-template-command="variable"
-                            title="{{ 'templates.editor.toolbar.variable'|trans }}"
-                            aria-label="{{ 'templates.editor.toolbar.variable'|trans }}">
-                            <i class="fas fa-code-branch" aria-hidden="true"></i>
-                        </button>
+                <div class="row mt-3 d-none" data-template-editor-target="subjectRow">
+                    <div class="col-md-7">
+                        <label for="subject-{{ template.id }}" class="form-label small mb-1">{{ 'templates.subject'|trans }}</label>
+                        <div class="input-group" data-template-editor-target="subjectInputGroup">
+                            <input type="text" class="form-control" id="subject-{{ template.id }}" name="subject-{{ template.id }}" value="{{ template.subject }}" data-template-editor-target="subjectInput" autocomplete="off">
+                            <button type="button"
+                                class="btn btn-secondary"
+                                data-action="click->template-editor#openSubjectVariablePicker"
+                                data-template-command="variable"
+                                title="{{ 'templates.editor.toolbar.variable'|trans }}"
+                                aria-label="{{ 'templates.editor.toolbar.variable'|trans }}">
+                                <i class="fas fa-code-branch" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div class="form-text">{{ 'templates.subject.help'|trans }}</div>
                     </div>
-                    <div class="form-text small">{{ 'templates.subject.help'|trans }}</div>
                 </div>
             </div>
         </div>
@@ -235,7 +248,7 @@
                             </button>
                         </div>
                         <button type="button"
-                            class="btn btn-outline-secondary btn-sm template-editor-btn template-editor-mode-btn"
+                            class="btn btn-secondary btn-sm template-editor-btn template-editor-mode-btn"
                             data-action="template-editor#toggleCodeMode"
                             data-template-editor-target="modeToggle"
                             data-code-label="{{ 'templates.editor.toolbar.code'|trans }}"
@@ -250,7 +263,7 @@
                             </span>
                         </button>
                         <button type="button"
-                            class="btn btn-outline-secondary btn-sm template-editor-btn d-none"
+                            class="btn btn-secondary btn-sm template-editor-btn d-none"
                             data-action="template-editor#beautifyCodeMode"
                             data-template-editor-target="beautifyButton"
                             title="{{ 'templates.editor.toolbar.beautify'|trans }}"
@@ -275,7 +288,7 @@
                                 <input type="text" class="form-control form-control-sm" placeholder="{{ 'templates.editor.row.repeat_collection'|trans }}" data-template-editor-target="rowRepeatCollection" data-action="change->template-editor#applyRowControls blur->template-editor#applyRowControls">
                                 <input type="text" class="form-control form-control-sm" placeholder="{{ 'templates.editor.row.repeat_as'|trans }}" data-template-editor-target="rowRepeatAs" data-action="change->template-editor#applyRowControls blur->template-editor#applyRowControls">
                                 <input type="text" class="form-control form-control-sm" placeholder="{{ 'templates.editor.row.repeat_key'|trans }}" data-template-editor-target="rowRepeatKey" data-action="change->template-editor#applyRowControls blur->template-editor#applyRowControls">
-                                <button type="button" class="btn btn-outline-secondary btn-sm" data-action="template-editor#clearRowRepeat" title="{{ 'templates.editor.row.repeat_clear'|trans }}">
+                                <button type="button" class="btn btn-secondary btn-sm" data-action="template-editor#clearRowRepeat" title="{{ 'templates.editor.row.repeat_clear'|trans }}">
                                     <i class="fas fa-eraser" aria-hidden="true"></i>
                                 </button>
                             </div>
@@ -367,6 +380,8 @@
         <input type="file" class="d-none" data-template-editor-target="fileInput" accept="image/*" data-action="change->template-editor#handleFileChange">
         <textarea name="text-{{ template.id }}" id="editor1" class="d-none" data-template-editor-target="source">{{ template.text|raw }}</textarea>
         <input name="_csrf_token" value="{{ token }}" type="hidden">
+
+        <twig:SaveBar :label="'button.save'|trans"/>
     </form>
 </div>
 {% endblock %}

@@ -310,6 +310,10 @@ templates.sendemail.success: The message was successfully sent.
 templates.subject: Subject
 templates.subject.help: 'Placeholders such as [[ reservation1.booker.lastname ]] are supported. If left empty, the name is used as the subject.'
 templates.title: Templates
+templates.list.count: '{0}No templates|{1}1 template|]1,Inf[%count% templates'
+templates.list.default: Default
+templates.search.placeholder: 'Search templates'
+templates.search.none: 'No template found.'
 templates.editor.template_includes: Templates
 templates.include.error.circular: "Circular template include detected (ID: %id%)"
 templates.include.error.notfound: "Included template not found (ID: %id%)"

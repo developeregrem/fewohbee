@@ -276,6 +276,10 @@ templates.sendemail.success: 'Die Nachricht wurde erfolgreich versendet.'
 templates.subject: Betreff
 templates.subject.help: 'Platzhalter wie [[ reservation1.booker.lastname ]] sind möglich. Bleibt das Feld leer, wird der Name als Betreff verwendet.'
 templates.title: Vorlagen
+templates.list.count: '{0}Keine Vorlage|{1}1 Vorlage|]1,Inf[%count% Vorlagen'
+templates.list.default: Standard
+templates.search.placeholder: 'Vorlagen durchsuchen'
+templates.search.none: 'Keine Vorlage gefunden.'
 templates.editor.template_includes: Vorlagen
 templates.include.error.circular: 'Zirkuläre Vorlageneinbindung erkannt (ID: %id%)'
 templates.include.error.notfound: 'Eingebundene Vorlage nicht gefunden (ID: %id%)'

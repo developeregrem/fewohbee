@@ -72,7 +72,7 @@ final class TemplateLanguageVariantTest extends WebTestCase
         $this->templateIds[] = (int) $this->reload($base)->getVariant('en')?->getId();
 
         $crawler = $client->request('GET', '/settings/templates/');
-        $popover = (string) $crawler->filter('i[data-popover="delete"]')->reduce(
+        $popover = (string) $crawler->filter('[data-popover="delete"]')->reduce(
             static fn ($node): bool => str_contains((string) $node->attr('data-bs-content'), '/settings/templates/'.$base->getId().'/delete'),
         )->attr('data-bs-content');
         preg_match('/name="_token" value="([^"]+)"/', $popover, $token);

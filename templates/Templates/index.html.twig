@@ -12,138 +12,127 @@
 {% block page_title %}{{ 'nav.templates'|trans }}{% endblock %}
 
 {% block content %}
-<div class="container" data-controller="settings templates">
-    <div class="row">
-        <div class="col d-flex align-items-center gap-2">
-            {% if operationsTemplatesMissing %}
-                <div class="alert alert-info alert-dismissible fade show d-flex flex-wrap align-items-center gap-2"
-                     role="alert"
-                     data-templates-target="importNotice">
-                    <div>
-                        <strong>{{ 'templates.operations.import.title'|trans }}</strong>
-                        {{ 'templates.operations.import.text'|trans }}
-                    </div>
-                    <form method="post" action="{{ path('settings.templates.import.operations') }}" class="ms-auto">
-                        <input type="hidden" name="_csrf_token" value="{{ importToken }}">
-                        <button type="submit" class="btn btn-secondary btn-sm">
-                            {{ 'templates.operations.import.button'|trans }}
-                        </button>
-                    </form>
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="alert"
-                            aria-label="{{ 'button.close'|trans }}"
-                            data-action="templates#dismissImportNotice">
-                    </button>
-                </div>
-            {% endif %}
-            <a class="btn btn-secondary" href="{{ path('settings.templates.new.page') }}">
-                <i class="fas fa-plus" aria-hidden="true"></i> {{ 'templates.add'|trans }}
-            </a>
+<div class="container fab-add-clearance" data-controller="settings templates list-filter">
+    <twig:PageHeader :title="'nav.templates'|trans" :back="path('settings.overview')" :backLabel="'nav.settings'|trans">
+        <twig:IconButton icon="font" :label="'templates.fonts.open'|trans"
+                         data-action="click->settings#openModalAction"
+                         :data-url="path('settings.templates.fonts.manage')"
+                         :data-title="'templates.fonts.title'|trans"
+                         data-modal-size="lg"
+                         data-bs-toggle="modal"
+                         data-bs-target="#modalCenter"/>
+        <twig:AddButton :label="'templates.add'|trans" :href="path('settings.templates.new.page')"/>
+    </twig:PageHeader>
+
+    {% if operationsTemplatesMissing %}
+        <div class="alert alert-info alert-dismissible fade show d-flex flex-wrap align-items-center gap-2"
+             role="alert"
+             data-templates-target="importNotice">
+            <div>
+                <strong>{{ 'templates.operations.import.title'|trans }}</strong>
+                {{ 'templates.operations.import.text'|trans }}
+            </div>
+            <form method="post" action="{{ path('settings.templates.import.operations') }}" class="ms-auto">
+                <input type="hidden" name="_csrf_token" value="{{ importToken }}">
+                <button type="submit" class="btn btn-secondary btn-sm">
+                    {{ 'templates.operations.import.button'|trans }}
+                </button>
+            </form>
             <button type="button"
-                    class="btn btn-outline-secondary ms-auto"
-                    data-action="click->settings#openModalAction"
-                    data-url="{{ path('settings.templates.fonts.manage') }}"
-                    data-title="{{ 'templates.fonts.title'|trans }}"
-                    data-modal-size="lg"
-                    data-bs-toggle="modal"
-                    data-bs-target="#modalCenter"
-                    title="{{ 'templates.fonts.open'|trans }}"
-                    aria-label="{{ 'templates.fonts.open'|trans }}">
-                <i class="fas fa-cog" aria-hidden="true"></i>
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="{{ 'button.close'|trans }}"
+                    data-action="templates#dismissImportNotice">
             </button>
         </div>
+    {% endif %}
+
+    {# Searches the names of templates and language variants, in the browser #}
+    <div class="page-toolbar mb-3">
+        <twig:SearchField :placeholder="'templates.search.placeholder'|trans"
+                          data-action="submit->list-filter#submit"
+                          input:data-list-filter-target="input" input:data-action="input->list-filter#filter"/>
     </div>
-    <div class="row mt-3">
-        <div class="col">
-            {% set lastTypeId = null %}
-            {# Language variants are listed under the template they translate. #}
-            {% for template in templates|filter(t => not t.isVariant()) %}
-                {% if lastTypeId != template.templateType.id %}
-                    {% if lastTypeId is not null %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    {% endif %}
-                    <div class="card mb-3">
-                        <div class="card-header">
-                            <i class="fas {{ template.templateType.icon }}" aria-hidden="true"></i>
-                            {{ template.templateType.name|trans }}
-                        </div>
-                        <div class="card-body p-0">
-                            <table class="table table-bordered table-hover mb-0" style="table-layout: fixed;">
-                                <colgroup>
-                                    <col style="width: 70%;">
-                                    <col style="width: 15%;">
-                                    <col style="width: 15%;">
-                                </colgroup>
-                                <thead>
-                                <tr>
-                                    <th>{{ 'templates.name'|trans }}</th>
-                                    <th>Default</th>
-                                    <th>{{ 'base.action'|trans }}</th>
+
+    <div class="card data-card mb-4" data-list-filter-target="empty" hidden>
+        <twig:EmptyState icon="search" :title="'templates.search.none'|trans"/>
+    </div>
+
+    {# One section per template type, in the order the templates come; language variants stand
+       below the template they translate #}
+    {% set baseTemplates = templates|filter(t => not t.isVariant()) %}
+    {% set typeIds = [] %}
+    {% for template in baseTemplates %}
+        {% if template.templateType.id not in typeIds %}{% set typeIds = typeIds|merge([template.templateType.id]) %}{% endif %}
+    {% endfor %}
+    {% set hasGuestLocales = guest_extra_locales() is not empty %}
+    {% for typeId in typeIds %}
+        {% set typeTemplates = baseTemplates|filter(t => t.templateType.id == typeId) %}
+        {% set type = (typeTemplates|first).templateType %}
+        {% set rowCount = typeTemplates|reduce((sum, t) => sum + 1 + t.variants|length, 0) %}
+        <section class="card data-card mb-4" aria-labelledby="templates-type-{{ typeId }}" data-list-filter-target="group">
+            <twig:SectionHeader :headingId="'templates-type-' ~ typeId" :icon="type.icon starts with 'fa-' ? type.icon|slice(3) : type.icon" :title="type.name|trans"/>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle data-table" data-controller="row-link" data-action="click->row-link#open">
+                    <tbody>
+                        {% for template in typeTemplates %}
+                            {% for row in [template]|merge(template.variants.toArray) %}
+                                <tr data-list-filter-target="item">
+                                    <td>
+                                        {% if row.isVariant() %}
+                                            <i class="fas fa-level-up-alt fa-rotate-90 text-body-tertiary ms-2 me-2" aria-hidden="true"></i>
+                                        {% endif %}
+                                        <a href="{{ path('settings.templates.edit.page', {'id': row.id}) }}" class="data-table-link" data-row-link-target="link">
+                                            <span class="data-table-link-text" data-list-filter-field>{{ row.name }}</span>
+                                        </a>
+                                        {% if row.isVariant() %}
+                                            <span class="badge text-secondary-emphasis bg-secondary-subtle ms-1" title="{{ 'templates.variant.badge'|trans }}">{{ row.locale|upper }}</span>
+                                        {% endif %}
+                                        {% if row.isDefault %}
+                                            <span class="badge text-success-emphasis bg-success-subtle ms-1" title="{{ 'templates.default'|trans }}">{{ 'templates.list.default'|trans }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="cell-actions data-table-actions text-end">
+                                        {% if hasGuestLocales %}
+                                            {% set missingLocales = row.isVariant() ? [] : guest_extra_locales()|filter(locale => row.variant(locale) is null) %}
+                                            {% if missingLocales is not empty %}
+                                                <div class="dropdown d-inline-block">
+                                                    <twig:IconButton icon="language" :label="'templates.variant.add'|trans" data-bs-toggle="dropdown" aria-expanded="false"/>
+                                                    <form method="post" action="{{ path('settings.templates.variant.create', {'id': row.id}) }}" class="dropdown-menu dropdown-menu-end">
+                                                        <input type="hidden" name="_token" value="{{ csrf_token('template-variant' ~ row.id) }}">
+                                                        <h6 class="dropdown-header">{{ 'templates.variant.add'|trans }}</h6>
+                                                        {% for locale in missingLocales %}
+                                                            <button type="submit" class="dropdown-item" name="locale" value="{{ locale }}">{{ language_name(locale, false) }}</button>
+                                                        {% endfor %}
+                                                    </form>
+                                                </div>
+                                            {% else %}
+                                                <span class="icon-slot" aria-hidden="true"></span>
+                                            {% endif %}
+                                        {% endif %}
+                                        {% set id = row.id %}
+                                        {% set targetUrl = path('settings.templates.delete', {'id': row.id}) %}
+                                        {% set deletePopoverHint = row.variants is not empty ? 'templates.variant.delete_hint'|trans : '' %}
+                                        <button type="button" class="btn btn-icon text-danger"
+                                                title="{{ 'button.delete'|trans }}" aria-label="{{ 'button.delete'|trans }}"
+                                                data-popover="delete"
+                                                data-title="{{ 'registrationbook.delete.ask'|trans }}"
+                                                data-bs-content='{{ block('deletePopoverContent') }}'>
+                                            <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                                        </button>
+                                    </td>
                                 </tr>
-                                </thead>
-                                <tbody>
-                    {% set lastTypeId = template.templateType.id %}
-                {% endif %}
-                {% for row in [template]|merge(template.variants.toArray) %}
-                <tr>
-                    <td>
-                        {% if row.isVariant() %}
-                            <span class="ms-3 text-body-secondary"><i class="fas fa-level-up-alt fa-rotate-90 me-2" aria-hidden="true"></i></span>{{ row.name }}
-                            <span class="badge text-bg-light border ms-1" title="{{ 'templates.variant.badge'|trans }}">{{ row.locale|upper }}</span>
-                        {% else %}
-                            {{ row.name }}
-                        {% endif %}
-                    </td>
-                    <td class="text-center">
-                        {% if row.isDefault %}
-                            <i class="fas fa-check text-success" aria-hidden="true"></i>
-                        {% endif %}
-                    </td>
-                    <td>
-                        <a href="{{ path('settings.templates.edit.page', {'id': row.id}) }}" title="{{ 'button.edit'|trans }}">
-                            <i class="fas fa-edit" aria-hidden="true"></i></a>
-                        {% set missingLocales = row.isVariant() ? [] : guest_extra_locales()|filter(locale => row.variant(locale) is null) %}
-                        {% if missingLocales is not empty %}
-                            <span class="dropdown">
-                                <a href="#" data-bs-toggle="dropdown" aria-expanded="false" title="{{ 'templates.variant.add'|trans }}">
-                                    <i class="fas fa-language" aria-hidden="true"></i></a>
-                                <form method="post" action="{{ path('settings.templates.variant.create', {'id': row.id}) }}" class="dropdown-menu">
-                                    <input type="hidden" name="_token" value="{{ csrf_token('template-variant' ~ row.id) }}">
-                                    <h6 class="dropdown-header">{{ 'templates.variant.add'|trans }}</h6>
-                                    {% for locale in missingLocales %}
-                                        <button type="submit" class="dropdown-item" name="locale" value="{{ locale }}">{{ language_name(locale, false) }}</button>
-                                    {% endfor %}
-                                </form>
-                            </span>
-                        {% endif %}
-                        {% set id = row.id %}
-                        {% set targetUrl = path('settings.templates.delete', {'id': row.id}) %}
-                        {% set deletePopoverHint = row.variants is not empty ? 'templates.variant.delete_hint'|trans : '' %}
-                        <a href="#" title="{{ 'button.delete'|trans }}">
-                            <i class="fas fa-trash-alt"
-                                data-popover="delete"
-                                data-title="{{ 'registrationbook.delete.ask'|trans }}"
-                                data-bs-content='{{ block('deletePopoverContent') }}'></i></a>
-                    </td>
-                </tr>
-                {% endfor %}
-            {% endfor %}
-            {% if lastTypeId is not null %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-            {% endif %}
-        </div>
-    </div>
-
+                            {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {# The texts for every count down to none: the search counts the rows it shows #}
+            <div class="data-footer" data-list-filter-target="count"
+                 data-texts="{{ range(0, rowCount)|map(n => 'templates.list.count'|trans({'%count%': n}))|json_encode|e('html_attr') }}">
+                <span>{{ 'templates.list.count'|trans({'%count%': rowCount}) }}</span>
+            </div>
+        </section>
+    {% endfor %}
 </div>
-{% endblock %}
-
-{% block javascripts %}
-    {{ parent() }}
 {% endblock %}
