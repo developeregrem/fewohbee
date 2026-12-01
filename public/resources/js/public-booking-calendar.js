@@ -23,6 +23,8 @@
     var MAX_MONTHS_PER_REQUEST = 3;
     /** Longest stay we pre-load nights for while a departure is still open. */
     var MAX_SPAN_MONTHS = 6;
+    /** Mirrors ReservationPeriodService::MAX_NIGHTS closely enough to bound the walk. */
+    var MAX_STAY_NIGHTS = 366;
 
     function toKey(date) {
         var month = String(date.getMonth() + 1).padStart(2, '0');
@@ -53,6 +55,64 @@
         return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
     }
 
+    /**
+     * A function returning the server's current date as a day key.
+     *
+     * The server validates arrivals against its own date, so neither the guest's
+     * time zone nor a wrong clock may decide which days have passed. The page brings
+     * the server's time and zone along; the guest's clock only measures how long the
+     * page has been open, so the calendar still moves on at the property's midnight.
+     */
+    function serverToday(serverNow, timeZone) {
+        var renderedAt = Date.parse(serverNow || '');
+        if (isNaN(renderedAt)) {
+            // No server time to go by: the guest's own date is the best guess left.
+            return function () {
+                return toKey(new Date());
+            };
+        }
+
+        var skew = renderedAt - Date.now();
+        var dayAt = zonedDay(timeZone) || fixedOffsetDay(serverNow);
+        return function () {
+            return dayAt(Date.now() + skew);
+        };
+    }
+
+    /** Day key of an instant in a named zone, or null when the browser lacks the zone. */
+    function zonedDay(timeZone) {
+        if (!timeZone) {
+            return null;
+        }
+        var format;
+        try {
+            format = new Intl.DateTimeFormat('en-US', {
+                timeZone: timeZone, year: 'numeric', month: '2-digit', day: '2-digit'
+            });
+        } catch (error) {
+            return null;
+        }
+        return function (instant) {
+            var parts = {};
+            format.formatToParts(new Date(instant)).forEach(function (part) {
+                parts[part.type] = part.value;
+            });
+            return parts.year + '-' + parts.month + '-' + parts.day;
+        };
+    }
+
+    /**
+     * Day key of an instant at the UTC offset the server time was given in. Only off
+     * when a daylight saving change falls between page load and midnight.
+     */
+    function fixedOffsetDay(serverNow) {
+        var match = /([+-])(\d{2}):?(\d{2})$/.exec(serverNow);
+        var offset = match ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3])) * 60000 : 0;
+        return function (instant) {
+            return new Date(instant + offset).toISOString().slice(0, 10);
+        };
+    }
+
     /** Whole months between two month starts. */
     function monthDiff(from, to) {
         return (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
@@ -81,7 +141,13 @@
         this.nights = {};
         this.loadedMonths = {};
         this.room = null;
-        this.firstMonth = startOfMonth(new Date());
+        this.today = serverToday(root.dataset.fhbCalendarNow, root.dataset.fhbCalendarTimezone);
+        this.todayKey = this.today();
+        /** Exclusive end of the booking horizon once the server reported it. */
+        this.horizonEnd = null;
+        // The server's month, not the guest's: on the last evening of a month a guest
+        // further east would otherwise not even see the server's today.
+        this.firstMonth = startOfMonth(fromKey(this.todayKey));
         this.lastMonth = addMonths(this.firstMonth, this.monthsAhead - 1);
         this.viewMonth = this.firstMonth;
         this.selectionStart = null;
@@ -95,8 +161,11 @@
         this.bindGrid();
 
         this.restoreRoom();
-        this.restoreSelection();
+        // Hide the date fields before anything writes to them: a hidden input's value
+        // is its value attribute, so switching the type afterwards would bring back
+        // the server-rendered dates over whatever the calendar put in.
         this.takeOverDateFields();
+        this.restoreSelection();
     }
 
     /* ── Month navigation ─────────────────────────────────────────────── */
@@ -305,6 +374,7 @@
             + '&from=' + encodeURIComponent(monthKey(missing))
             + '&months=' + count;
 
+        var room = this.room;
         fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
             .then(function (response) {
                 if (!response.ok) {
@@ -313,6 +383,14 @@
                 return response.json();
             })
             .then(function (data) {
+                // The guest switched rooms while this was in flight: these nights belong
+                // to the previous room. Drop them and load the current one instead.
+                if (room !== self.room) {
+                    self.loading = false;
+                    self.ensureLoaded();
+                    return;
+                }
+
                 self.applyCalendarEnd(data);
                 Object.keys(data.nights || {}).forEach(function (night) {
                     self.nights[night] = data.nights[night] === 1;
@@ -335,6 +413,10 @@
                 // The date inputs remain the source of truth, so a failed load costs
                 // the guest nothing beyond the calendar itself.
                 self.loading = false;
+                if (room !== self.room) {
+                    self.ensureLoaded();
+                    return;
+                }
                 self.setStatus(self.labels.unavailable || '');
             });
     };
@@ -350,6 +432,8 @@
         if (data.hasMore !== false || !data.toExclusive) {
             return;
         }
+
+        this.horizonEnd = data.toExclusive;
 
         // toExclusive is a departure boundary, so the preceding day identifies the
         // final month that contains at least one bookable night.
@@ -451,6 +535,10 @@
             cell.className = 'fhb-cal-day';
             cell.dataset.fhbDay = toKey(cursor);
             cell.textContent = String(cursor.getDate());
+            // A bare day number means nothing to a screen reader.
+            cell.setAttribute('aria-label', cursor.toLocaleDateString(this.locale, {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            }));
             days.appendChild(cell);
             cursor = addDays(cursor, 1);
         }
@@ -461,15 +549,43 @@
 
     Calendar.prototype.paint = function () {
         var self = this;
+        // Re-read on every paint: a page left open past midnight must not keep
+        // offering yesterday, nor hold on to an arrival that has passed since.
+        this.todayKey = this.today();
+        if (this.selectionStart && this.selectionStart < this.todayKey) {
+            this.clearSelection();
+            this.clearForm();
+            this.describeSelection();
+        }
         var end = this.selectionEnd || this.hoverEnd;
         var rangeValid = this.selectionStart && end && this.canDepart(this.selectionStart, end);
+        // While the departure is open, only days up to the first occupied night can
+        // end the stay. That day itself is fine: the next guest arrives after we leave.
+        var departing = this.selectionStart && !this.selectionEnd;
+        var lastDeparture = departing ? this.lastDepartureFrom(this.selectionStart) : null;
 
         this.grid.querySelectorAll('[data-fhb-day]').forEach(function (cell) {
             var key = cell.dataset.fhbDay;
             var free = self.isNightFree(key);
+            // Past days and days beyond the horizon were never bookable — grey them
+            // out instead of striking them through like an actual booking.
+            var outside = key < self.todayKey || (self.horizonEnd !== null && key >= self.horizonEnd);
+            // A possible or chosen departure is never drawn as unavailable, even when
+            // its own night is taken or lies past the horizon.
+            var departure = key === self.selectionEnd
+                || (departing && lastDeparture !== null && key > self.selectionStart && key <= lastDeparture);
 
-            cell.classList.toggle('is-busy', !free);
-            cell.disabled = !free && key !== self.selectionEnd;
+            cell.classList.toggle('is-today', key === self.todayKey);
+            if (key === self.todayKey) {
+                cell.setAttribute('aria-current', 'date');
+            } else {
+                cell.removeAttribute('aria-current');
+            }
+            cell.classList.toggle('is-outside', outside && !departure);
+            cell.classList.toggle('is-busy', !free && !outside && !departure);
+            // Only free days: taken ones already read as taken and must stay distinct.
+            cell.classList.toggle('is-muted', departing && free && !departure && key !== self.selectionStart);
+            cell.disabled = !free && !departure;
             cell.classList.remove('is-start', 'is-end', 'is-between');
 
             if (key === self.selectionStart) {
@@ -486,9 +602,24 @@
 
     /* ── Selection ────────────────────────────────────────────────────── */
 
-    /** A night is bookable when the server said so; unknown nights stay unselectable. */
+    /**
+     * A night is bookable when the server said so; unknown nights stay unselectable.
+     * The server reports whole months, so nights earlier today are filtered here.
+     */
     Calendar.prototype.isNightFree = function (key) {
-        return this.nights[key] === true;
+        return key >= this.todayKey && this.nights[key] === true;
+    };
+
+    /** The latest possible departure for an arrival: the morning after the last free night. */
+    Calendar.prototype.lastDepartureFrom = function (startKey) {
+        if (!this.isNightFree(startKey)) {
+            return null;
+        }
+        var night = fromKey(startKey);
+        for (var i = 0; i < MAX_STAY_NIGHTS && this.isNightFree(toKey(night)); i++) {
+            night = addDays(night, 1);
+        }
+        return toKey(night);
     };
 
     /**
@@ -558,6 +689,9 @@
             this.selectionStart = key;
             this.selectionEnd = null;
             this.hoverEnd = null;
+            // The form must not keep submitting the previous stay while the guest
+            // is still choosing the new one.
+            this.clearForm();
             this.paint();
             this.describeSelection();
             return;
@@ -583,7 +717,12 @@
 
         var from = this.fromInput.value;
         var to = this.toInput.value;
-        if (!from || !to || from >= to) {
+        // The fields turn hidden once the calendar takes over, so they must not carry
+        // what the calendar does not show: Continue would submit it unseen. That
+        // covers an arrival that has passed since the page was rendered — e.g. a
+        // restored page or a round trip across midnight — and incomplete periods.
+        if (!from || !to || from >= to || from < this.todayKey) {
+            this.clearForm();
             return;
         }
 
@@ -592,6 +731,17 @@
         // Open the window on the arrival month rather than making the guest navigate
         // back to their own booking.
         this.goTo(startOfMonth(fromKey(from)));
+        this.describeSelection();
+    };
+
+    /** Empty the date fields, e.g. when a new arrival starts a fresh selection. */
+    Calendar.prototype.clearForm = function () {
+        [this.fromInput, this.toInput].forEach(function (input) {
+            if (input && input.value !== '') {
+                input.value = '';
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
     };
 
     Calendar.prototype.applyToForm = function () {

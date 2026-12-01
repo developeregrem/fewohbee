@@ -17,6 +17,8 @@ use App\Service\OnlineBooking\PublicBookingService;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Clock\ClockInterface;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Symfony\Component\Uid\Uuid;
 
@@ -502,6 +504,43 @@ final class PublicBookingControllerTest extends WebTestCase
         $config->setBookingMode(OnlineBookingConfig::BOOKING_MODE_INQUIRY);
 
         return $config;
+    }
+
+    /**
+     * The calendar decides which days have passed from the server's time and zone,
+     * never from the guest's clock: arrivals are validated against the server's date.
+     */
+    public function testCalendarCountsDaysByTheServersClockAndZone(): void
+    {
+        $client = self::createClient();
+        $room = $this->getCalendarRoom();
+        $config = $this->createEnabledConfig();
+        $config->setMode(PublicBookingMode::CALENDAR);
+
+        $configService = $this->createStub(OnlineBookingConfigService::class);
+        $configService->method('getConfig')->willReturn($config);
+        $configService->method('getAllowedRoomIds')->willReturn([(int) $room->getId()]);
+        $configService->method('getAllowedSubsidiaryIds')->willReturn([(int) $room->getObject()->getId()]);
+        $configService->method('countBookableRooms')->willReturn(1);
+
+        self::getContainer()->set(PublicBookingService::class, $this->createEnabledBookingService());
+        self::getContainer()->set(OnlineBookingConfigService::class, $configService);
+        self::getContainer()->set(PublicBookingAbuseProtectionService::class, $this->createNoopAbuseProtectionService());
+        // Half an hour before midnight in a zone where few guests live.
+        self::getContainer()->set(
+            ClockInterface::class,
+            new MockClock('2026-11-30 23:30:00', new \DateTimeZone('Pacific/Kiritimati')),
+        );
+
+        $crawler = $client->request('GET', '/book');
+
+        self::assertResponseIsSuccessful();
+        $calendar = $crawler->filter('[data-fhb-calendar]');
+        self::assertSame('2026-11-30T23:30:00+14:00', $calendar->attr('data-fhb-calendar-now'));
+        self::assertSame('Pacific/Kiritimati', $calendar->attr('data-fhb-calendar-timezone'));
+        self::assertSame('2026-11-30', $crawler->filter('#dateFrom')->attr('min'));
+        // A stored copy would run the calendar against a moment long past.
+        self::assertTrue($client->getResponse()->headers->hasCacheControlDirective('no-store'));
     }
 
     /** Booking service stub that reports a valid, enabled configuration. */
