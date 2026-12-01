@@ -51,6 +51,7 @@ category:
   images:
     save_first: Please save the category first before uploading images.
     upload: Upload images
+    primary: 'Main image'
     set_primary: Set as primary image
     delete: Delete image
     no_images: No images uploaded yet.

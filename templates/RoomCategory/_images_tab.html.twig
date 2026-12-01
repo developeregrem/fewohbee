@@ -1,14 +1,42 @@
 {# Image management tab for room category edit modal.
-   Uses the room_category_images Stimulus controller for upload, delete, reorder, and primary toggle. #}
+   Uses the room_category_images Stimulus controller for upload, delete, reorder, and main image.
+   One macro draws a tile for the images there are and, in a <template>, for those uploaded later
+   (the controller fills in image, addresses and delete confirmation), so both look the same. #}
 {% use "common/delete_popover.html.twig" %}
+{% import _self as images %}
+
+{% macro tile(id, src, primaryUrl, isPrimary, deleteContent) %}
+    <div class="col rc-image{{ isPrimary ? ' is-primary' }}"
+         data-image-id="{{ id }}"
+         data-primary-url="{{ primaryUrl }}"
+         draggable="true"
+         data-action="dragstart->room-category-images#dragStart dragover->room-category-images#dragOver drop->room-category-images#drop dragend->room-category-images#dragEnd">
+        <div class="rc-image-frame">
+            <img src="{{ src }}" class="rc-image-thumb" alt="">
+            <span class="rc-image-primary-label">{{ 'category.images.primary'|trans }}</span>
+        </div>
+        <div class="rc-image-actions">
+            <button type="button" class="btn btn-icon rc-img-primary"
+                    aria-pressed="{{ isPrimary ? 'true' : 'false' }}"
+                    data-action="click->room-category-images#setPrimary"
+                    title="{{ 'category.images.set_primary'|trans }}" aria-label="{{ 'category.images.set_primary'|trans }}">
+                <i class="fas fa-star" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-icon text-danger"
+                    title="{{ 'category.images.delete'|trans }}" aria-label="{{ 'category.images.delete'|trans }}"
+                    data-popover="delete"
+                    data-bs-content="{{ deleteContent|e('html_attr') }}">
+                <i class="fas fa-trash-alt" aria-hidden="true"></i>
+            </button>
+        </div>
+    </div>
+{% endmacro %}
 
 <div data-controller="room-category-images"
      data-room-category-images-upload-url-value="{{ path('room_category_image_upload', {'id': category.id}) }}"
      data-room-category-images-reorder-url-value="{{ path('room_category_image_reorder', {'id': category.id}) }}"
      data-room-category-images-label-delete-value="{{ 'button.delete'|trans }}"
-     data-room-category-images-label-cancel-value="{{ 'button.cancel'|trans }}"
-     data-room-category-images-label-delete-title-value="{{ 'category.images.delete'|trans }}"
-     data-room-category-images-label-set-primary-value="{{ 'category.images.set_primary'|trans }}">
+     data-room-category-images-label-cancel-value="{{ 'button.cancel'|trans }}">
 
     {# Hidden file input triggered by the upload button #}
     <input type="file" multiple accept="image/jpeg,image/png,image/webp"
@@ -16,50 +44,27 @@
            data-room-category-images-target="fileInput"
            data-action="change->room-category-images#handleFileSelect">
 
-    <button type="button" class="btn btn-sm btn-outline-secondary mb-2"
+    <button type="button" class="btn btn-sm btn-secondary mb-2"
             data-action="click->room-category-images#selectFiles">
-        <i class="fas fa-upload me-1"></i> {{ 'category.images.upload'|trans }}
+        <i class="fas fa-upload me-1" aria-hidden="true"></i>{{ 'category.images.upload'|trans }}
     </button>
-    <p class="text-body-secondary small mb-3">
-        <i class="fas fa-circle-info me-1"></i>{{ 'category.images.hint'|trans }}
-    </p>
+    <p class="text-body-secondary small mb-3">{{ 'category.images.hint'|trans }}</p>
 
-    {# Empty state message — hidden when images exist #}
-    <p class="text-body-secondary rc-img-empty"
-       {% if category.images|length > 0 %}style="display:none"{% endif %}>
+    {# Shown while there is no image; the controller hides it after an upload and shows it again after the last delete #}
+    <p class="text-body-secondary rc-img-empty" {{ category.images|length > 0 ? 'hidden' }}>
         {{ 'category.images.no_images'|trans }}
     </p>
 
-    {# Grid of existing image thumbnails — supports drag & drop reorder #}
-    <div class="row" data-room-category-images-target="grid">
+    {# Tiles of the images there are - drag & drop changes their order #}
+    <div class="row row-cols-2 row-cols-sm-3 row-cols-lg-4 g-3" data-room-category-images-target="grid">
         {% for image in category.images %}
             {% set id = image.id %}
             {% set targetUrl = path('room_category_image_delete', {'id': category.id, 'imageId': image.id}) %}
-            <div class="col-4 col-md-3 mb-3"
-                 data-image-id="{{ image.id }}"
-                 data-primary-url="{{ path('room_category_image_primary', {'id': category.id, 'imageId': image.id}) }}"
-                 draggable="true"
-                 data-action="dragstart->room-category-images#dragStart dragover->room-category-images#dragOver drop->room-category-images#drop dragend->room-category-images#dragEnd">
-                <div class="card h-100">
-                    <img src="{{ room_category_image_url(image, 'thumb') }}"
-                         class="card-img-top" alt="" style="height:100px;object-fit:cover">
-                    <div class="card-body p-1 text-center">
-                        <button type="button"
-                                class="btn btn-sm btn-link rc-img-primary {{ image.isPrimary ? 'text-warning' : 'text-secondary' }}"
-                                data-action="click->room-category-images#setPrimary"
-                                title="{{ 'category.images.set_primary'|trans }}">
-                            <i class="fas fa-star"></i>
-                        </button>
-                        <button type="button"
-                                class="btn btn-sm btn-link text-danger"
-                                title="{{ 'category.images.delete'|trans }}"
-                                data-popover="delete"
-                                data-bs-content='{{ block('deletePopoverContent') }}'>
-                            <i class="fas fa-trash-alt"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
+            {{ images.tile(image.id, room_category_image_url(image, 'thumb'), path('room_category_image_primary', {'id': category.id, 'imageId': image.id}), image.isPrimary, block('deletePopoverContent')) }}
         {% endfor %}
     </div>
+
+    <template data-room-category-images-target="tileTemplate">
+        {{- images.tile('', '', '', false, '') -}}
+    </template>
 </div>

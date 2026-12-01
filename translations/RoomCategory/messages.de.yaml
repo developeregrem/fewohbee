@@ -46,6 +46,7 @@ category:
   images:
     save_first: 'Bitte speichern Sie die Kategorie zuerst, bevor Sie Bilder hochladen.'
     upload: 'Bilder hochladen'
+    primary: 'Hauptbild'
     set_primary: 'Als Hauptbild setzen'
     delete: 'Bild löschen'
     no_images: 'Noch keine Bilder hochgeladen.'

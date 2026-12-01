@@ -142,3 +142,63 @@
     padding-top: 1rem;
     border-top: 1px solid var(--feb-border);
 }
+
+/* Room category images (_images_tab): a tile per image in the order guests see them, dragged to
+   reorder; the main image is framed and named, its star filled */
+.rc-image {
+    cursor: grab;
+}
+
+.rc-image-frame {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 3 / 2;
+    border: 1px solid var(--feb-border);
+    border-radius: var(--feb-radius);
+    background-color: var(--feb-surface-2);
+}
+
+.rc-image-thumb {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.rc-image-primary-label {
+    position: absolute;
+    bottom: .375rem;
+    left: .375rem;
+    display: none;
+    padding: .125rem .5rem;
+    border-radius: var(--feb-radius-sm);
+    background-color: var(--feb-surface);
+    color: var(--feb-text);
+    font-size: var(--feb-font-size-sm);
+    font-weight: var(--feb-font-weight-strong);
+    box-shadow: var(--feb-shadow-xs);
+}
+
+.rc-image.is-primary .rc-image-frame {
+    border-color: var(--feb-primary);
+    box-shadow: 0 0 0 1px var(--feb-primary);
+}
+
+.rc-image.is-primary .rc-image-primary-label {
+    display: inline-block;
+}
+
+.rc-image-actions {
+    display: flex;
+    justify-content: center;
+    gap: .25rem;
+    margin-top: .25rem;
+}
+
+.rc-img-primary {
+    color: var(--feb-text-subtle);
+}
+
+.rc-image.is-primary .rc-img-primary {
+    color: var(--feb-warning);
+}

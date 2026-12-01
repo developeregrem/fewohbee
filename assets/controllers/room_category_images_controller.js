@@ -7,8 +7,10 @@ import { enableDeletePopover } from '../js/utils.js';
  * primary image toggle, and drag & drop reorder.
  *
  * Targets:
- *   - grid: Container div for the image thumbnail cards
+ *   - grid: Container div for the image tiles
  *   - fileInput: Hidden file input for selecting images
+ *   - tileTemplate: <template> with an empty tile (_images_tab.html.twig); an uploaded image is a
+ *     copy of it, so it looks like the tiles rendered by the server
  *
  * Values:
  *   - uploadUrl: POST endpoint for uploading images (built via Twig path())
@@ -19,14 +21,12 @@ import { enableDeletePopover } from '../js/utils.js';
  *   - data-popover="delete" + data-bs-content: delete popover (via delete_popover.html.twig)
  */
 export default class extends Controller {
-    static targets = ['grid', 'fileInput'];
+    static targets = ['grid', 'fileInput', 'tileTemplate'];
     static values = {
         uploadUrl: String,
         reorderUrl: String,
         labelDelete: String,
         labelCancel: String,
-        labelDeleteTitle: String,
-        labelSetPrimary: String,
     };
 
     /** Initializes delete popovers with a callback that removes the card from the grid */
@@ -65,6 +65,7 @@ export default class extends Controller {
             const images = await response.json();
             images.forEach(img => this.appendImageCard(img));
             this._initDeletePopovers();
+            this.updateEmptyState();
         } catch (e) {
             alert('Upload fehlgeschlagen: ' + e.message);
         }
@@ -84,13 +85,8 @@ export default class extends Controller {
         });
 
         if (response.ok) {
-            // Update all star indicators
-            this.gridTarget.querySelectorAll('.rc-img-primary').forEach(el => {
-                el.classList.remove('text-warning');
-                el.classList.add('text-secondary');
-            });
-            card.querySelector('.rc-img-primary').classList.remove('text-secondary');
-            card.querySelector('.rc-img-primary').classList.add('text-warning');
+            // One main image: its tile is marked (is-primary), its star pressed
+            this.gridTarget.querySelectorAll('[data-image-id]').forEach(tile => this._markPrimary(tile, tile === card));
         }
     }
 
@@ -152,21 +148,16 @@ export default class extends Controller {
     }
 
     /**
-     * Creates and appends a thumbnail card for a newly uploaded image.
-     * The delete popover content mirrors the structure from delete_popover.html.twig.
+     * Appends the tile of a newly uploaded image: a copy of the empty tile in the <template>, with
+     * image, addresses and the delete confirmation filled in. The confirmation mirrors the
+     * structure of delete_popover.html.twig.
      */
     appendImageCard(img) {
-        const card = document.createElement('div');
-        card.className = 'col-4 col-md-3 mb-3';
-        card.dataset.imageId = img.id;
-        card.dataset.primaryUrl = img.primaryUrl;
-        card.draggable = true;
-        card.dataset.action = [
-            'dragstart->room-category-images#dragStart',
-            'dragover->room-category-images#dragOver',
-            'drop->room-category-images#drop',
-            'dragend->room-category-images#dragEnd',
-        ].join(' ');
+        const tile = this.tileTemplateTarget.content.firstElementChild.cloneNode(true);
+        tile.dataset.imageId = img.id;
+        tile.dataset.primaryUrl = img.primaryUrl;
+        tile.querySelector('img').src = img.thumbnailUrl;
+        this._markPrimary(tile, img.isPrimary);
 
         const popoverForm = document.createElement('form');
         popoverForm.setAttribute('action', img.deleteUrl);
@@ -190,52 +181,21 @@ export default class extends Controller {
         csrfInput.setAttribute('value', img.csrfToken);
         popoverForm.append(popoverButtons, csrfInput);
 
-        const cardContent = document.createElement('div');
-        cardContent.className = 'card h-100';
+        tile.querySelector('[data-popover="delete"]').dataset.bsContent = popoverForm.outerHTML;
 
-        const thumbnail = document.createElement('img');
-        thumbnail.src = img.thumbnailUrl;
-        thumbnail.className = 'card-img-top';
-        thumbnail.alt = '';
-        thumbnail.style.height = '100px';
-        thumbnail.style.objectFit = 'cover';
+        this.gridTarget.appendChild(tile);
+    }
 
-        const cardBody = document.createElement('div');
-        cardBody.className = 'card-body p-1 text-center';
-
-        const primaryButton = document.createElement('button');
-        primaryButton.type = 'button';
-        primaryButton.className = `btn btn-sm btn-link rc-img-primary ${img.isPrimary ? 'text-warning' : 'text-secondary'}`;
-        primaryButton.dataset.action = 'click->room-category-images#setPrimary';
-        primaryButton.title = this.labelSetPrimaryValue;
-
-        const primaryIcon = document.createElement('i');
-        primaryIcon.className = 'fas fa-star';
-        primaryButton.append(primaryIcon);
-
-        const deleteButton = document.createElement('button');
-        deleteButton.type = 'button';
-        deleteButton.className = 'btn btn-sm btn-link text-danger';
-        deleteButton.title = this.labelDeleteTitleValue;
-        deleteButton.dataset.popover = 'delete';
-        deleteButton.dataset.bsContent = popoverForm.outerHTML;
-
-        const deleteIcon = document.createElement('i');
-        deleteIcon.className = 'fas fa-trash-alt';
-        deleteButton.append(deleteIcon);
-
-        cardBody.append(primaryButton, document.createTextNode(' '), deleteButton);
-        cardContent.append(thumbnail, cardBody);
-        card.append(cardContent);
-
-        this.gridTarget.appendChild(card);
+    _markPrimary(tile, isPrimary) {
+        tile.classList.toggle('is-primary', isPrimary);
+        tile.querySelector('.rc-img-primary')?.setAttribute('aria-pressed', isPrimary ? 'true' : 'false');
     }
 
     /** Shows or hides the "no images" message based on whether images exist */
     updateEmptyState() {
         const emptyMsg = this.element.querySelector('.rc-img-empty');
         if (emptyMsg) {
-            emptyMsg.style.display = this.gridTarget.children.length ? 'none' : 'block';
+            emptyMsg.hidden = this.gridTarget.children.length > 0;
         }
     }
 
