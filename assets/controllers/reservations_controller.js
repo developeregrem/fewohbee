@@ -1102,7 +1102,12 @@ export default class extends Controller {
         // Modal fragments also contain a reservations controller. Always let
         // the controller owning the table filter perform a global table reload,
         // because only that instance carries page permissions such as canSelect.
-        const tableControllerElement = this.tableFilter?.closest('[data-controller~="reservations"]');
+        // Look the filter up live: document-level listeners registered once
+        // (setupCalendarEntryDeleteListener) keep the instance from the first
+        // visit, whose filter and table are detached after a Turbo navigation -
+        // reloading there would update a table nobody sees.
+        const liveTableFilter = document.getElementById('table-filter');
+        const tableControllerElement = liveTableFilter?.closest('[data-controller~="reservations"]');
         const tableController = tableControllerElement
             ? this.application.getControllerForElementAndIdentifier(tableControllerElement, 'reservations')
             : null;
