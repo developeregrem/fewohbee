@@ -199,7 +199,7 @@
     width: calc(var(--reservation-name-col, 8ch) + 1.5rem);
 }
 
-/* Week view (initWeekView in reservations_controller.js):
+/* Week view (assets/js/reservations/week_view.js):
    the table is squeezed to the screen width, so a horizontal swipe never
    competes with scrolling the table sideways. */
 body.reservations-week-layout #reservation-table {
@@ -219,7 +219,7 @@ body.reservations-week-layout #reservation-table {
     line-height: calc(var(--week-bar-height) - 8px);
 }
 
-/* Single-row header (compactWeekHeader) replaces the regular header rows
+/* Single-row header (WeekView.compactHeader) replaces the regular header rows
    in the week view; the normal view keeps its header as configured */
 #reservation-table thead tr.table-days-compact {
     display: none;
@@ -252,7 +252,7 @@ body.reservations-week-fit .table-reservation .table-days-compact > th {
     font-size: .875rem;
 }
 
-/* Weekday above the date (fitCompactHeader shortens it on narrow columns) */
+/* Weekday above the date (WeekView.fitHeader shortens it on narrow columns) */
 .table-days-compact .reservations-weekday {
     display: block;
 }
@@ -300,6 +300,13 @@ body.reservations-week-layout #reservation-table tbody {
    the browser's pull-to-refresh */
 #table-ajax .js-fit-vh {
     overscroll-behavior-y: contain;
+}
+
+/* A sideways swipe pages the plan; it must not reach the browser's back and forward gesture
+   either. Only the root can stop that: a table that fits the width (the week view) does not
+   scroll sideways and passes the swipe on to the page */
+html:has(#table-ajax) {
+    overscroll-behavior-x: none;
 }
 
 /* While switching between normal and week view (startTableSwitch) */

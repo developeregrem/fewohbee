@@ -14,7 +14,7 @@ profile:
   design:
     label: Design
     help: Farben und Formen der Oberfläche. Jedes Design gibt es hell und dunkel.
-    default: 'Wie in den Einstellungen (%theme%)'
+    default: 'Standard (%theme%)'
   theme:
     label: Farbschema
     help: Wähle, ob das System hell, dunkel oder automatisch dargestellt wird.

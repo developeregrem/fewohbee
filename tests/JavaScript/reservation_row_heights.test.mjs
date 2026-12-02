@@ -44,9 +44,10 @@ function roomTable(roomIds, { available = 600, week = false, scrollbar = 0 } = {
     // browser-only imports such as Stimulus or adding a JS build toolchain.
     const ReservationsController = runInNewContext(`(${source.slice(classStart).replace('export default ', '')})`, {
         Controller: class {},
+        // Imported from week_view.js
+        isWeekLayout: () => week,
         document: {
             getElementById: () => table,
-            body: { classList: { contains: () => week } },
         },
         getComputedStyle: () => ({ marginBottom: '0' }),
     });

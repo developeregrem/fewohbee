@@ -87,8 +87,8 @@
                     </a>
                 {% endif %}
 
-                {# Table, week and year; the week view is a mode of the table (initWeekView in
-                   reservations_controller.js): full screen on touch screens, fitted whole weeks
+                {# Table, week and year; the week view is a mode of the table
+                   (assets/js/reservations/week_view.js): full screen on touch screens, fitted whole weeks
                    with a mouse. From the annual view it opens the table view first. #}
                 <div class="btn-group view-switch" role="group" aria-label="{{ 'reservation.table.view.label'|trans }}">
                     <a href="{{ path('start.toggle.view', {show: 'table'}) }}"
@@ -152,7 +152,7 @@
     {% endif %}
     {% if show == 'table' %}
     {# Desktop week view: navbar and filter row are hidden, these controls
-       appear while the mouse moves (see initWeekView) #}
+       appear while the mouse moves (see assets/js/reservations/week_view.js) #}
     <div class="reservations-week-controls" data-reservations-week-controls>
         <button type="button" class="btn btn-light shadow-sm reservations-week-prev" data-reservations-week-page="backward"
                 title="{{ 'reservation.table.week.previous'|trans }}" aria-label="{{ 'reservation.table.week.previous'|trans }}">

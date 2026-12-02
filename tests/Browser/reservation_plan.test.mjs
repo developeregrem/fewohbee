@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
 import { baseUrl, closeDialog, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
+import { firstDay, germanDate, markFreeBlock, openPlan, shownDays, tableSwitched } from './support/plan.mjs';
 
 let browserPage;
 before(async () => {
@@ -12,16 +13,6 @@ after(async () => {
     await browserPage?.close();
 });
 const page = () => browserPage;
-
-/**
- * The plan as on a first visit: views and settings the plan remembers in the browser are reset.
- * The period shown is remembered by the server, so a test that changes it changes it back.
- */
-async function openPlan(page) {
-    await page.evaluate(() => localStorage.clear());
-    await page.goto(`${baseUrl}/reservation/`);
-    await page.waitFor('.table-reservation tbody tr[data-appartment] .td-empty');
-}
 
 /** The start day in the toolbar: it changes at once, the table follows with the response */
 function startDay(page) {
@@ -34,9 +25,6 @@ uiTest('the plan shows the rooms with their reservations', page, async (page) =>
     assert.ok(await page.count('.table-reservation tbody tr[data-appartment]') > 0, 'no rooms');
     assert.ok(await page.count('.table-reservation .reservation-inner') > 0, 'no reservations');
 });
-
-/** The first day of the table shown: the old table holds the new start day as its last day */
-const firstDay = `document.querySelector('.table-reservation thead th[data-day]')?.dataset.day`;
 
 uiTest('the arrows page by the number of days shown', page, async (page) => {
     await openPlan(page);
@@ -56,13 +44,6 @@ uiTest('the arrows page by the number of days shown', page, async (page) => {
     await page.waitFor(`() => ${firstDay} === ${JSON.stringify(before)}`);
 });
 
-/** 2026-12-03 as the German interface prints it */
-function germanDate(isoDay) {
-    const [year, month, day] = isoDay.split('-');
-
-    return `${day}.${month}.${year}`;
-}
-
 uiTest('a click on a reservation opens it', page, async (page) => {
     await openPlan(page);
     // The bar reads "Lastname, Firstname"
@@ -77,50 +58,138 @@ uiTest('a click on a reservation opens it', page, async (page) => {
 
 uiTest('dragging over free days of a room selects them for a new reservation', page, async (page) => {
     await openPlan(page);
-    // Four free days in a row of one room (eight half-day cells), marked for the drag
-    const found = await page.evaluate(() => {
-        for (const row of document.querySelectorAll('.table-reservation tbody tr[data-appartment]')) {
-            const cells = [...row.querySelectorAll('.td-empty')];
-            for (let i = 0; i + 8 < cells.length; i++) {
-                const run = cells.slice(i, i + 8);
-                const consecutive = run.every((cell, index) => index === 0 || cell.previousElementSibling === run[index - 1]);
-                if (consecutive) {
-                    run[1].dataset.dragFrom = '';
-                    run[6].dataset.dragTo = '';
-                    return { room: row.dataset.appartment, from: run[1].dataset.day, to: run[6].dataset.day };
-                }
-            }
-        }
-        return null;
-    });
-    assert.ok(found, 'no room with four free days in a row');
+    const free = await markFreeBlock(page, { days: 4 });
+    assert.ok(free, 'no room with four free days in a row');
 
-    await page.drag('[data-drag-from]', '[data-drag-to]');
+    await page.drag('[data-select-from]', '[data-select-to]');
     await waitForDialog(page);
 
     // The room with the period dragged over, ready to add
     const dialog = await page.text('#modal-content-ajax');
-    assert.ok(dialog.includes(`${germanDate(found.from)} – ${germanDate(found.to)}`), `the dialog does not show ${found.from} – ${found.to}`);
+    assert.ok(dialog.includes(`${germanDate(free.from)} – ${germanDate(free.to)}`), `the dialog does not show ${free.from} – ${free.to}`);
     await closeDialog(page);
 });
 
+uiTest('dragging across rooms selects the same days in each of them', page, async (page) => {
+    await openPlan(page);
+    const free = await markFreeBlock(page, { days: 3, rooms: 2 });
+    assert.ok(free, 'no two neighbouring rooms with the same three free days');
+
+    await page.drag('[data-select-from]', '[data-select-to]');
+    await waitForDialog(page);
+
+    const period = `${germanDate(free.from)} – ${germanDate(free.to)}`;
+    const dialog = await page.text('#modal-content-ajax');
+    assert.equal(dialog.split(period).length - 1, 2, `the dialog does not show ${period} for both rooms`);
+    await closeDialog(page);
+});
+
+const addDays = (iso, days) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+
+/** The week view's table has arrived: whole weeks from a Monday */
+async function weekViewShown(page) {
+    await page.waitFor(() => document.body.classList.contains('reservations-week-fit'));
+    await tableSwitched(page);
+    await page.waitFor(() => {
+        const days = [...new Set([...document.querySelectorAll('.table-reservation thead tr.table-days th[data-day]')].map((th) => th.dataset.day))];
+        return days.length > 0 && days.length % 7 === 0 && new Date(`${days[0]}T12:00:00Z`).getUTCDay() === 1;
+    }, { message: 'the table does not show whole weeks from a Monday' });
+}
+
+/**
+ * Back in the normal view with its day count of before. Waits for its table: that request takes
+ * the day count back to the server, which keeps it for the next visit
+ */
+async function normalViewShown(page, interval) {
+    await page.waitFor(() => !document.body.classList.contains('reservations-week-fit'));
+    await tableSwitched(page);
+    await page.waitFor('[data-reservations-week-toggle][aria-pressed="false"]');
+    assert.equal(await page.evaluate(() => document.getElementById('interval').value), interval);
+    assert.equal((await shownDays(page)).length, Number(interval) + 1);
+}
+
 uiTest('the week view fills the window with whole weeks and is left by its own button', page, async (page) => {
     await openPlan(page);
+    const interval = await page.evaluate(() => document.getElementById('interval').value);
 
     await page.click('[data-reservations-week-toggle]');
-    await page.waitFor(() => document.body.classList.contains('reservations-week-fit'));
-    // The table is loaded again for the fitted span: whole weeks from a Monday
-    await page.waitFor(() => {
-        const days = [...new Set([...document.querySelectorAll('.table-reservation thead th[data-day]')].map((th) => th.dataset.day))];
-        return days.length > 0 && days.length % 7 === 0 && new Date(`${days[0]}T12:00:00Z`).getUTCDay() === 1;
-    }, { message: 'the table does not show whole weeks' });
+    await weekViewShown(page);
+    const weeks = (await shownDays(page)).length / 7;
+
+    // A wider window takes more weeks, each day still with its weekday written out
+    await page.setViewport({ width: 2560, height: 900 });
+    try {
+        await page.waitFor(`() => new Set([...document.querySelectorAll('.table-reservation thead tr.table-days th[data-day]')].map((th) => th.dataset.day)).size > ${weeks * 7}`, { message: 'the wider window shows no more weeks' });
+        await weekViewShown(page);
+    } finally {
+        await page.setViewport({ width: 1440, height: 900 });
+    }
+    await page.waitFor(`() => new Set([...document.querySelectorAll('.table-reservation thead tr.table-days th[data-day]')].map((th) => th.dataset.day)).size === ${weeks * 7}`);
 
     // Its buttons appear while the mouse moves
     await page.mouse('mouseMoved', 700, 400);
     await page.mouse('mouseMoved', 720, 420);
     await page.click('[data-reservations-week-close]');
-    await page.waitFor(() => !document.body.classList.contains('reservations-week-fit'));
-    await page.waitFor('[data-reservations-week-toggle][aria-pressed="false"]');
+    await normalViewShown(page, interval);
+});
+
+uiTest('the week view pages by the weeks shown, with the arrow keys and its edge buttons', page, async (page) => {
+    await openPlan(page);
+    const interval = await page.evaluate(() => document.getElementById('interval').value);
+    await page.click('[data-reservations-week-toggle]');
+    await weekViewShown(page);
+    const days = await shownDays(page);
+
+    await page.press('ArrowRight');
+    await page.waitFor(`() => ${firstDay} === ${JSON.stringify(addDays(days[0], days.length))}`);
+    await page.mouse('mouseMoved', 700, 400);
+    await page.mouse('mouseMoved', 720, 420);
+    await page.click('[data-reservations-week-page="backward"]');
+    await page.waitFor(`() => ${firstDay} === ${JSON.stringify(days[0])}`);
+    await page.press('ArrowLeft');
+    await page.waitFor(`() => ${firstDay} === ${JSON.stringify(addDays(days[0], -days.length))}`);
+    await page.mouse('mouseMoved', 700, 400);
+    await page.mouse('mouseMoved', 720, 420);
+    await page.click('[data-reservations-week-page="forward"]');
+    await page.waitFor(`() => ${firstDay} === ${JSON.stringify(days[0])}`);
+
+    // Escape ends it
+    await page.press('Escape');
+    await normalViewShown(page, interval);
+});
+
+uiTest('the week view is open again on the next visit', page, async (page) => {
+    await openPlan(page);
+    const interval = await page.evaluate(() => document.getElementById('interval').value);
+    await page.click('[data-reservations-week-toggle]');
+    await weekViewShown(page);
+    const days = await shownDays(page);
+
+    await page.goto(`${baseUrl}/reservation/`);
+    await weekViewShown(page);
+    assert.deepEqual(await shownDays(page), days);
+
+    await page.press('Escape');
+    await normalViewShown(page, interval);
+});
+
+uiTest('the week icon of the annual calendar opens the table in the week view', page, async (page) => {
+    await openPlan(page);
+    const interval = await page.evaluate(() => document.getElementById('interval').value);
+    await page.goto(`${baseUrl}/reservation/view/yearly`);
+    try {
+        await page.waitFor('[data-action~="click->reservations#openWeekViewFromYearlyAction"]');
+        await page.click('[data-action~="click->reservations#openWeekViewFromYearlyAction"]');
+        await weekViewShown(page);
+
+        await page.press('Escape');
+        await normalViewShown(page, interval);
+    } finally {
+        // The view is remembered by the server
+        if (await page.count('[data-reservations-yearly="true"]') > 0) {
+            await page.goto(`${baseUrl}/reservation/view/table`);
+        }
+    }
 });
 
 uiTest('"add reservation" asks for period and room', page, async (page) => {
@@ -140,4 +209,173 @@ uiTest('the lock opens the list of room blocks', page, async (page) => {
     await waitForDialog(page);
 
     await closeDialog(page);
+});
+
+uiTest('paging quickly ends on the table of the last click', page, async (page) => {
+    await openPlan(page);
+    const before = await startDay(page);
+    // Every table request is held, so the answers can arrive in the wrong order
+    const held = [];
+    const settled = new Set();
+    const offPaused = page.on('Fetch.requestPaused', (request) => held.push(request));
+    const offFinished = page.on('Network.loadingFinished', ({ requestId }) => settled.add(requestId));
+    const offFailed = page.on('Network.loadingFailed', ({ requestId }) => settled.add(requestId));
+    await page.send('Network.enable');
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/reservation/table?*' }] });
+    try {
+        await page.click('.js-shift-date[data-direction="forward"]');
+        await waitUntil(() => held.length === 1);
+        await page.click('.js-shift-date[data-direction="forward"]');
+        await waitUntil(() => held.length === 2);
+        const last = await startDay(page);
+
+        // The newer answer first, then the older one
+        await page.send('Fetch.continueRequest', { requestId: held[1].requestId });
+        await page.waitFor(`() => ${firstDay} === ${JSON.stringify(last)}`);
+        await page.send('Fetch.continueRequest', { requestId: held[0].requestId }).catch(() => {});
+        await waitUntil(() => settled.has(held[0].networkId));
+
+        assert.equal(await page.evaluate(`${firstDay}`), last, 'an older table replaced the newer one');
+    } finally {
+        await page.send('Fetch.disable');
+        offPaused();
+        offFinished();
+        offFailed();
+    }
+
+    // Back to where the other tests expect the plan: the server remembers the period
+    await page.fill('#start', before);
+    await page.waitFor(`() => ${firstDay} === ${JSON.stringify(before)}`);
+});
+
+/** Waits for a condition on this side of the browser */
+async function waitUntil(condition, timeout = 10000) {
+    const end = Date.now() + timeout;
+    while (!condition()) {
+        if (Date.now() > end) {
+            throw new Error('Timed out waiting for the browser');
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+}
+
+uiTest('in the annual calendar dragging over free days selects them for the room', page, async (page) => {
+    // The view is remembered by the server: back to the table afterwards
+    await page.goto(`${baseUrl}/reservation/view/yearly`);
+    try {
+        await page.waitFor('[data-reservations-yearly="true"] .reservation-yearly-parent');
+        const free = await page.evaluate(() => {
+            const cells = [...document.querySelectorAll('[data-reservations-yearly="true"] .reservation-yearly-parent')];
+            const blocked = (cell) => {
+                const reservation = cell.querySelector('.reservation-yearly');
+                return reservation && !reservation.classList.contains('month-reservationstartend');
+            };
+            const next = (iso) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
+            for (let i = 0; i + 2 < cells.length; i++) {
+                const run = cells.slice(i, i + 3);
+                if (run.every((cell) => !blocked(cell) && !cell.querySelector('.reservation-yearly'))
+                    && next(run[0].dataset.day) === run[1].dataset.day && next(run[1].dataset.day) === run[2].dataset.day) {
+                    run[0].dataset.selectFrom = '';
+                    run[2].dataset.selectTo = '';
+                    return { from: run[0].dataset.day, to: run[2].dataset.day };
+                }
+            }
+            return null;
+        });
+        assert.ok(free, 'no three free days in a row');
+
+        await page.drag('[data-select-from]', '[data-select-to]');
+        await waitForDialog(page);
+
+        assert.ok((await page.text('#modal-content-ajax')).includes(`${germanDate(free.from)} – ${germanDate(free.to)}`));
+        await closeDialog(page);
+    } finally {
+        await page.goto(`${baseUrl}/reservation/view/table`);
+    }
+});
+
+/**
+ * Marks a reservation that can move a day later (the night after it is free) and returns its
+ * id and the day it starts: the day header above its left edge.
+ */
+function markMovableReservation(page) {
+    return page.evaluate(() => {
+        for (const bar of document.querySelectorAll('.table-reservation .reservation-inner[draggable="true"]')) {
+            const cell = bar.closest('td');
+            const after = cell.nextElementSibling;
+            if (!after?.classList.contains('td-empty') || !after.nextElementSibling?.classList.contains('td-empty')) {
+                continue;
+            }
+            bar.dataset.moveThis = '';
+            return { id: bar.dataset.reservationId };
+        }
+        return null;
+    });
+}
+
+/** Page expression: the day a reservation starts in the table, the header above its left edge */
+const startOf = (id) => `(() => {
+    const bar = document.querySelector('.table-reservation .reservation-inner[data-reservation-id="${id}"]');
+    if (!bar) return null;
+    const left = bar.getBoundingClientRect().left + 2;
+    return [...document.querySelectorAll('.table-reservation .table-days th[data-day]')]
+        .find((th) => { const rect = th.getBoundingClientRect(); return left >= rect.left && left < rect.right; })?.dataset.day ?? null;
+})()`;
+
+/** Drops the marked reservation on `day` in its own row */
+async function moveTo(page, id, day) {
+    await page.centreOf(`.reservation-inner[data-reservation-id="${id}"]`);
+    const target = await page.evaluate((id, day) => {
+        const header = document.querySelector(`.table-reservation .table-days th[data-day="${day}"]`).getBoundingClientRect();
+        const bar = document.querySelector(`.table-reservation .reservation-inner[data-reservation-id="${id}"]`).getBoundingClientRect();
+        return { x: header.left + header.width / 2, y: bar.top + bar.height / 2 };
+    }, id, day);
+    await page.dragAndDrop(`.reservation-inner[data-reservation-id="${id}"]`, target);
+}
+
+uiTest('a reservation dragged a day later moves there', page, async (page) => {
+    await openPlan(page);
+    const movable = await markMovableReservation(page);
+    assert.ok(movable, 'no reservation with a free night after it');
+    const start = await page.evaluate(startOf(movable.id));
+    const later = new Date(Date.parse(`${start}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
+
+    await moveTo(page, movable.id, later);
+    await page.waitFor('#flash-message-container .alert-success');
+    await page.waitFor(`() => ${startOf(movable.id)} === ${JSON.stringify(later)}`, { message: 'the reservation did not move' });
+
+    // And back, for the other tests
+    await moveTo(page, movable.id, start);
+    await page.waitFor(`() => ${startOf(movable.id)} === ${JSON.stringify(start)}`, { message: 'the reservation did not move back' });
+});
+
+uiTest('a reservation dropped onto another one stays and the plan says why', page, async (page) => {
+    await openPlan(page);
+    // Two reservations in different rooms of the same kind
+    const pair = await page.evaluate(() => {
+        const bars = [...document.querySelectorAll('.table-reservation .reservation-inner[draggable="true"]')];
+        for (const moving of bars) {
+            const row = moving.closest('tr');
+            const other = bars.find((bar) => bar.closest('tr') !== row && bar.closest('tr').dataset.eventSpace === row.dataset.eventSpace);
+            if (other) {
+                return { moving: moving.dataset.reservationId, other: other.dataset.reservationId };
+            }
+        }
+        return null;
+    });
+    assert.ok(pair, 'no two reservations in different rooms');
+    const start = await page.evaluate(startOf(pair.moving));
+    const occupied = await page.evaluate(startOf(pair.other));
+
+    await page.centreOf(`.reservation-inner[data-reservation-id="${pair.other}"]`);
+    const target = await page.evaluate((id, day) => {
+        const header = document.querySelector(`.table-reservation .table-days th[data-day="${day}"]`).getBoundingClientRect();
+        const bar = document.querySelector(`.table-reservation .reservation-inner[data-reservation-id="${id}"]`).getBoundingClientRect();
+        return { x: header.left + header.width / 2, y: bar.top + bar.height / 2 };
+    }, pair.other, occupied);
+    await page.dragAndDrop(`.reservation-inner[data-reservation-id="${pair.moving}"]`, target);
+
+    await page.waitFor('#flash-message-container .alert-warning');
+    assert.equal(await page.evaluate(startOf(pair.moving)), start);
+    assert.equal(await page.count('.reservation-dragging, .reservation-moving, .reservation-drop-target'), 0, 'drag state left behind');
 });

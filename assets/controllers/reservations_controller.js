@@ -1,8 +1,8 @@
 import { Controller } from '@hotwired/stimulus';
 import { Modal, Popover } from 'bootstrap';
-import { onSwipe, horizontalSwipeDirection } from '../js/swipe.js';
 import {
     request as httpRequest,
+    send,
     serializeForm as httpSerializeForm,
     serializeSelectors as httpSerializeSelectors,
 } from '../js/http.js';
@@ -15,6 +15,18 @@ import {
 } from '../js/utils.js';
 import { createSimpleHtmlEditor } from '../js/simple-html-editor.js';
 import { modalLoader } from '../js/loader.js';
+import { attachCellSelection } from '../js/reservations/cell_selection.js';
+import { attachReservationMove } from '../js/reservations/reservation_move.js';
+import {
+    WeekView,
+    addDays,
+    forgetWeekView,
+    formatDate,
+    isDesktopWeekMode,
+    isWeekLayout,
+    openWeekViewOnArrival,
+    pageDays,
+} from '../js/reservations/week_view.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -79,13 +91,14 @@ export default class extends Controller {
         }
         this.modalContent.reservationsBootstrapped = true;
         this.isBootstrapper = true;
+        this.weekView = new WeekView(this);
         window.lastClickedReservationId = window.lastClickedReservationId || 0;
         window.lastClickedReservationUrl = window.lastClickedReservationUrl || null;
 
         this.setupTableFilterListeners();
         this.setupCalendarEntryDeleteListener();
         this.applyStoredTableSettings();
-        this.initWeekView();
+        this.weekView.attach();
         this.initTapPopoverDismissal();
         this.observeModalContent();
         this.modalElement = document.getElementById('modalCenter');
@@ -105,12 +118,14 @@ export default class extends Controller {
 
     // ----- bootstrap helpers -----
     disconnect() {
+        this.detachReservationMove?.();
+        this.detachCellSelection?.();
         if (this.isBootstrapper && this.modalContent) {
             delete this.modalContent.reservationsBootstrapped;
             this.isBootstrapper = false;
         }
         this.modalObserver?.disconnect();
-        this.weekViewAbort?.abort();
+        this.weekView?.detach();
         this.tapPopoverAbort?.abort();
         if (this.boundResize) {
             window.removeEventListener('load', this.boundResize);
@@ -318,7 +333,7 @@ export default class extends Controller {
         if (!this.tableFilter || !this.tableSettingsUrl) {
             return;
         }
-        this.restoreWeekViewState();
+        this.weekView?.restoreState();
         this.getLocalTableSetting('interval', 'reservations-intervall', 'int');
         this.getLocalTableSetting('holidayCountry', 'reservations-table-holidaycountry');
         // Use stored apartment filter only if no explicit apartment was requested
@@ -779,7 +794,7 @@ export default class extends Controller {
         // with a mouse; a second tap on the same reservation opens it. Compared
         // by id, because the annual view draws one element per day.
         const bar = event.currentTarget;
-        if (!this.isDesktopWeekMode() && bar.matches('.reservation-inner, .reservation-popover')) {
+        if (!isDesktopWeekMode() && bar.matches('.reservation-inner, .reservation-popover')) {
             if (this.tapPopoverReservationId !== bar.dataset.reservationId) {
                 this.hideTapPopover();
                 Popover.getOrCreateInstance(bar).show();
@@ -1142,12 +1157,18 @@ export default class extends Controller {
             spinner.classList.add('fa-spin');
         }
 
+        // Only the table asked for last may arrive: a quicker answer to an earlier request
+        // (paging fast) would otherwise replace it
+        this.tableRequest?.abort();
+        this.tableRequest = new AbortController();
+
         httpRequest({
             url: targetUrl,
             method: 'GET',
             data: httpSerializeForm(this.tableFilter),
             target: this.tableContainer,
             loader: false,  // we handle the spinner ourselves
+            signal: this.tableRequest.signal,
             onSuccess: (data) => {
                 if (this.tableContainer) {
                     this.disposeTablePopovers();
@@ -1161,7 +1182,7 @@ export default class extends Controller {
             },
             onComplete: () => {
                 // Switching between normal and week view hides the table until the new one
-                // is in place (startTableSwitch)
+                // is in place (week_view.js)
                 document.body.classList.remove('reservations-table-switching');
                 // disable spinner
                 const spinnerEl = this.tableFilter ? this.tableFilter.querySelector('[data-reservations-table-spinner]') : null;
@@ -1278,439 +1299,25 @@ export default class extends Controller {
         if (!startInput || !intervalInput) {
             return;
         }
-        const intervalValue = parseInt(intervalInput.value, 10);
-        // In the week view the input holds whole weeks minus one (the server
-        // counts days inclusively), and a step is the whole weeks shown
-        const interval = this.isWeekLayout() ? intervalValue + 1 : (!isNaN(intervalValue) && intervalValue > 0 ? intervalValue : 1);
-        // Built locally from year, month and day like snapToWeek(): new Date('YYYY-MM-DD')
-        // is UTC midnight, which west of UTC falls on the previous local day
-        const [year, month, day] = (startInput.value || this.formatDateInputValue(new Date())).split('-').map(Number);
-        const currentDate = new Date(year, month - 1, day);
-        if (Number.isNaN(currentDate.getTime())) {
+        const days = pageDays(intervalInput.value, isWeekLayout());
+        const start = addDays(startInput.value || formatDate(new Date()), direction === 'forward' ? days : -days);
+        if (!start) {
             return;
         }
-        const offset = direction === 'forward' ? interval : -interval;
-        currentDate.setDate(currentDate.getDate() + offset);
-        startInput.value = this.formatDateInputValue(currentDate);
+        startInput.value = start;
         startInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    // ----- week view -----
-
-    /**
-     * Week view of the table, Monday based, with a single header row and the
-     * rooms sharing the screen height. It comes in two forms:
-     *
-     * - On touch screens (no fine pointer) it shows one week.
-     * - With a mouse it shows as many whole weeks as fit the width.
-     *
-     * Each device remembers whether the week view was open and opens it
-     * again on the next visit.
-     *
-     * Both open only from the week icon next to the table and annual view
-     * icons and hide navbar and filter row. With a mouse the edge arrows and
-     * the arrow keys page by the weeks shown, the close button and Escape end
-     * it; on touch screens a sideways swipe pages and swiping up ends it.
-     * A sideways swipe also pages the normal view on touch screens.
-     *
-     * Either way the normal view keeps its own start date and day count.
-     */
-    initWeekView() {
-        const startInput = document.getElementById('start');
-        const intervalInput = this.tableFilter?.querySelector('input[name="interval"]');
-        if (!startInput || !intervalInput || !this.tableContainer) {
-            return;
-        }
-        this.weekViewEnabled = true;
-
-        this.weekViewAbort = new AbortController();
-        const signal = this.weekViewAbort.signal;
-
-        this.tableFilter.querySelector('[data-reservations-week-toggle]')?.addEventListener('click', (event) => {
-            event.preventDefault();
-            if (this.isDesktopWeekMode()) {
-                this.setWeekFit(!this.isWeekFitOn());
-            } else {
-                this.openSwipeView();
-            }
-        }, { signal });
-        // The table icon means the normal table: it switches the week view off
-        this.tableFilter.querySelector('[data-reservations-table-view-link]')?.addEventListener('click', (event) => {
-            if (this.isWeekFitOn()) {
-                event.preventDefault();
-                this.setWeekFit(false);
-            }
-        }, { signal });
-        this.updateWeekToggle();
-
-        // Opened from the annual view (openWeekViewFromYearlyAction)
-        let openWeek = false;
-        try {
-            openWeek = sessionStorage.getItem('reservations-open-week') === 'true';
-            sessionStorage.removeItem('reservations-open-week');
-        } catch (e) {
-            // No storage, nothing was handed over
-        }
-        // Touch: the week view was still open when the page was last left
-        if (!openWeek && !this.isDesktopWeekMode()) {
-            openWeek = getLocalStorageItem('reservations-swipe-view') === 'true';
-        }
-        if (openWeek) {
-            if (this.isDesktopWeekMode()) {
-                if (!this.isWeekFitOn()) {
-                    this.setWeekFit(true);
-                }
-            } else {
-                this.openSwipeView();
-            }
-        }
-
-        // Keyboard: arrows page, Escape closes the full-screen view - not
-        // while typing or in a dialog
-        document.addEventListener('keydown', (event) => {
-            const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]');
-            if (!this.isWeekLayout() || typing || document.body.classList.contains('modal-open')) {
-                return;
-            }
-            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                event.preventDefault();
-                this.shiftStartDate(event.key === 'ArrowRight' ? 'forward' : 'backward');
-            } else if (event.key === 'Escape') {
-                if (this.isWeekFitOn()) {
-                    this.setWeekFit(false);
-                }
-                this.closeSwipeView();
-            }
-        }, { signal });
-
-        if (this.isDesktopWeekMode()) {
-            this.initWeekControls(signal);
-            return;
-        }
-        // Touch: left and right page through the days shown - in the normal
-        // view by its day count, in the week view by a week - and swiping up
-        // ends the week view. Listening on the persistent container keeps the
-        // gestures working across table reloads, which replace its content.
-        onSwipe(this.tableContainer, signal, (dx, dy, target, edges) => {
-            const direction = horizontalSwipeDirection(dx, dy);
-            if (direction) {
-                // A table wider than the screen scrolls sideways first; only a
-                // swipe on past its edge pages
-                if (direction === 'forward' ? edges.right : edges.left) {
-                    this.shiftStartDate(direction);
-                }
-            } else if (Math.abs(dy) >= 50 && Math.abs(dy) >= 1.5 * Math.abs(dx)) {
-                // On the header always; elsewhere only once the rooms cannot
-                // scroll any further, so a long room list can still be
-                // scrolled and swiping on past its end acts
-                const up = dy < 0;
-                if (!target.closest('thead') && !(up ? edges.bottom : edges.top)) {
-                    return;
-                }
-                if (this.isSwipeViewOpen()) {
-                    // Up leaves for the complete normal view; down steps back to where
-                    // the third swipe up came from, with navbar and filter row still hidden
-                    this.closeSwipeView(up);
-                } else {
-                    this.stepNormalViewChrome(up);
-                }
-            }
-        }, () => {
-            // Taken when the finger goes down: a swipe that scrolls to an
-            // edge must not page or close as well
-            const scroller = this.tableContainer.querySelector('.js-fit-vh');
-            if (!scroller) {
-                return { left: true, right: true, top: true, bottom: true };
-            }
-            return {
-                top: scroller.scrollTop <= 1,
-                left: scroller.scrollLeft <= 1,
-                right: scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 1,
-                bottom: scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1,
-            };
-        });
-    }
-
-    /**
-     * Touch, normal view: swiping up hides the navbar, a second swipe the
-     * filter row, so the rooms get the whole screen, and a third opens the
-     * week view; swiping down brings navbar and filter row back in reverse order.
-     */
-    stepNormalViewChrome(hide) {
-        const body = document.body.classList;
-        if (hide) {
-            if (!body.contains('reservations-hide-nav')) {
-                body.add('reservations-hide-nav');
-            } else if (!body.contains('reservations-hide-filter')) {
-                body.add('reservations-hide-filter');
-            } else {
-                this.openSwipeView();
-                return;
-            }
-        } else if (body.contains('reservations-hide-filter')) {
-            body.remove('reservations-hide-filter');
-        } else {
-            body.remove('reservations-hide-nav');
-        }
-        // The rooms take over the freed height
-        this.handleResize();
-    }
-
-    /** Desktop: edge arrows and close button that show while the mouse moves. */
-    initWeekControls(signal) {
-        const controls = document.querySelector('[data-reservations-week-controls]');
-        controls?.querySelectorAll('[data-reservations-week-page]').forEach((button) => {
-            button.addEventListener('click', () => this.shiftStartDate(button.dataset.reservationsWeekPage), { signal });
-        });
-        controls?.querySelector('[data-reservations-week-close]')?.addEventListener('click', () => this.setWeekFit(false), { signal });
-
-        let hideTimer = null;
-        let lastX = null;
-        let lastY = null;
-        document.addEventListener('mousemove', (event) => {
-            if (!this.isWeekFitOn()) {
-                return;
-            }
-            // Chromium also sends mousemove without any movement whenever the
-            // page changes under a resting pointer - a table reload, a popover,
-            // the buttons fading in - which kept the buttons from ever hiding
-            if (event.screenX === lastX && event.screenY === lastY) {
-                return;
-            }
-            lastX = event.screenX;
-            lastY = event.screenY;
-            document.body.classList.add('reservations-week-pointer');
-            clearTimeout(hideTimer);
-            // Stay visible while the pointer rests on one of the buttons
-            if (!event.target.closest?.('[data-reservations-week-controls]')) {
-                hideTimer = setTimeout(() => document.body.classList.remove('reservations-week-pointer'), 2000);
-            }
-        }, { signal });
-    }
-
-    /** A mouse: the week view fits several weeks and is remembered. */
-    isDesktopWeekMode() {
-        return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    }
-
-    /** Either form of the week view is showing. */
-    isWeekLayout() {
-        return document.body.classList.contains('reservations-week-layout');
-    }
-
-    isSwipeViewOpen() {
-        return document.body.classList.contains('reservations-week-focus');
-    }
-
-    isWeekFitOn() {
-        return document.body.classList.contains('reservations-week-fit');
-    }
-
-    /**
-     * Runs before the first table load. Brings back the normal view's day
-     * count if the page was left from the touch week view, and switches the
-     * remembered desktop week view on again.
-     */
-    restoreWeekViewState() {
-        const intervalInput = this.tableFilter?.querySelector('input[name="interval"]');
-        if (!intervalInput) {
-            return;
-        }
-        const before = getLocalStorageItem('reservations-interval-before-week');
-        if (before) {
-            intervalInput.value = before;
-            localStorage.removeItem('reservations-interval-before-week');
-        }
-        const beforeFit = getLocalStorageItem('reservations-interval-before-fit');
-        if (beforeFit && getLocalStorageItem('reservations-week-fit') !== 'true') {
-            // Week view left from the annual view (leaveWeekViewFromYearlyAction)
-            intervalInput.value = beforeFit;
-            localStorage.removeItem('reservations-interval-before-fit');
-        }
-        if (this.isDesktopWeekMode() && getLocalStorageItem('reservations-week-fit') === 'true') {
-            this.applyWeekFitClasses(true);
-            // Last fitted span; the first table load corrects it if the window changed
-            const weeks = parseInt(getLocalStorageItem('reservations-week-fit-weeks') || '1', 10) || 1;
-            this.snapToWeek(weeks);
-        }
-    }
-
-    openSwipeView() {
-        if (this.isSwipeViewOpen()) {
-            return;
-        }
-        const intervalInput = this.tableFilter.querySelector('input[name="interval"]');
-        this.intervalBeforeWeek = intervalInput.value;
-        // The server keeps the last day count in the session, so leaving the
-        // page from the touch week view would bring the normal view back with 7 days
-        setLocalStorageItemIfNotExists('reservations-interval-before-week', this.intervalBeforeWeek, true);
-        setLocalStorageItemIfNotExists('reservations-swipe-view', 'true', true);
-        this.startTableSwitch();
-        this.setWeekFocus(true);
-        this.snapToWeek(1);
-        document.getElementById('start').dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
-    /**
-     * Back to the normal view at the week last shown, with its own day count; with
-     * restoreChrome false, navbar and filter row stay hidden if swiping had hidden them.
-     */
-    closeSwipeView(restoreChrome = true) {
-        if (!this.isSwipeViewOpen()) {
-            return;
-        }
-        this.hideTapPopover();
-        this.startTableSwitch();
-        // Back to the normal view as a whole, with navbar and filter row
-        if (restoreChrome) {
-            document.body.classList.remove('reservations-hide-nav', 'reservations-hide-filter');
-        }
-        this.setWeekFocus(false);
-        localStorage.removeItem('reservations-interval-before-week');
-        localStorage.removeItem('reservations-swipe-view');
-        this.tableFilter.querySelector('input[name="interval"]').value = this.intervalBeforeWeek;
-        document.getElementById('start').dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
-    /**
-     * Hides the table while the view switches, so the old table does not flash up in the
-     * new layout before the new one has loaded; the table request's onComplete shows it again.
-     */
-    startTableSwitch() {
-        document.body.classList.add('reservations-table-switching');
-    }
-
-    /** Desktop: switches the fitted multi-week view on or off and remembers it. */
-    setWeekFit(enabled) {
-        this.startTableSwitch();
-        const intervalInput = this.tableFilter.querySelector('input[name="interval"]');
-        if (enabled) {
-            setLocalStorageItemIfNotExists('reservations-interval-before-fit', intervalInput.value, true);
-            setLocalStorageItemIfNotExists('reservations-week-fit', 'true', true);
-            this.applyWeekFitClasses(true);
-            this.snapToWeek(this.fittingWeeks());
-        } else {
-            localStorage.removeItem('reservations-week-fit');
-            this.applyWeekFitClasses(false);
-            document.body.classList.remove('reservations-week-pointer');
-            intervalInput.value = getLocalStorageItem('reservations-interval-before-fit') || intervalInput.value;
-            localStorage.removeItem('reservations-interval-before-fit');
-        }
-        this.handleResize();
-        document.getElementById('start').dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
-    applyWeekFitClasses(enabled) {
-        document.body.classList.toggle('reservations-week-fit', enabled);
-        document.body.classList.toggle('reservations-week-layout', enabled || this.isSwipeViewOpen());
-        const intervalInput = this.tableFilter.querySelector('input[name="interval"]');
-        // The span follows the window width; typing a day count would be undone
-        intervalInput.readOnly = enabled;
-        this.updateWeekToggle();
-    }
-
-    /** Marks either the week or the table button of the view switch as the current view. */
-    updateWeekToggle() {
-        const toggle = this.tableFilter?.querySelector('[data-reservations-week-toggle]');
-        if (toggle) {
-            const on = this.isWeekFitOn();
-            toggle.classList.toggle('active', on);
-            toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
-            this.tableFilter.querySelector('[data-reservations-table-view-link]')?.classList.toggle('active', !on);
-        }
-    }
+    // ----- week view (assets/js/reservations/week_view.js) -----
 
     /** Annual view: the table icon leads to the normal table, not a remembered week view. */
     leaveWeekViewFromYearlyAction() {
-        try {
-            localStorage.removeItem('reservations-week-fit');
-            localStorage.removeItem('reservations-swipe-view');
-        } catch (e) {
-            // Without storage there is no remembered week view either
-        }
+        forgetWeekView();
     }
 
     /** Annual view: switches to the table view and opens the week view there. */
     openWeekViewFromYearlyAction() {
-        try {
-            sessionStorage.setItem('reservations-open-week', 'true');
-        } catch (e) {
-            // Without storage the link still opens the table view
-        }
-    }
-
-    /**
-     * Desktop: how many whole weeks fit the table width with every weekday
-     * written out in full above its date, measured in the header's own font.
-     */
-    fittingWeeks() {
-        const table = document.getElementById('reservation-table');
-        const scroller = table?.closest('.js-fit-vh');
-        const probe = table?.querySelector('thead tr.table-days-compact th[data-day]');
-        if (!scroller || !probe) {
-            return 1;
-        }
-        const nameColumn = table.querySelector('thead tr.table-days-compact th')?.getBoundingClientRect().width
-            || table.querySelector('col.reservation-name-col')?.getBoundingClientRect().width || 0;
-        const style = getComputedStyle(probe);
-        const context = document.createElement('canvas').getContext('2d');
-        context.font = `bold ${style.fontSize} ${style.fontFamily}`;
-        const labels = Array.from(table.querySelectorAll('thead tr.table-days-compact .reservations-weekday'), (span) => span.dataset.long);
-        const widest = Math.max(...[...labels, '30.09.'].map((label) => context.measureText(label).width));
-        // Text plus the cell's padding and a little air on both sides
-        const dayWidth = widest + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 8;
-        const weeks = Math.floor((scroller.clientWidth - nameColumn) / (7 * dayWidth));
-        // The server allows at most 180 days
-        return Math.min(Math.max(weeks, 1), 25);
-    }
-
-    /** Desktop: refits the span after a table load or a window resize. */
-    refitWeeks() {
-        if (!this.isWeekFitOn()) {
-            return;
-        }
-        const weeks = this.fittingWeeks();
-        setLocalStorageItemIfNotExists('reservations-week-fit-weeks', String(weeks), true);
-        const intervalInput = this.tableFilter.querySelector('input[name="interval"]');
-        if (parseInt(intervalInput.value, 10) !== weeks * 7 - 1) {
-            this.snapToWeek(weeks);
-            document.getElementById('start').dispatchEvent(new Event('change', { bubbles: true }));
-        }
-    }
-
-    /** Moves the start date back to Monday and sets the span to whole weeks. */
-    snapToWeek(weeks) {
-        const startInput = document.getElementById('start');
-        const intervalInput = this.tableFilter?.querySelector('input[name="interval"]');
-        if (!startInput || !intervalInput) {
-            return;
-        }
-        const [year, month, day] = (startInput.value || this.formatDateInputValue(new Date())).split('-').map(Number);
-        const date = new Date(year, month - 1, day);
-        if (Number.isNaN(date.getTime())) {
-            return;
-        }
-        date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
-        startInput.value = this.formatDateInputValue(date);
-        // buildDays() counts inclusively: 6 is Monday to Sunday
-        intervalInput.value = weeks * 7 - 1;
-    }
-
-    setWeekFocus(enabled) {
-        if (this.isSwipeViewOpen() === enabled) {
-            return;
-        }
-        document.body.classList.toggle('reservations-week-focus', enabled);
-        document.body.classList.toggle('reservations-week-layout', enabled || this.isWeekFitOn());
-        // The table's height is fitted to the space below it, which just changed
-        this.handleResize();
-    }
-
-    formatDateInputValue(date) {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
+        openWeekViewOnArrival();
     }
 
     updateDisplaySettingsOnChange() {
@@ -1748,89 +1355,9 @@ export default class extends Controller {
         if (table) {
             table.classList.toggle('weekday-row-visible', showWeekday === 'true');
         }
-        if (this.weekViewEnabled) {
-            this.compactWeekHeader();
+        if (this.weekView?.enabled) {
+            this.weekView.compactHeader();
         }
-    }
-
-    /**
-     * Week view: adds a single-row header - year and calendar week above the
-     * room names, then per day the weekday written out above the date
-     * (abbreviated where the columns are too narrow, see fitCompactHeader). It is a copy of the
-     * date row, so popovers and calendar accents come along; CSS shows it in
-     * place of the regular header rows only in the week view.
-     */
-    compactWeekHeader() {
-        const table = document.getElementById('reservation-table');
-        const dayRow = table?.querySelector('thead tr.table-days');
-        if (!dayRow || table.querySelector('thead tr.table-days-compact')) {
-            return;
-        }
-        // Not .table-days: drag and drop maps days through that row's cells
-        const compactRow = dayRow.cloneNode(true);
-        compactRow.className = 'table-days-compact';
-
-        // The weekday row carries the translated weekday abbreviations
-        const weekdays = new Map(Array.from(
-            table.querySelectorAll('#reservation-table-header-weekday th[data-day]'),
-            (cell) => [cell.dataset.day, cell.textContent.trim()],
-        ));
-        const longWeekday = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { weekday: 'long' });
-        const dayCells = compactRow.querySelectorAll('th[data-day]');
-        dayCells.forEach((cell) => {
-            const [year, month, day] = cell.dataset.day.split('-');
-            const target = cell.querySelector('a') || cell;
-            target.textContent = '';
-            const weekday = document.createElement('span');
-            weekday.className = 'reservations-weekday';
-            weekday.dataset.long = longWeekday.format(new Date(Number(year), Number(month) - 1, Number(day)));
-            weekday.dataset.short = weekdays.get(cell.dataset.day) || '';
-            weekday.textContent = weekday.dataset.long;
-            target.append(weekday, `${day}.${month}.`);
-        });
-        if (dayCells.length > 0) {
-            const weekOf = (cell) => {
-                const [y, m, d] = cell.dataset.day.split('-').map(Number);
-                return this.isoWeek(new Date(y, m - 1, d));
-            };
-            const firstWeek = weekOf(dayCells[0]);
-            const lastWeek = weekOf(dayCells[dayCells.length - 1]);
-            const week = firstWeek === lastWeek ? firstWeek : `${firstWeek}–${lastWeek}`;
-            // The year above the calendar week; a span around New Year covers two
-            const firstYear = dayCells[0].dataset.day.slice(0, 4);
-            const lastYear = dayCells[dayCells.length - 1].dataset.day.slice(0, 4);
-            const year = document.createElement('span');
-            year.className = 'd-block';
-            year.textContent = firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`;
-            compactRow.firstElementChild.replaceChildren(year, `${table.dataset.calendarWeekLabel} ${week}`);
-        }
-        dayRow.after(compactRow);
-
-        this.initStickyTables();
-    }
-
-    /**
-     * Writes the weekdays out in full where the columns allow it and falls
-     * back to the abbreviations for the whole row where they do not (a phone).
-     */
-    fitCompactHeader() {
-        const row = document.querySelector('#reservation-table thead tr.table-days-compact');
-        if (!row || !this.isWeekLayout()) {
-            return;
-        }
-        const labels = row.querySelectorAll('.reservations-weekday');
-        labels.forEach((span) => { span.textContent = span.dataset.long; });
-        const tooNarrow = Array.from(row.querySelectorAll('th[data-day]')).some((cell) => cell.scrollWidth > cell.clientWidth);
-        if (tooNarrow) {
-            labels.forEach((span) => { span.textContent = span.dataset.short; });
-        }
-    }
-
-    isoWeek(date) {
-        // The ISO week is the one containing the Thursday of the same week
-        const thursday = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 3 - ((date.getDay() + 6) % 7));
-        const firstThursday = new Date(thursday.getFullYear(), 0, 4);
-        return 1 + Math.round(((thursday - firstThursday) / 86400000 - 3 + ((firstThursday.getDay() + 6) % 7)) / 7);
     }
 
     toggleRow(name, show) {
@@ -1877,10 +1404,10 @@ export default class extends Controller {
 
     initFit() {
         document.querySelectorAll('.js-fit-vh').forEach((el) => this.fitTableToViewport(el));
-        if (this.weekViewEnabled) {
-            this.refitWeeks();
+        if (this.weekView?.enabled) {
+            this.weekView.refit();
             // Header first: its height decides how much is left for the rooms
-            this.fitCompactHeader();
+            this.weekView.fitHeader();
             this.stretchRoomRows();
         }
     }
@@ -1919,7 +1446,7 @@ export default class extends Controller {
             return;
         }
         const perRoom = free / roomCount;
-        const fillShare = this.isWeekLayout() ? 1 : Math.min(1, Math.max(0, (roomCount - 2) / 3));
+        const fillShare = isWeekLayout() ? 1 : Math.min(1, Math.max(0, (roomCount - 2) / 3));
         // Rounded down: fractional heights add up past the container and bring back a scrollbar.
         // The bars grow by the same factor as their row, so they keep their proportions.
         rows.forEach((row) => {
@@ -1947,195 +1474,49 @@ export default class extends Controller {
         this.initCellSelection();
     }
 
-    /**
-     * Move a reservation while keeping its duration unchanged.
-     *
-     * The table uses merged cells (colspan) for reservation bars. Therefore a
-     * drop target cannot be derived from empty half-day cells alone: the room
-     * comes from the row under the pointer and the date from the matching day
-     * header. This also permits dropping onto a day covered by the dragged
-     * reservation itself, for example to move a long stay by only one day.
-     */
+    /** Reservations can be moved by dragging them (users who may edit only) */
     initReservationDragAndDrop() {
-        // Read-only users can inspect reservations but must not move them.
-        if (!this.canSelectValue) {
-            return;
-        }
-
+        this.detachReservationMove?.();
+        this.detachReservationMove = null;
         const table = document.querySelector('.table-reservation');
-        if (!table) {
+        if (!this.canSelectValue || !table) {
             return;
         }
-
-        let draggedReservation = null;
-        let dropTarget = null;
-        let keepPopoversDisabled = false;
-
-        // A hovered popover can cover rows above the source reservation. Hide
-        // and disable all reservation popovers until the drag has finished.
-        const setReservationPopoversEnabled = (enabled) => {
-            table.querySelectorAll('.reservation-inner').forEach((bar) => {
-                const popover = Popover.getInstance(bar);
-                if (!popover) {
-                    return;
-                }
-                if (enabled) {
-                    popover.enable();
-                } else {
-                    popover.hide();
-                    popover.disable();
-                }
-            });
-        };
-
-        // Called after a successful drop, a rejected drop, and drag cancel.
-        // Keeping cleanup in one place prevents stale highlights/popover state.
-        const clearDragState = () => {
-            draggedReservation?.classList.remove('reservation-dragging');
-            dropTarget?.classList.remove('reservation-drop-target');
-            table.querySelectorAll('.reservation-drop-target').forEach((cell) => {
-                cell.classList.remove('reservation-drop-target');
-            });
-            draggedReservation = null;
-            dropTarget = null;
-            if (!keepPopoversDisabled) {
-                setReservationPopoversEnabled(true);
-            }
-        };
-
-        table.querySelectorAll('.reservation-inner[draggable="true"]').forEach((reservation) => {
-            reservation.addEventListener('dragstart', (event) => {
-                draggedReservation = reservation;
-                setReservationPopoversEnabled(false);
-                reservation.blur();
-                reservation.classList.add('reservation-dragging');
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', reservation.dataset.reservationId || '');
-            });
-
-            reservation.addEventListener('dragend', () => {
+        this.detachReservationMove = attachReservationMove(table, {
+            onDragEnd: () => {
                 // Suppress only the synthetic click immediately following this
                 // drag; regular clicks must keep opening the details modal.
                 this.suppressReservationClick = true;
                 window.setTimeout(() => { this.suppressReservationClick = false; }, 100);
-                clearDragState();
-            });
+            },
+            onMove: (move) => this.moveReservation(table, move),
         });
+    }
 
-        const tbody = table.tBodies[0];
-        const dayHeaders = Array.from(table.querySelectorAll('.table-days th[data-day]'));
-
-        // Resolve the logical target independently from the actual <td> below
-        // the pointer. Reservation and block cells may span several days, while
-        // every day header always represents exactly one calendar day.
-        const getDropInfo = (event) => {
-            const row = event.target.closest('tbody tr[data-appartment]');
-            const cell = event.target.closest('td');
-            // cellIndex 0 is the sticky room-name column, never a date target.
-            if (!row || !cell || cell.cellIndex === 0) {
-                return null;
-            }
-            // A booking stays with its kind of room: no event space row for a stay and vice versa.
-            if (draggedReservation && row.dataset.eventSpace !== draggedReservation.closest('tr')?.dataset.eventSpace) {
-                return null;
-            }
-
-            const dayHeader = dayHeaders.find((header) => {
-                const rect = header.getBoundingClientRect();
-                return event.clientX >= rect.left && event.clientX < rect.right;
-            });
-            if (!dayHeader) {
-                return null;
-            }
-
-            return {
-                apartmentId: row.dataset.appartment,
-                startDate: dayHeader.dataset.day,
-                cell,
-            };
-        };
-
-        tbody.addEventListener('dragover', (event) => {
-            if (!draggedReservation) {
-                return;
-            }
-            const dropInfo = getDropInfo(event);
-            if (!dropInfo) {
-                return;
-            }
-
-            // HTML drag-and-drop only fires "drop" when dragover is cancelled.
-            event.preventDefault();
-            event.dataTransfer.dropEffect = 'move';
-            if (dropTarget !== dropInfo.cell) {
-                dropTarget?.classList.remove('reservation-drop-target');
-                dropTarget = dropInfo.cell;
-                dropTarget.classList.add('reservation-drop-target');
-            }
-        });
-
-        tbody.addEventListener('dragleave', (event) => {
-            if (!tbody.contains(event.relatedTarget)) {
-                dropTarget?.classList.remove('reservation-drop-target');
-                dropTarget = null;
-            }
-        });
-
-        tbody.addEventListener('drop', (event) => {
-            const dropInfo = getDropInfo(event);
-            if (!draggedReservation || !dropInfo) {
-                return;
-            }
-
-            event.preventDefault();
-            // Do not re-enable the old table's popovers in dragend while the
-            // successful move is already scheduling a table replacement.
-            keepPopoversDisabled = true;
-            const moveUrl = draggedReservation.dataset.moveUrl;
-            const token = table.dataset.reservationMoveToken;
-            // Keep a stable reference: dragend may clear draggedReservation
-            // before the asynchronous request has completed.
-            const movingReservation = draggedReservation;
-            movingReservation.classList.add('reservation-moving');
-
-            httpRequest({
-                url: moveUrl,
+    /** Asks the server to move the reservation; resolves true when it moved */
+    async moveReservation(table, { reservation, apartmentId, startDate }) {
+        let response = null;
+        try {
+            response = await send(reservation.dataset.moveUrl, {
                 method: 'POST',
-                data: {
-                    apartmentId: dropInfo.apartmentId,
-                    startDate: dropInfo.startDate,
-                    _token: token,
-                },
-                loader: false,
-                onSuccess: (data) => {
-                    let response = {};
-                    try { response = JSON.parse(data); } catch (_) { /* handled by fallback */ }
-                    this.showTableAlert(response.message || this.translate('reservation.move.success'), 'success');
-                    // Let the server rebuild all colspans and occupancy subrows
-                    // instead of attempting to move the table cell manually.
-                    this.getNewTable();
-                },
-                onError: (_message, status) => {
-                    keepPopoversDisabled = false;
-                    // The endpoint uses 409 for date/room collisions and 422
-                    // when the target room has too few beds.
-                    const isConflict = status === 409;
-                    const isCapacityError = status === 422;
-                    this.showTableAlert(
-                        this.translate(
-                            isConflict
-                                ? 'reservation.flash.update.conflict'
-                                : (isCapacityError ? 'reservation.move.capacity' : 'reservation.move.error')
-                        ),
-                        isConflict || isCapacityError ? 'warning' : 'danger'
-                    );
-                },
-                onComplete: () => {
-                    movingReservation.classList.remove('reservation-moving');
-                    clearDragState();
-                },
+                data: { apartmentId, startDate, _token: table.dataset.reservationMoveToken },
             });
-        });
+        } catch (_) { /* reported below like a failed answer */ }
+
+        if (response?.ok) {
+            const result = await response.json().catch(() => ({}));
+            this.showTableAlert(result.message || this.translate('reservation.move.success'), 'success');
+            // Let the server rebuild all colspans and occupancy subrows
+            // instead of attempting to move the table cell manually.
+            this.getNewTable();
+            return true;
+        }
+        // The endpoint uses 409 for date/room collisions and 422 when the target room has too few beds
+        const status = response?.status;
+        const key = status === 409 ? 'reservation.flash.update.conflict'
+            : (status === 422 ? 'reservation.move.capacity' : 'reservation.move.error');
+        this.showTableAlert(this.translate(key), status === 409 || status === 422 ? 'warning' : 'danger');
+        return false;
     }
 
     /** Replace the current page-level feedback with one dismissible alert. */
@@ -2171,7 +1552,7 @@ export default class extends Controller {
         document.querySelectorAll(bars).forEach((bar) => Popover.getOrCreateInstance(bar, {
             placement: 'top', html: true, trigger: 'manual', customClass: 'reservation-bar-popover',
         }));
-        if (this.isDesktopWeekMode()) {
+        if (isDesktopWeekMode()) {
             this.initHoverPopovers(this.tableContainer?.querySelectorAll(bars) ?? []);
         }
         document.querySelectorAll('.room-info').forEach((info) => Popover.getOrCreateInstance(info, { html: true }));
@@ -2479,351 +1860,32 @@ export default class extends Controller {
         });
     }
 
+    /** Free days of the table or the annual calendar become selectable for a new reservation */
     initCellSelection() {
+        this.detachCellSelection?.();
+        this.detachCellSelection = null;
         if (!this.canSelectValue) {
             return;
         }
-
         const table = document.querySelector('.table-reservation');
         const calendar = document.querySelector('[data-reservations-yearly="true"]');
         if (!table && !calendar) {
             return;
         }
-
-        const container = table || calendar;
-        const isYearly = !!calendar;
-        const cellSelector = isYearly ? '.reservation-yearly-parent' : '.td-empty';
-        const isFinePointer = window.matchMedia('(pointer: fine)').matches;
-
-        let startCell = null;
-        let endCell = null;
-        let dragging = false;
-        let selectableCells = [];
-
-        const isBlocked = (cell) => {
-            if (isYearly) {
-                const res = cell.querySelector('.reservation-yearly');
-                return res && !res.classList.contains('month-reservationstartend');
-            }
-            return false;
-        };
-
-        // Get all <tr> rows that contain selectable cells
-        const getAllRows = () => Array.from(container.querySelectorAll('tr')).filter(
-            (tr) => tr.querySelector(cellSelector)
-        );
-
-        const buildCellList = (cell, singleRowOnly = false) => {
-            if (!isYearly && !singleRowOnly) {
-                // Multi-row: collect cells from all rows
-                selectableCells = Array.from(container.querySelectorAll('tbody ' + cellSelector));
-            } else if (!isYearly && singleRowOnly) {
-                // Single row only (touch mode)
-                const tr = cell.closest('tr');
-                selectableCells = Array.from(tr.querySelectorAll(cellSelector));
-            } else {
-                selectableCells = Array.from(container.querySelectorAll(cellSelector));
-            }
-        };
-
-        // Get valid date range within a single row, respecting blocked/reserved cells
-        const getValidRangeForRow = (tr, fromDate, toDate) => {
-            const cells = Array.from(tr.querySelectorAll(cellSelector));
-            const startDate = fromDate <= toDate ? fromDate : toDate;
-            const endDate = fromDate <= toDate ? toDate : fromDate;
-            const inRange = cells.filter((c) => c.dataset.day >= startDate && c.dataset.day <= endDate);
-
-            if (inRange.length === 0) return [];
-
-            // Check for gaps: if the number of half-day cells doesn't match the expected
-            // continuous range, there's a reservation/blocked cell in between.
-            // Walk from the start cell's position in the full row toward the end,
-            // stopping if any cell in between is not a td-empty cell.
-            const allTds = Array.from(tr.querySelectorAll('td'));
-            const firstEmpty = inRange[0];
-            const lastEmpty = inRange[inRange.length - 1];
-            const firstIdx = allTds.indexOf(firstEmpty);
-            const lastIdx = allTds.indexOf(lastEmpty);
-            if (firstIdx === -1 || lastIdx === -1) return inRange;
-
-            // Check that all <td> elements between first and last are td-empty
-            for (let i = firstIdx; i <= lastIdx; i++) {
-                if (!allTds[i].matches(cellSelector)) {
-                    // There's a non-empty cell (reservation/blocked) in between – not valid
-                    return [];
+        const yearly = !table;
+        this.detachCellSelection = attachCellSelection(table || calendar, {
+            yearly,
+            onSelect: (apartments) => {
+                if (yearly) {
+                    const [{ id, from, end }] = apartments;
+                    this.selectableAddAppartmentToSelection(id, from, end);
+                } else {
+                    this.selectableAddMultipleAppartmentsToSelection(apartments);
                 }
-            }
-
-            // Walk from start to end, stop at blocked (for yearly view compatibility)
-            const valid = [];
-            for (const cell of inRange) {
-                if (isBlocked(cell)) break;
-                valid.push(cell);
-            }
-            return valid;
-        };
-
-        // 2D rectangular selection: rows × date range
-        const getValidRect = (from, to) => {
-            if (!from) return [];
-            const target = to || from;
-
-            if (isYearly) {
-                // Yearly view: keep original 1D behavior
-                const fromIdx = selectableCells.indexOf(from);
-                const toIdx = selectableCells.indexOf(target);
-                if (fromIdx === -1 || toIdx === -1) return [];
-                const start = Math.min(fromIdx, toIdx);
-                const end = Math.max(fromIdx, toIdx);
-                const cells = selectableCells.slice(start, end + 1);
-                const forward = toIdx >= fromIdx;
-                const valid = [];
-                for (let i = 0; i < cells.length; i++) {
-                    const cell = forward ? cells[i] : cells[cells.length - 1 - i];
-                    if (isBlocked(cell)) break;
-                    valid.push(cell);
-                }
-                return forward ? valid : valid.reverse();
-            }
-
-            // Multi-row rectangle selection
-            const fromRow = from.closest('tr');
-            const toRow = target.closest('tr');
-            const allRows = getAllRows();
-            const fromRowIdx = allRows.indexOf(fromRow);
-            const toRowIdx = allRows.indexOf(toRow);
-            if (fromRowIdx === -1 || toRowIdx === -1) return [];
-
-            const startRowIdx = Math.min(fromRowIdx, toRowIdx);
-            const endRowIdx = Math.max(fromRowIdx, toRowIdx);
-            const fromDate = from.dataset.day;
-            const toDate = target.dataset.day;
-
-            const allValid = [];
-            for (let i = startRowIdx; i <= endRowIdx; i++) {
-                const rowValid = getValidRangeForRow(allRows[i], fromDate, toDate);
-                allValid.push(...rowValid);
-            }
-            return allValid;
-        };
-
-        const clearHighlights = () => {
-            container.querySelectorAll('.ui-selecting').forEach(
-                (el) => el.classList.remove('ui-selecting')
-            );
-        };
-
-        const highlightRange = (from, to) => {
-            clearHighlights();
-            const valid = getValidRect(from, to);
-            valid.forEach((cell) => cell.classList.add('ui-selecting'));
-            return valid;
-        };
-
-        const getCellFromPoint = (x, y) => {
-            const el = document.elementFromPoint(x, y);
-            return el ? el.closest(cellSelector) : null;
-        };
-
-        const resetSelection = () => {
-            startCell = null;
-            endCell = null;
-            dragging = false;
-            clearHighlights();
-            if (table) {
-                table.classList.add('table-hover');
-            }
-        };
-
-        const finishSelection = () => {
-            const valid = getValidRect(startCell, endCell || startCell);
-            resetSelection();
-
-            if (valid.length === 0) return;
-
-            if (isYearly) {
-                const firstDay = valid[0].dataset.day;
-                const lastDay = valid[valid.length - 1].dataset.day;
-                const apartmentId = calendar.dataset.reservationsApartmentId;
-                if (apartmentId && firstDay) {
-                    this.selectableAddAppartmentToSelection(apartmentId, firstDay, lastDay || firstDay);
-                    setModalTitle(this.translate('nav.reservation.add'));
-                    modalCenter().toggle();
-                }
-                return;
-            }
-
-            // Multi-row: group valid cells by apartment
-            const byApartment = new Map();
-            for (const cell of valid) {
-                const aptId = cell.dataset.appartment;
-                if (!byApartment.has(aptId)) {
-                    byApartment.set(aptId, []);
-                }
-                byApartment.get(aptId).push(cell);
-            }
-
-            // Collect apartment entries: [{id, from, end}]
-            const apartments = [];
-            for (const [aptId, cells] of byApartment) {
-                const days = cells.map((c) => c.dataset.day).sort();
-                apartments.push({
-                    id: aptId,
-                    from: days[0],
-                    end: days[days.length - 1]
-                });
-            }
-
-            if (apartments.length > 0) {
-                this.selectableAddMultipleAppartmentsToSelection(apartments);
                 setModalTitle(this.translate('nav.reservation.add'));
                 modalCenter().toggle();
-            }
-        };
-
-        // --- Touch: two-tap mode (tap start, tap end) – single row only,
-        // or long press and drag across rows ---
-        if (!isFinePointer) {
-            // Long press and drag, the touch counterpart of click-and-drag. A
-            // finger that moves before the press is long enough scrolls as usual.
-            let pressTimer = null;
-            let pressStart = null;
-            let suppressClickUntil = 0;
-            const cancelPress = () => {
-                clearTimeout(pressTimer);
-                pressTimer = null;
-            };
-            container.addEventListener('touchstart', (e) => {
-                cancelPress();
-                if (e.touches.length !== 1) return;
-                const touch = e.touches[0];
-                const cell = getCellFromPoint(touch.clientX, touch.clientY);
-                if (!cell || isBlocked(cell)) return;
-                pressStart = { x: touch.clientX, y: touch.clientY };
-                pressTimer = setTimeout(() => {
-                    pressTimer = null;
-                    resetSelection();
-                    buildCellList(cell);
-                    dragging = true;
-                    startCell = cell;
-                    endCell = cell;
-                    cell.classList.add('ui-selecting');
-                    if (table) {
-                        table.classList.remove('table-hover');
-                    }
-                    navigator.vibrate?.(15);
-                }, 450);
-            }, { passive: true });
-            container.addEventListener('touchmove', (e) => {
-                const touch = e.touches[0];
-                if (pressTimer && pressStart && touch
-                    && Math.hypot(touch.clientX - pressStart.x, touch.clientY - pressStart.y) > 10) {
-                    cancelPress();
-                }
-                if (!dragging || !touch) return;
-                // Selecting, not scrolling
-                e.preventDefault();
-                const cell = getCellFromPoint(touch.clientX, touch.clientY);
-                if (!cell || !cell.matches(cellSelector)) return;
-                endCell = cell;
-                highlightRange(startCell, endCell);
-            }, { passive: false });
-            container.addEventListener('touchend', (e) => {
-                cancelPress();
-                if (!dragging) return;
-                // A selection is no swipe: keep it from paging or closing the week view
-                e.stopPropagation();
-                // Some browsers still send a click after the long press; it
-                // must not start a two-tap selection
-                suppressClickUntil = Date.now() + 600;
-                finishSelection();
-            });
-            container.addEventListener('touchcancel', () => {
-                cancelPress();
-                if (dragging) {
-                    resetSelection();
-                }
-            });
-
-            container.addEventListener('click', (e) => {
-                if (Date.now() < suppressClickUntil) return;
-                const cell = getCellFromPoint(e.clientX, e.clientY);
-                if (!cell || isBlocked(cell)) return;
-
-                if (!startCell) {
-                    // First tap: set start
-                    buildCellList(cell, true);
-                    startCell = cell;
-                    cell.classList.add('ui-selecting');
-                    if (table) {
-                        table.classList.remove('table-hover');
-                    }
-                } else {
-                    // Second tap: set end and finish
-                    if (selectableCells.includes(cell)) {
-                        endCell = cell;
-                        highlightRange(startCell, endCell);
-                        finishSelection();
-                    } else {
-                        // Tapped outside valid range → restart with this cell
-                        resetSelection();
-                        buildCellList(cell, true);
-                        startCell = cell;
-                        cell.classList.add('ui-selecting');
-                        if (table) {
-                            table.classList.remove('table-hover');
-                        }
-                    }
-                }
-            });
-            return;
-        }
-
-        // --- Desktop: click-and-drag mode ---
-        const onPointerDown = (e) => {
-            const cell = getCellFromPoint(e.clientX, e.clientY);
-            if (!cell || isBlocked(cell)) return;
-
-            buildCellList(cell);
-            dragging = true;
-            startCell = cell;
-            endCell = cell;
-            cell.classList.add('ui-selecting');
-
-            if (table) {
-                table.classList.remove('table-hover');
-            }
-
-            container.setPointerCapture(e.pointerId);
-            e.preventDefault();
-        };
-
-        const onPointerMove = (e) => {
-            if (!dragging) return;
-            const cell = getCellFromPoint(e.clientX, e.clientY);
-            if (!cell || !cell.matches(cellSelector)) return;
-            endCell = cell;
-            highlightRange(startCell, endCell);
-        };
-
-        const onPointerUp = (e) => {
-            if (!dragging) return;
-            try { container.releasePointerCapture(e.pointerId); } catch (_) { /* */ }
-            finishSelection();
-        };
-
-        const onPointerCancel = (e) => {
-            if (!dragging) return;
-            try { container.releasePointerCapture(e.pointerId); } catch (_) { /* */ }
-            resetSelection();
-        };
-
-        container.addEventListener('pointerdown', onPointerDown);
-        container.addEventListener('pointermove', onPointerMove);
-        container.addEventListener('pointerup', onPointerUp);
-        container.addEventListener('pointercancel', onPointerCancel);
-        container.style.touchAction = 'none';
-        container.addEventListener('selectstart', (e) => { if (dragging) e.preventDefault(); });
+            },
+        });
     }
 
 

@@ -6,8 +6,8 @@
 #   bin/run-tests.sh --js              the JavaScript tests only (no database needed)
 #   bin/run-tests.sh --browser [files] the browser tests only, all of them or the files given
 #
-# The JavaScript tests need Node.js, the browser tests Node.js 22 or newer and Chromium or Chrome
-# (found on the PATH, or set CHROME_BIN). In a full run a stage whose tools are missing is skipped
+# Both need Node.js 22 or newer, the browser tests also Chromium or Chrome (found on the PATH, or
+# set CHROME_BIN). In a full run a stage whose tools are missing is skipped
 # with a notice; asked for on its own, it fails.
 set -euo pipefail
 
@@ -108,8 +108,8 @@ run_phpunit() {
 }
 
 run_javascript_tests() {
-    if [ "$(node_major)" -lt 18 ]; then
-        unavailable "JavaScript tests" "Node.js 18 or newer not found"
+    if [ "$(node_major)" -lt 22 ]; then
+        unavailable "JavaScript tests" "Node.js 22 or newer not found"
         return 0
     fi
     echo "==> JavaScript tests"

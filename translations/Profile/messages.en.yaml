@@ -14,7 +14,7 @@ profile:
   design:
     label: Theme
     help: Colours and shapes of the interface. Each theme comes in light and dark.
-    default: 'As in the settings (%theme%)'
+    default: 'Default (%theme%)'
   theme:
     label: Color mode
     help: Choose light, dark, or follow your system setting.

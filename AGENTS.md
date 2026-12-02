@@ -218,8 +218,11 @@ in the same commit**, with matching key sets. Release notes use the separate wor
   filename requires it. Keep the German file in the structure and key order of the English one.
 - English is the source language for community translations on the translation platform (Weblate).
   Other locales arrive from there as pull requests: do not edit those files by hand; change the
-  English source instead. Missing strings fall back to English (`translator.fallbacks`). A language
-  is offered only once it is listed in `framework.enabled_locales`.
+  English source instead. One exception: when you remove or rename an English key, delete it from
+  the other locales in the same commit. Weblate's "Cleanup translation files" add-on removes such
+  keys only once the change has reached `master`, and the key check below fails until they are
+  gone. Missing strings fall back to English (`translator.fallbacks`). A language is offered only
+  once it is listed in `framework.enabled_locales`.
 - `tests/Unit/Localization/TranslationFilesTest.php` checks the German/English key sets, that other
   locales only translate English keys, and that every translation keeps the placeholders.
 - Use lowercase, dot-separated keys describing meaning, such as `workflow.flash.created`.
@@ -264,8 +267,8 @@ never run two wrappers concurrently. Allow enough time for setup and execution t
 Both run on Node.js alone, without packages or a build: `node:test`, and for the browser tests a
 headless Chromium driven over the DevTools protocol (`tests/Browser/support/`).
 
-- `tests/JavaScript/*.test.mjs` test pure logic of controllers and modules. They need no database:
-  `bin/run-tests.sh --js`.
+- `tests/JavaScript/*.test.mjs` test pure logic of controllers and modules (Node.js 22+). They
+  need no database: `bin/run-tests.sh --js`.
 - `tests/Browser/*.test.mjs` use the app like a person, signed in as the test admin on the prepared
   test database: clicks, drags, dialogs, the colour scheme. `bin/run-tests.sh --browser` resets
   the database, starts the app on a free port and runs them (or the files given); they need
@@ -362,8 +365,15 @@ nothing behind that other tests would see (settings changed by a test are change
   delete confirmations of the content; do not load into `#modal-content-ajax` by hand.
   Behaviour of the loaded content belongs to its own controllers (`data-controller` in the
   fragment), not to the opener.
-- New HTTP calls from controllers use `assets/js/http.js` (CSRF headers, loader, errors) rather
-  than a raw `fetch`.
+- A controller that grows large hands whole areas to modules under `assets/js/<area>/`
+  (e.g. `assets/js/reservations/cell_selection.js`): the module attaches its listeners with an
+  `AbortSignal` and returns a function that removes them, which the controller calls before
+  attaching again and in `disconnect()`; the controller keeps requests and messages.
+- New HTTP calls from controllers use `assets/js/http.js` rather than a raw `fetch`: `send()`
+  resolves with the Response, `request()` takes callbacks and fills a target with a loader. Both
+  mark the request as AJAX, encode the data and add CSRF headers. Pass an `AbortSignal` where a
+  newer request makes an older one pointless (a table reloaded on every filter change); an
+  aborted `request()` calls none of its callbacks.
 - Styles are layered in `assets/styles/`, imported in this order by `assets/app.js`: Bootstrap
   (unmodified, via importmap) → `tokens.css` (the design tokens `--feb-*`) → `themes/<name>.css`
   (a theme: token values only, for the light and the dark scheme) → `bridge.css` (points

@@ -41,9 +41,14 @@ export async function launch({ width = 1280, height = 900, touch = false } = {})
     }
     const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
     const target = targets.find((candidate) => candidate.type === 'page');
-    const page = new Page(target.webSocketDebuggerUrl, () => {
-        child.kill();
-        rmSync(profile, { recursive: true, force: true });
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    const page = new Page(target.webSocketDebuggerUrl, async () => {
+        // The browser still writes its profile while it shuts down
+        if (child.exitCode === null && child.signalCode === null) {
+            child.kill();
+            await Promise.race([exited, sleep(5000)]);
+        }
+        rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     });
     try {
         await page.open({ width, height, touch });
@@ -228,6 +233,33 @@ export class Page {
         await this.mouse('mouseReleased', to.x, to.y);
     }
 
+    /**
+     * HTML drag and drop (draggable="true") with the mouse: picks the element up and drops it on
+     * a point, firing dragstart/dragover/drop/dragend as a real drag does.
+     */
+    async dragAndDrop(fromSelector, to) {
+        await this.send('Input.setInterceptDrags', { enabled: true });
+        try {
+            const from = await this.centreOf(fromSelector);
+            const intercepted = this.waitForEvent('Input.dragIntercepted');
+            await this.mouse('mouseMoved', from.x, from.y);
+            await this.mouse('mousePressed', from.x, from.y);
+            await this.mouse('mouseMoved', from.x + 10, from.y + 2, 'left');
+            await this.mouse('mouseMoved', from.x + 20, from.y + 4, 'left');
+            const { data } = await intercepted;
+            await this.send('Input.dispatchDragEvent', { type: 'dragEnter', x: to.x, y: to.y, data });
+            // A browser repeats dragover while the pointer rests, about every 50 ms
+            for (let i = 0; i < 6; i++) {
+                await this.send('Input.dispatchDragEvent', { type: 'dragOver', x: to.x, y: to.y, data });
+                await sleep(50);
+            }
+            await this.send('Input.dispatchDragEvent', { type: 'drop', x: to.x, y: to.y, data });
+            await this.mouse('mouseReleased', to.x, to.y);
+        } finally {
+            await this.send('Input.setInterceptDrags', { enabled: false });
+        }
+    }
+
     mouse(type, x, y, buttons = null) {
         const pressed = type === 'mousePressed' || type === 'mouseReleased';
 
@@ -237,6 +269,70 @@ export class Page {
             buttons: type === 'mousePressed' || buttons ? 1 : 0,
             clickCount: pressed ? 1 : 0,
         });
+    }
+
+    /** A finger on the screen: 'touchStart', 'touchMove' or 'touchEnd' at the points given */
+    touch(type, points = []) {
+        return this.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(({ x, y }) => ({ x, y })) });
+    }
+
+    /** A short tap on the element's centre (the browser makes a click of it) */
+    async tap(selector) {
+        const point = await this.centreOf(selector);
+        await this.touch('touchStart', [point]);
+        await this.touch('touchEnd');
+    }
+
+    /**
+     * Centre of the part of the element inside the viewport, without scrolling (a gesture must
+     * not move the page before it starts); scrolled into view only if none of it is visible.
+     */
+    async visibleCentreOf(selector) {
+        await this.waitFor(selector);
+        return this.evaluate((sel) => {
+            const element = document.querySelector(sel);
+            const visible = () => {
+                const rect = element.getBoundingClientRect();
+                return {
+                    left: Math.max(rect.left, 0), right: Math.min(rect.right, window.innerWidth),
+                    top: Math.max(rect.top, 0), bottom: Math.min(rect.bottom, window.innerHeight),
+                };
+            };
+            let box = visible();
+            if (box.right <= box.left || box.bottom <= box.top) {
+                element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                box = visible();
+            }
+            return { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
+        }, selector);
+    }
+
+    /** A quick swipe starting in the visible part of the element, `dx`/`dy` pixels long (dx < 0: to the left) */
+    async swipe(selector, { dx = 0, dy = 0 }) {
+        const from = await this.visibleCentreOf(selector);
+        await this.touch('touchStart', [from]);
+        const steps = 6;
+        for (let i = 1; i <= steps; i++) {
+            await this.touch('touchMove', [{ x: from.x + (dx * i) / steps, y: from.y + (dy * i) / steps }]);
+        }
+        await this.touch('touchEnd');
+    }
+
+    /** Presses a finger on one element for `hold` ms, moves it to another and lifts it there */
+    async longPressDrag(fromSelector, toSelector, { hold = 600 } = {}) {
+        const from = await this.centreOf(fromSelector);
+        await this.touch('touchStart', [from]);
+        await sleep(hold);
+        const to = await this.evaluate((sel) => {
+            const rect = document.querySelector(sel).getBoundingClientRect();
+
+            return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+        }, toSelector);
+        const steps = 5;
+        for (let i = 1; i <= steps; i++) {
+            await this.touch('touchMove', [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]);
+        }
+        await this.touch('touchEnd');
     }
 
     /** Sets the value of a field as typing would, with input and change events */
@@ -252,7 +348,7 @@ export class Page {
     }
 
     async press(key) {
-        const codes = { Enter: 13, Escape: 27, Tab: 9 };
+        const codes = { Enter: 13, Escape: 27, Tab: 9, ArrowLeft: 37, ArrowRight: 39 };
         await this.send('Input.dispatchKeyEvent', { type: 'keyDown', key, windowsVirtualKeyCode: codes[key] || 0 });
         await this.send('Input.dispatchKeyEvent', { type: 'keyUp', key, windowsVirtualKeyCode: codes[key] || 0 });
     }
@@ -282,6 +378,6 @@ export class Page {
             // already gone
         }
         this.socket?.close();
-        this.onClose();
+        await this.onClose();
     }
 }

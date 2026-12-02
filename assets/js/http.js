@@ -64,50 +64,64 @@ export function serializeSelectors(selectors = []) {
     return params.toString();
 }
 
-export function request({ url, method = 'GET', data = null, target = null, loader = true, onSuccess = null, onError = null, onComplete = null, csrfForm = null }) {
+/** Adds the CSRF headers of a form protected by the csrf-protection controller */
+function addCsrfHeaders(headers, csrfForm) {
+    const form = typeof csrfForm === 'string' ? document.querySelector(csrfForm) : csrfForm;
+    if (form instanceof HTMLFormElement && form.querySelector('input[data-controller="csrf-protection"]')) {
+        generateCsrfToken(form);
+        Object.assign(headers, generateCsrfHeaders(form));
+    }
+}
+
+/**
+ * Sends a request to the app the way its controllers expect it: marked as AJAX request
+ * (isXmlHttpRequest()), `data` as query string for GET or as form body otherwise (multipart when
+ * it carries a file), with the CSRF headers of `csrfForm`.
+ *
+ * Resolves with the Response whatever its status; rejects when the network fails or `signal`
+ * aborts the request (see isAbort()).
+ */
+export function send(url, { method = 'GET', data = null, csrfForm = null, signal = null } = {}) {
     const serialized = serializeData(data);
+    const options = { method: method.toUpperCase(), headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal };
     let finalUrl = url;
-    const fetchOptions = { method: method.toUpperCase(), headers: {} };
 
-    // Mark as AJAX request for Symfony's isXmlHttpRequest()
-    fetchOptions.headers['X-Requested-With'] = 'XMLHttpRequest';
-
-    if (fetchOptions.method === 'GET') {
+    if (options.method === 'GET') {
         if (serialized) {
             finalUrl += (finalUrl.includes('?') ? '&' : '?') + serialized;
         }
-    } else if (serialized instanceof FormData) {
-        // Let the browser set its own multipart Content-Type (with boundary).
-        fetchOptions.body = serialized;
-
-        const form = typeof csrfForm === 'string' ? document.querySelector(csrfForm) : csrfForm;
-        if (form instanceof HTMLFormElement && form.querySelector('input[data-controller="csrf-protection"]')) {
-            generateCsrfToken(form);
-            const csrfHeaders = generateCsrfHeaders(form);
-            Object.keys(csrfHeaders).forEach((key) => {
-                fetchOptions.headers[key] = csrfHeaders[key];
-            });
-        }
     } else {
-        fetchOptions.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
-        fetchOptions.body = serialized;
-
-        const form = typeof csrfForm === 'string' ? document.querySelector(csrfForm) : csrfForm;
-        if (form instanceof HTMLFormElement && form.querySelector('input[data-controller="csrf-protection"]')) {
-            generateCsrfToken(form);
-            const csrfHeaders = generateCsrfHeaders(form);
-            Object.keys(csrfHeaders).forEach((key) => {
-                fetchOptions.headers[key] = csrfHeaders[key];
-            });
+        if (!(serialized instanceof FormData)) {
+            // A FormData body gets its multipart Content-Type (with boundary) from the browser
+            options.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
         }
+        options.body = serialized;
+        addCsrfHeaders(options.headers, csrfForm);
     }
 
+    return fetch(finalUrl, options);
+}
+
+/** The request was aborted on purpose: nothing to report */
+export function isAbort(error) {
+    return error?.name === 'AbortError';
+}
+
+/**
+ * send() with callbacks. Without onSuccess the response replaces the content of `target`, or the
+ * page reloads when there is no target; without onError the message goes into `target`, or to the
+ * console. A request aborted through `signal` calls none of the callbacks: the request that
+ * replaced it takes over.
+ */
+export function request({ url, method = 'GET', data = null, target = null, loader = true, onSuccess = null, onError = null, onComplete = null, csrfForm = null, signal = null }) {
     const targetEl = typeof target === 'string' ? document.querySelector(target) : target;
+    const pending = send(url, { method, data, csrfForm, signal });
     if (targetEl && loader) {
         targetEl.innerHTML = modalLoader;
     }
 
-    fetch(finalUrl, fetchOptions)
+    let aborted = false;
+    pending
         .then(async (response) => {
             const text = await response.text();
             if (!response.ok) {
@@ -125,6 +139,10 @@ export function request({ url, method = 'GET', data = null, target = null, loade
             }
         })
         .catch((err) => {
+            if (isAbort(err)) {
+                aborted = true;
+                return;
+            }
             const message = err && err.message ? err.message : 'Request fehlgeschlagen';
             const status = Number.isInteger(err?.status) ? err.status : null;
             if (onError) {
@@ -136,7 +154,7 @@ export function request({ url, method = 'GET', data = null, target = null, loade
             }
         })
         .finally(() => {
-            if (onComplete) {
+            if (onComplete && !aborted) {
                 onComplete();
             }
         });
