@@ -13,6 +13,7 @@
                         data-action="click->settings#openModalAction"
                         data-url="{{ path('prices.new.price') }}"
                         data-title="{{ 'nav.price.add'|trans }}"
+                        data-modal-size="lg"
                         data-bs-toggle="modal" data-bs-target="#modalCenter"/>
     </twig:PageHeader>
     {% include 'Prices/_tabs.html.twig' with {'active': 'prices'} %}

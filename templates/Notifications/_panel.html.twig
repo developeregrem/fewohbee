@@ -14,9 +14,9 @@
                 <a class="dropdown-item d-flex align-items-start gap-2 py-2 text-wrap{{ item.id ? ' pe-5' : '' }}"
                    href="{{ item.url|default('#') }}"
                    {% if item.modalUrl %}
-                       data-action="click->notifications#openItemAction"
+                       data-action="click->remote-dialog#open"
                        data-url="{{ item.modalUrl }}"
-                       data-modal-title="{{ item.modalTitle ? item.modalTitle|trans(item.titleParams) : '' }}"
+                       data-title="{{ item.modalTitle ? item.modalTitle|trans(item.titleParams) : '' }}"
                    {% endif %}>
                     <i class="fas {{ item.icon }} {{ item.severity.textClass }} mt-1"></i>
                     <span class="flex-grow-1">

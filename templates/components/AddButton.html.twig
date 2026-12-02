@@ -3,7 +3,7 @@
  # becomes the round button at the bottom right (styles/components/touch.css). Every other
  # attribute (data-action, data-url, data-bs-toggle …) goes onto both.
  #
- #   <twig:AddButton :label="'nav.customer.add'|trans" data-action="click->customers#openModalAction"
+ #   <twig:AddButton :label="'nav.customer.add'|trans" data-action="click->remote-dialog#open"
  #                   data-url="{{ path('customers.new.customer') }}"/>
  #}
 {% props label, icon = 'plus', href = null %}

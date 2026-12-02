@@ -52,7 +52,7 @@ assets/controllers/  Stimulus behaviour; shared JS in assets/js/, CSS in assets/
 templates/           Twig templates, mirroring controllers
 translations/        Grouped by product area, not translation domain (§8)
 migrations/          VersionYYYYMMDDHHMMSS.php
-tests/               Unit/, Functional/, Fixtures/
+tests/               Unit/, Functional/, Fixtures/; JavaScript/ and Browser/ (§9.3)
 config/              Symfony configuration
 docs/openapi.yaml    Public API specification
 bin/run-tests.sh     Test database reset, migrations, sample data and test execution
@@ -251,15 +251,36 @@ php bin/phpunit tests/Unit
 seeds sample data before PHPUnit. Do not run functional tests directly against an unprepared database.
 
 ```bash
-APP_ENV=test bin/run-tests.sh                                  # full suite
-APP_ENV=test bin/run-tests.sh tests/Functional/InvoiceTest.php  # one file
+APP_ENV=test bin/run-tests.sh                                  # everything: PHPUnit, JavaScript, browser
+APP_ENV=test bin/run-tests.sh tests/Functional/InvoiceTest.php  # PHPUnit only, one file
 ```
 
 Agents may run these commands without asking again. Verify `APP_ENV=test`: the wrapper accepts an
 environment override and **drops the selected database**. Never use development or production, and
 never run two wrappers concurrently. Allow enough time for setup and execution to finish.
 
-### 9.3 Test conventions and checks
+### 9.3 JavaScript and browser tests
+
+Both run on Node.js alone, without packages or a build: `node:test`, and for the browser tests a
+headless Chromium driven over the DevTools protocol (`tests/Browser/support/`).
+
+- `tests/JavaScript/*.test.mjs` test pure logic of controllers and modules. They need no database:
+  `bin/run-tests.sh --js`.
+- `tests/Browser/*.test.mjs` use the app like a person, signed in as the test admin on the prepared
+  test database: clicks, drags, dialogs, the colour scheme. `bin/run-tests.sh --browser` resets
+  the database, starts the app on a free port and runs them (or the files given); they need
+  Node.js 22+ and Chromium or Chrome (on the PATH or `CHROME_BIN`). A failed test leaves a
+  screenshot in `var/browser-tests/`, the server's log is `var/log/browser-tests-server.log`.
+- The full run (`bin/run-tests.sh` without arguments) runs both after PHPUnit and skips a stage
+  with a notice when its tools are missing.
+
+Add a browser test for interaction that only exists in the browser (pointer and touch handling,
+dialogs, views a controller builds) and before restructuring a controller. Write them with
+`uiTest()`, which also fails on JavaScript errors of the page; find elements by stable markup
+(ids, `data-*` attributes, Stimulus actions), not by visible text or layout classes; and leave
+nothing behind that other tests would see (settings changed by a test are changed back).
+
+### 9.4 Test conventions and checks
 
 - Use final test classes with `TestCase`, `WebTestCase` or `KernelTestCase` as appropriate.
 - Name tests by behaviour, follow arrange–act–assert and cover meaningful failure paths,
@@ -334,6 +355,15 @@ never run two wrappers concurrently. Allow enough time for setup and execution t
   Account for Turbo navigation: initialise through `connect()`, not only `DOMContentLoaded`.
 - Reuse existing form macros, tables, filters, cards and modals. Extract repeated Twig markup
   into partials/macros. Use the existing delete popover rather than `confirm()`.
+- Content from the server opens in the shared dialog of `base.html.twig` through
+  `click->remote-dialog#open` with `data-url`, `data-title` and optionally `data-modal-size`
+  (`sm`, `md`, `lg`, `xl`), or `openDialog()` from `assets/js/dialog.js` where a controller has
+  to act on the loaded content. Both set title and size anew and set up tooltips, popovers and
+  delete confirmations of the content; do not load into `#modal-content-ajax` by hand.
+  Behaviour of the loaded content belongs to its own controllers (`data-controller` in the
+  fragment), not to the opener.
+- New HTTP calls from controllers use `assets/js/http.js` (CSRF headers, loader, errors) rather
+  than a raw `fetch`.
 - Styles are layered in `assets/styles/`, imported in this order by `assets/app.js`: Bootstrap
   (unmodified, via importmap) → `tokens.css` (the design tokens `--feb-*`) → `themes/<name>.css`
   (a theme: token values only, for the light and the dark scheme) → `bridge.css` (points

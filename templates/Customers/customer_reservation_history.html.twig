@@ -20,6 +20,7 @@
                                         {% if reservations is empty %}
                                             <p class="text-muted small p-3 mb-0">{{ 'customer.reservation.history.empty'|trans }}</p>
                                         {% else %}
+                                            <div data-controller="paged-rows" data-paged-rows-per-page-value="10">
                                             <div class="table-responsive">
                                                 <table class="table table-sm table-hover mb-0">
                                                     <thead class="table-light">
@@ -33,7 +34,7 @@
                                                             <th></th>
                                                         </tr>
                                                     </thead>
-                                                    <tbody>
+                                                    <tbody data-paged-rows-target="rows">
                                                         {% for res in reservations %}
                                                         <tr class="{{ res.reservationStatus and res.reservationStatus.code == 'canceled_noshow' ? 'text-muted' : '' }}">
                                                             <td>{{ res.startDate|date('d.m.y') }}</td>
@@ -47,7 +48,7 @@
                                                                 {% else %}
                                                                     {% for invoice in res.invoices %}
                                                                         <a href="#"
-                                                                        data-action="click->customers#openModalAction"
+                                                                        data-action="click->remote-dialog#open"
                                                                         data-url="{{ path('invoices.get.invoice', {id: invoice.id}) }}"
                                                                         data-title="{{ 'invoice.details'|trans }}"
                                                                         class="text-decoration-none {{ invoice.status == 1 ? 'text-danger' : (invoice.status == 2 ? 'text-success' : (invoice.status == 3 ? 'text-warning' : 'text-muted')) }}"
@@ -59,7 +60,7 @@
                                                             </td>
                                                             <td>
                                                                 <a href="#"
-                                                                data-action="click->customers#openModalAction"
+                                                                data-action="click->remote-dialog#open"
                                                                 data-url="{{ path('reservations.get.reservation', {id: res.id}) }}"
                                                                 data-title="{{ 'reservation.details'|trans }}"
                                                                 class="btn btn-sm btn-secondary py-0"
@@ -71,6 +72,8 @@
                                                         {% endfor %}
                                                     </tbody>
                                                 </table>
+                                            </div>
+                                            <nav class="px-3 py-2" data-paged-rows-target="pager"></nav>
                                             </div>
                                         {% endif %}
                                     </div>

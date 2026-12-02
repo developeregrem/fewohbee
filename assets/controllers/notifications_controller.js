@@ -1,8 +1,6 @@
 /* stimulusFetch: 'lazy' */
 import { Controller } from '@hotwired/stimulus';
-import { Modal } from 'bootstrap';
 import { request as httpRequest } from '../js/http.js';
-import { setModalTitle } from '../js/utils.js';
 
 /**
  * The navbar notification bell.
@@ -36,24 +34,6 @@ export default class extends Controller {
             },
             onError: (message) => console.error(message),
         });
-    }
-
-    openItemAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (!url) {
-            return;
-        }
-
-        const modalContent = document.getElementById('modal-content-ajax');
-        const modalElement = document.getElementById('modalCenter');
-        if (!modalContent || !modalElement) {
-            return;
-        }
-
-        setModalTitle(event.currentTarget.dataset.modalTitle || '');
-        httpRequest({ url, target: modalContent });
-        Modal.getOrCreateInstance(modalElement)?.show();
     }
 
     markReadAction(event) {

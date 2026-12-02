@@ -12,8 +12,8 @@ import {
     enableTooltips,
     disposeTooltips,
     enablePopovers,
-    setModalTitle
 } from '../js/utils.js';
+import { openDialog } from '../js/dialog.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -83,54 +83,38 @@ export default class extends Controller {
             const separator = url.includes('?') ? '&' : '?';
             url = `${url}${separator}createNew=${encodeURIComponent(createNew)}`;
         }
-        const title = event.currentTarget.dataset.title || '';
-        setModalTitle(title);
-        const target = this.modalContent || document.getElementById('modal-content-ajax');
-        
-        httpRequest({
-            url,
-            method: 'GET',
-            target,
-            onComplete: () => {
-                enableDeletePopover();
-                this.syncFlatPricePerRoomStates();
-                this.syncApartmentDescriptions();
-                const templateSelect = target?.querySelector('#template');
-                if (templateSelect) {
-                    const storedTemplateId = getLocalStorageItem('invoice-template-id');
-                    const isOffered = [...templateSelect.options].some((option) => option.value === storedTemplateId);
-                    if (isOffered) {
-                        templateSelect.value = storedTemplateId;
-                    } else if (storedTemplateId) {
-                        // The stored template is gone or bound to a payment means, so it is no
-                        // longer offered here; drop it instead of leaving the select blank.
-                        localStorage.removeItem('invoice-template-id');
-                        updatePDFExportLinks(templateSelect.value);
-                    }
+        openDialog({ url, title: event.currentTarget.dataset.title || '' }).then((content) => {
+            if (!content) return;
+            this.syncFlatPricePerRoomStates();
+            this.syncApartmentDescriptions();
+            const templateSelect = content.querySelector('#template');
+            if (templateSelect) {
+                const storedTemplateId = getLocalStorageItem('invoice-template-id');
+                const isOffered = [...templateSelect.options].some((option) => option.value === storedTemplateId);
+                if (isOffered) {
+                    templateSelect.value = storedTemplateId;
+                } else if (storedTemplateId) {
+                    // The stored template is gone or bound to a payment means, so it is no
+                    // longer offered here; drop it instead of leaving the select blank.
+                    localStorage.removeItem('invoice-template-id');
+                    updatePDFExportLinks(templateSelect.value);
                 }
-            },
+            }
         });
     }
 
     showInvoiceAction(event) {
         event.preventDefault();
-        const url = event.currentTarget.dataset.url;
+        const { url, title } = event.currentTarget.dataset;
         const edit = event.currentTarget.dataset.edit === 'true';
         if (!url) return;
-        setModalTitle(event.currentTarget.dataset.title || '');
-        const target = this.modalContent || document.getElementById('modal-content-ajax');
-        
-        httpRequest({
-            url,
-            method: 'GET',
-            target,
-            onComplete: () => {
-                this.syncFlatPricePerRoomStates();
-                this.syncApartmentDescriptions();
-                if (edit) {
-                    this.toggleInvoiceEditFields();
-                }
-            },
+        openDialog({ url, title: title || '' }).then((content) => {
+            if (!content) return;
+            this.syncFlatPricePerRoomStates();
+            this.syncApartmentDescriptions();
+            if (edit) {
+                this.toggleInvoiceEditFields();
+            }
         });
     }
 

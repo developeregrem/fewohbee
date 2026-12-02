@@ -12,7 +12,7 @@
          data-customers-search-url-value="{{ path('customers.search') }}">
         <twig:PageHeader :title="'nav.customers'|trans">
             <twig:AddButton :label="'nav.customer.add'|trans"
-                            data-action="click->customers#openModalAction"
+                            data-action="click->remote-dialog#open"
                             data-url="{{ path('customers.new.customer') }}"
                             data-title="{{ 'nav.customer.add'|trans }}"
                             data-bs-toggle="modal" data-bs-target="#modalCenter"/>

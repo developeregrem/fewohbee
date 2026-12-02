@@ -90,7 +90,7 @@ final class NotificationBellTest extends WebTestCase
             // Entries are links; the "mark all read" button carries its own data-url.
             $crawler->filter('a.dropdown-item[data-url]')->each(static function (Crawler $item): void {
                 self::assertSame(
-                    'click->notifications#openItemAction',
+                    'click->remote-dialog#open',
                     $item->attr('data-action'),
                     'Panel entries reuse the shared #modalCenter'
                 );

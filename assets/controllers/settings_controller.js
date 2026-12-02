@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { request as httpRequest, serializeForm as httpSerializeForm } from '../js/http.js';
-import { setModalTitle, enableDeletePopover, enableTooltips, enablePopovers } from '../js/utils.js';
+import { openDialog } from '../js/dialog.js';
+import { enableDeletePopover } from '../js/utils.js';
 
 export default class extends Controller {
     connect() {
@@ -13,38 +14,11 @@ export default class extends Controller {
         enableDeletePopover();
     }
 
+    /** Settings dialogs are narrow unless the link asks for more (data-modal-size) */
     openModalAction(event) {
         event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        const title = event.currentTarget.dataset.title || '';
-        const modalSize = event.currentTarget.dataset.modalSize || 'default';
-
-        if (!url) return;
-        this.setModalSize(modalSize);
-        setModalTitle(title);
-        httpRequest({
-            url,
-            method: 'GET',
-            target: this.modalContent,
-            onComplete: () => {
-                enableTooltips(this.modalContent);
-                enablePopovers(this.modalContent);
-                // enablePopovers deliberately skips data-popover="delete", and
-                // connect()'s document-wide call ran before this content existed,
-                // so delete popovers inside the modal need wiring up here.
-                enableDeletePopover({ root: this.modalContent });
-            },
-        });
-    }
-
-    setModalSize(size) {
-        const modalDialog = document.querySelector('#modalCenter .modal-dialog');
-        if (!modalDialog) return;
-        if (size === 'lg') {
-            modalDialog.classList.add('modal-lg');
-        } else {
-            modalDialog.classList.remove('modal-lg');
-        }
+        const { url, title, modalSize } = event.currentTarget.dataset;
+        openDialog({ url, title: title || '', size: modalSize || 'md' });
     }
 
     // Show or hide a container based on a checkbox, e.g. the portal-fee fields

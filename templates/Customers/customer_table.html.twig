@@ -27,7 +27,7 @@
                         <td class="cell-meta data-table-id">{{ customer.id }}</td>
                         <td>
                             <a href="#" class="data-table-link" data-row-link-target="link"
-                               data-action="click->customers#openModalAction"
+                               data-action="click->remote-dialog#open"
                                data-url="{{ path('customers.get.customer', {'id': customer.id }) }}"
                                data-title="{{ 'customer.details'|trans }}"
                                data-bs-toggle="modal" data-bs-target="#modalCenter"
@@ -46,7 +46,7 @@
                         </td>
                         <td class="cell-actions data-table-actions text-end">
                             <twig:IconButton icon="pen" :label="'button.edit'|trans"
-                                             data-action="click->customers#openModalAction"
+                                             data-action="click->remote-dialog#open"
                                              data-url="{{ path('customers.edit.customer.show', {'id': customer.id}) }}"
                                              data-title="{{ 'customer.details'|trans }}"
                                              data-bs-toggle="modal" data-bs-target="#modalCenter"/>

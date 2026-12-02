@@ -31,6 +31,7 @@
                data-action="click->settings#openModalAction"
                data-url="{{ path('prices.get.price', {'id': price.id}) }}"
                data-title="{{ 'price.edit'|trans }}"
+               data-modal-size="lg"
                data-bs-toggle="modal" data-bs-target="#modalCenter"
                title="{{ 'button.edit'|trans }}">
                 <span class="price-type" title="{{ section.type|trans }}"><i class="fas {{ section.icon }}" aria-hidden="true"></i><span class="visually-hidden">{{ section.type|trans }}: </span></span>

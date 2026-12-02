@@ -18,11 +18,6 @@ export default class extends Controller {
     };
 
     connect() {
-        const modalDialog = document.querySelector('#modalCenter .modal-dialog');
-
-        if (modalDialog && !modalDialog.classList.contains('modal-lg')) {
-            modalDialog.classList.add('modal-lg');
-        }
         this.initState();
         this.observePeriodList();
         this.initPopovers();

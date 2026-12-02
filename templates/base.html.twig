@@ -28,7 +28,7 @@
     <link rel="manifest" href="{{ app.request.basepath }}/manifest.webmanifest">
     <link rel="apple-touch-icon" href="{{ app.request.basepath }}/img/apple-touch-icon.png">
 </head>
-<body>
+<body data-controller="remote-dialog">
 {% block body %}
     {% block menu %}
         {# A page names itself with the page_title block; without it the frame uses the label of the current navigation entry #}

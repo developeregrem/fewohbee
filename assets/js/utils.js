@@ -1,4 +1,5 @@
 import { Popover, Tooltip } from 'bootstrap';
+import { request } from './http.js';
 export function setLocalStorageItemIfNotExists(key, value, forceUpdate = false) {
     if (localStorage.getItem(key) === null || forceUpdate) {
         localStorage.setItem(key, value);
@@ -122,7 +123,6 @@ export function enableDeletePopover({ onSuccess, root = document } = {}) {
 
 function _enableDeletePopoverNow({ onSuccess, root }) {
     _patchTooltipAllowList();
-    const doRequestDelete = window.HttpHelper?.request || null;
 
     const rootEl = root?.querySelectorAll ? root : document;
     const popoverTriggerList = [];
@@ -172,9 +172,9 @@ function _enableDeletePopoverNow({ onSuccess, root }) {
                     if (instance) {
                         instance.hide();
                     }
-                    if (action && doRequestDelete) {
+                    if (action) {
                         const successHandler = popoverTriggerEl._deletePopoverOnSuccess || null;
-                        doRequestDelete({
+                        request({
                             url: action,
                             method: 'DELETE',
                             data: form ? new FormData(form) : null,

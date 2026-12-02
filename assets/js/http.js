@@ -1,5 +1,5 @@
 /**
- * Shared HTTP helpers for Stimulus controllers and legacy scripts.
+ * Shared HTTP helpers for Stimulus controllers.
  */
 import { generateCsrfHeaders, generateCsrfToken } from './csrf_protection.js';
 import { modalLoader } from './loader.js';
@@ -140,14 +140,4 @@ export function request({ url, method = 'GET', data = null, target = null, loade
                 onComplete();
             }
         });
-}
-
-// Expose globally for legacy scripts
-if (!window.HttpHelper) {
-    window.HttpHelper = {
-        request,
-        serializeForm,
-        serializeSelectors,
-        serializeData,
-    };
 }
