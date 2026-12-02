@@ -8,11 +8,18 @@
    Texts are deliberately not translated. #}
 {% block content %}
     <div class="container-fluid">
-        <twig:PageHeader title="Styleguide" subtitle="Design tokens, building blocks and Twig components (templates/components/), light and dark. Theme: themes/fewohbee.css"/>
+        <twig:PageHeader title="Styleguide" :subtitle="'Design tokens, building blocks and Twig components (templates/components/), light and dark. Theme: themes/' ~ theme ~ '.css'">
+            <div class="btn-group view-switch" role="group" aria-label="Theme">
+                {% for id, label in themes %}
+                    <a class="btn btn-secondary{{ id == theme ? ' active' }}" href="{{ path('styleguide', {theme: id}) }}"
+                       {%- if id == theme %} aria-current="page"{% endif %}>{{ label|trans }}</a>
+                {% endfor %}
+            </div>
+        </twig:PageHeader>
         <div class="row g-3">
             {% for scheme in ['light', 'dark'] %}
                 <div class="col-12 col-xxl-6">
-                    <div class="styleguide-scheme" data-bs-theme="{{ scheme }}">
+                    <div class="styleguide-scheme" data-theme="{{ theme }}" data-bs-theme="{{ scheme }}">
                         <h2 class="h6 text-uppercase text-body-secondary mb-3">{{ scheme }}</h2>
                         {% include 'Styleguide/_samples.html.twig' with { scheme: scheme } %}
                     </div>

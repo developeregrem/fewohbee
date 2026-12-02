@@ -1,5 +1,8 @@
 <!DOCTYPE html>
-<html lang="{{ app.request.locale }}" data-bs-theme="light" data-theme-preference="{{ app.user ? app.user.themePreference : 'auto' }}" data-controller="theme"
+<html lang="{{ app.request.locale }}" data-theme="{{ app_theme() }}" data-bs-theme="{{ app_color_scheme() }}"
+      {#- Theme and colour scheme are rendered here (App\Twig\ThemeExtension), so nothing changes after
+          loading; theme_controller.js follows the device for "automatic" #}
+      data-theme-preference="{{ app.user ? app.user.themePreference : 'auto' }}" data-controller="theme"
       data-base-path="{{ app.request.basepath }}"
       {#- The collapsed sidebar is remembered in a cookie (app_shell_controller.js) and rendered here, so nothing jumps on load #}
       {%- if app.request.cookies.get('feb_nav') == 'rail' %} class="app-nav-rail"{% endif %}>

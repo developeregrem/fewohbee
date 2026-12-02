@@ -14,7 +14,8 @@
 <div class="container">
     <twig:PageHeader :title="'app_settings.nav.label'|trans" :back="path('settings.overview')" :backLabel="'nav.settings'|trans"/>
 
-    {{ form_start(form) }}
+    {# Without Turbo: the page loads anew after saving, so a new theme applies at once (Turbo keeps <html>) #}
+    {{ form_start(form, {attr: {'data-turbo': 'false'}}) }}
 
     <section class="card mb-4" aria-labelledby="settings-public-address">
         <twig:SectionHeader headingId="settings-public-address" icon="globe"
@@ -155,6 +156,15 @@
                     </div>
                 {% endif %}
             {% endfor %}
+        </div>
+    </section>
+
+    <section class="card mb-4" aria-labelledby="settings-appearance">
+        <twig:SectionHeader headingId="settings-appearance" icon="palette"
+                            :title="'app_settings.section.appearance'|trans"
+                            :description="'app_settings.section.appearance_desc'|trans"/>
+        <div class="card-body">
+            {% include 'common/_theme_choice.html.twig' with {field: form.theme} %}
         </div>
     </section>
 

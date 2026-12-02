@@ -40,6 +40,12 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'string', length: 10, options: ['default' => 'light'])]
     private string $themePreference = 'light';
     /**
+     * Theme of the administration interface chosen by the user (an id of ThemeRegistry); null
+     * follows the installation's default theme. Independent of the colour scheme above.
+     */
+    #[ORM\Column(type: 'string', length: 32, nullable: true)]
+    private ?string $theme = null;
+    /**
      * Last application version whose release notes this user has seen.
      * Null means "never announced" — the notes for the current version are shown once.
      */
@@ -186,6 +192,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setThemePreference(string $themePreference): self
     {
         $this->themePreference = $themePreference;
+
+        return $this;
+    }
+
+    public function getTheme(): ?string
+    {
+        return $this->theme;
+    }
+
+    public function setTheme(?string $theme): self
+    {
+        $this->theme = '' === $theme ? null : $theme;
 
         return $this;
     }

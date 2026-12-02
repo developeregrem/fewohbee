@@ -141,3 +141,109 @@ input::-webkit-date-and-time-value {
         transition: bottom .2s ease;
     }
 }
+
+/* One card per option of a choice (online booking: entry for guests, design; the theme in the
+   profile and the general settings), the chosen one in the primary tint like the other choice
+   buttons */
+.choice-card {
+    height: 100%;
+    padding: .75rem 1rem;
+    border: 1px solid var(--feb-border);
+    border-radius: var(--feb-radius);
+}
+
+.choice-card:has(.form-check-input:checked) {
+    border-color: var(--feb-primary-subtle-border);
+    background-color: var(--feb-primary-subtle);
+}
+
+.choice-card .form-check {
+    margin-bottom: 0;
+}
+
+/* The theme cards select with a click anywhere on them (the label is a stretched-link) */
+.theme-choice {
+    position: relative;
+    cursor: pointer;
+}
+
+.theme-choice:has(.form-check-input:focus-visible) {
+    box-shadow: 0 0 0 .25rem var(--feb-focus-ring);
+}
+
+/* <twig:ThemePreview>: a theme in miniature, light and dark. Each half carries the theme and the
+   scheme, so the tokens below are that theme's, whatever the page shows. */
+.theme-preview {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .5rem;
+    margin-bottom: .625rem;
+}
+
+.theme-preview-frame {
+    display: flex;
+    height: 4.5rem;
+    overflow: hidden;
+    border: 1px solid var(--feb-border-strong);
+    border-radius: var(--feb-radius);
+    background-color: var(--feb-canvas);
+}
+
+.theme-preview-nav {
+    display: flex;
+    flex: 0 0 28%;
+    flex-direction: column;
+    gap: .35rem;
+    padding: .5rem .4rem;
+    border-right: 1px solid var(--feb-border);
+    background-color: var(--feb-surface);
+}
+
+.theme-preview-nav-item {
+    display: block;
+    width: 80%;
+    height: .3rem;
+    border-radius: var(--bs-border-radius-pill);
+    background-color: var(--feb-border-strong);
+}
+
+.theme-preview-nav-item.is-active {
+    background-color: var(--feb-primary-text);
+}
+
+.theme-preview-sheet {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: .3rem;
+    min-width: 0;
+    margin: .4rem;
+    padding: .45rem .5rem;
+    border: 1px solid var(--feb-border);
+    border-radius: var(--feb-radius);
+    background-color: var(--feb-surface);
+    box-shadow: var(--feb-shadow-sm);
+}
+
+.theme-preview-line {
+    display: block;
+    width: 75%;
+    height: .3rem;
+    border-radius: var(--bs-border-radius-pill);
+    background-color: var(--feb-text);
+}
+
+.theme-preview-line-short {
+    width: 50%;
+    background-color: var(--feb-text-subtle);
+}
+
+.theme-preview-action {
+    display: block;
+    align-self: flex-end;
+    width: 2.25rem;
+    height: .8rem;
+    margin-top: auto;
+    border-radius: var(--feb-radius-sm);
+    background-color: var(--feb-primary);
+}

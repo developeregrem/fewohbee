@@ -34,7 +34,6 @@
             {{ form_row(personalDataForm.firstname) }}
             {{ form_row(personalDataForm.lastname) }}
             {{ form_row(personalDataForm.email) }}
-            {{ form_row(personalDataForm.themePreference) }}
             {{ form_row(personalDataForm.password) }}
         </div>
         <div class="card-footer text-end">
@@ -43,6 +42,23 @@
             </button>
         </div>
         {{ form_end(personalDataForm) }}
+    </section>
+
+    {# Theme and colour scheme; the page reloads after saving, so the new look applies at once #}
+    <section class="card mb-4" aria-labelledby="profile-appearance">
+        <twig:SectionHeader headingId="profile-appearance" icon="palette"
+                            :title="'profile.appearance.title'|trans"
+                            :description="'profile.appearance.subtitle'|trans"/>
+        {{ form_start(appearanceForm, {attr: {'data-turbo': 'false'}}) }}
+        <div class="card-body">
+            {{ form_errors(appearanceForm) }}
+            {% include 'common/_theme_choice.html.twig' with {field: appearanceForm.theme} %}
+            {{ form_row(appearanceForm.themePreference) }}
+        </div>
+        <div class="card-footer text-end">
+            <button type="submit" class="btn btn-primary">{{ 'profile.appearance.submit'|trans }}</button>
+        </div>
+        {{ form_end(appearanceForm) }}
     </section>
 
     {% if oidc_enabled %}

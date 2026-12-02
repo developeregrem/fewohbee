@@ -74,24 +74,6 @@
     opacity: 1;
 }
 
-/* Online booking: one card per option of a choice (entry for guests, design), the chosen one in
-   the primary tint like the other choice buttons */
-.choice-card {
-    height: 100%;
-    padding: .75rem 1rem;
-    border: 1px solid var(--feb-border);
-    border-radius: var(--feb-radius);
-}
-
-.choice-card:has(.form-check-input:checked) {
-    border-color: var(--feb-primary-subtle-border);
-    background-color: var(--feb-primary-subtle);
-}
-
-.choice-card .form-check {
-    margin-bottom: 0;
-}
-
 /* Online booking: the subsidiaries or rooms to offer, below their "selected" option; a long
    list scrolls inside the box, in as many columns as fit */
 .choice-box {

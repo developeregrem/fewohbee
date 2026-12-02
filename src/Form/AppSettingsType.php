@@ -9,6 +9,7 @@ use App\Entity\Template;
 use App\Service\InvoiceNumberPatternService;
 use App\Service\Localization\GuestLocaleService;
 use App\Service\PublicUrlService;
+use App\Service\Theme\ThemeRegistry;
 use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
@@ -30,12 +31,23 @@ class AppSettingsType extends AbstractType
     public function __construct(
         private readonly InvoiceNumberPatternService $patternService,
         private readonly GuestLocaleService $guestLocales,
+        private readonly ThemeRegistry $themes,
     ) {
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
+            ->add('theme', ChoiceType::class, [
+                'label' => 'app_settings.form.theme',
+                'choices' => array_flip($this->themes->themes()),
+                'expanded' => true,
+                'empty_data' => ThemeRegistry::DEFAULT_THEME,
+                'help' => 'app_settings.form.theme_help',
+                'constraints' => [
+                    new Assert\Choice(choices: $this->themes->ids()),
+                ],
+            ])
             ->add('currency', TextType::class, [
                 'label' => 'app_settings.form.currency',
                 'attr' => ['maxlength' => 3, 'placeholder' => 'EUR'],

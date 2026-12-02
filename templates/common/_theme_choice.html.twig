@@ -1,0 +1,31 @@
+{#
+ # Choice of a theme (profile, general settings): a card per theme with its preview in the light
+ # and the dark scheme, the whole card selects it. `field` is the expanded choice field; a choice
+ # without a value (profile only) follows the installation's theme `installationTheme` and is a
+ # plain option above the cards.
+ #}
+{% set followsInstallation = field|filter(choice => choice.vars.value is same as(''))|length > 0 %}
+<fieldset class="row mb-3">
+    {# On the line of the plain option, otherwise on the line of the cards' top #}
+    <legend class="col-sm-4 col-form-label text-sm-end{{ followsInstallation ? ' pt-0' }}">{{ field.vars.label|trans }}</legend>
+    <div class="col-sm">
+        {% for choice in field|filter(choice => choice.vars.value is same as('')) %}
+            {{ form_widget(choice, {
+                label: 'profile.design.default'|trans({'%theme%': ('theme.name.' ~ installationTheme)|trans}),
+                translation_domain: false
+            }) }}
+        {% endfor %}
+        <div class="row row-cols-1 row-cols-md-2 g-2 mt-0">
+            {% for choice in field|filter(choice => choice.vars.value is not same as('')) %}
+                <div class="col">
+                    <div class="choice-card theme-choice">
+                        <twig:ThemePreview :theme="choice.vars.value"/>
+                        {{ form_widget(choice, {label_attr: {class: 'stretched-link'}}) }}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        {{ form_help(field) }}
+        {{ form_errors(field) }}
+    </div>
+</fieldset>

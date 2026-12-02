@@ -12,6 +12,16 @@
     {% endfor %}
 </div>
 
+<h3 class="styleguide-heading">Themes <code class="styleguide-ref">ThemePreview</code></h3>
+<div class="row row-cols-1 row-cols-sm-2 g-2 mb-4">
+    {% for id, label in themes %}
+        <div class="col">
+            <twig:ThemePreview :theme="id"/>
+            <div class="small">{{ label|trans }} <code>{{ id }}</code></div>
+        </div>
+    {% endfor %}
+</div>
+
 <h3 class="styleguide-heading">Type</h3>
 <div class="card card-body">
     <h1 class="page-title mb-2">Page title</h1>

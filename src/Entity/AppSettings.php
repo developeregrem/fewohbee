@@ -144,6 +144,13 @@ class AppSettings
     private ?array $guestLocales = null;
 
     /**
+     * Theme of the administration interface for every user without a choice of their own in
+     * the profile (an id of ThemeRegistry).
+     */
+    #[ORM\Column(type: Types::STRING, length: 32, options: ['default' => 'fewohbee'])]
+    private string $theme = 'fewohbee';
+
+    /**
      * Mail the "Confirmation" button of the reservation dialog opens for editing; without one
      * there is no such button. Language variants follow the booker's language.
      */
@@ -283,6 +290,18 @@ class AppSettings
     {
         $invoiceNumberPattern = null === $invoiceNumberPattern ? null : trim($invoiceNumberPattern);
         $this->invoiceNumberPattern = '' === $invoiceNumberPattern ? null : $invoiceNumberPattern;
+
+        return $this;
+    }
+
+    public function getTheme(): string
+    {
+        return $this->theme;
+    }
+
+    public function setTheme(string $theme): self
+    {
+        $this->theme = $theme;
 
         return $this;
     }

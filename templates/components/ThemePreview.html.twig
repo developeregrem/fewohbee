@@ -1,0 +1,24 @@
+{#
+ # A theme in miniature, light and dark side by side, drawn with the theme's own tokens (each
+ # half carries data-theme and data-bs-theme): the frame with its sidebar and a sheet with text
+ # and the main action. Decorative: name the theme next to it.
+ #
+ #   <twig:ThemePreview theme="forest"/>
+ #}
+{% props theme %}
+<div {{ attributes.defaults({class: 'theme-preview', 'aria-hidden': 'true'}) }}>
+    {% for scheme in ['light', 'dark'] %}
+        <div class="theme-preview-frame" data-theme="{{ theme }}" data-bs-theme="{{ scheme }}">
+            <div class="theme-preview-nav">
+                <span class="theme-preview-nav-item is-active"></span>
+                <span class="theme-preview-nav-item"></span>
+                <span class="theme-preview-nav-item"></span>
+            </div>
+            <div class="theme-preview-sheet">
+                <span class="theme-preview-line"></span>
+                <span class="theme-preview-line theme-preview-line-short"></span>
+                <span class="theme-preview-action"></span>
+            </div>
+        </div>
+    {% endfor %}
+</div>

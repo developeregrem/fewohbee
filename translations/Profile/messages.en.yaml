@@ -6,6 +6,15 @@ profile:
     saving: Saving…
     updated: Your data has been updated.
     password_help: Leave empty to keep your current password.
+  appearance:
+    title: Appearance
+    subtitle: How FewohBee looks for you.
+    submit: Save
+    updated: Your appearance settings have been saved.
+  design:
+    label: Theme
+    help: Colours and shapes of the interface. Each theme comes in light and dark.
+    default: 'As in the settings (%theme%)'
   theme:
     label: Color mode
     help: Choose light, dark, or follow your system setting.

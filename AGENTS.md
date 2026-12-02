@@ -345,6 +345,14 @@ never run two wrappers concurrently. Allow enough time for setup and execution t
 - A theme changes tokens, never markup or selectors. Do not write a colour, radius, shadow or font
   outside a theme file: use the tokens, or Bootstrap's variables (`var(--bs-*)`), which follow
   them. A colour needed with transparency is a `--feb-<name>-rgb` triplet in the theme.
+- All themes are loaded; `data-theme` on `<html>` picks one, `data-bs-theme` the scheme. Both
+  are rendered by the server (`App\Twig\ThemeExtension`: the user's choice in the profile, else
+  the installation's in the general settings; for "automatic" the scheme the browser remembered
+  in a cookie), so nothing flashes; `theme_controller.js` only follows the device. A theme file
+  sets every colour token for both schemes, scoped by its `data-theme` in the pattern described
+  in `tokens.css`. A new theme is a file in `themes/`, imported in `app.js` and listed in
+  `App\Service\Theme\ThemeRegistry` with a translated name. A script that needs a theme colour
+  reads the computed token (as `theme_controller.js` does), not a list per theme.
 - Stay close to standard Bootstrap. Build layouts from Bootstrap components and utilities (grid,
   spacing, flex, `list-group`, responsive `d-*`/`order-*`) and the building blocks in
   `components/` (`data-card` with `data-table`, `search-field`, `btn-icon`, `avatar`,
@@ -363,7 +371,8 @@ never run two wrappers concurrently. Allow enough time for setup and execution t
   or a named period such as a month between paging arrows), `<twig:SectionHeader>` (head of a
   section card: icon, title, description, the section's own action at the right), `<twig:SaveBar>` (saves a form that runs over several
   section cards: a bar that stays in view at the bottom, on touch screens a floating button in
-  the place of the round add button). `<twig:PageHeader>` takes `back` and
+  the place of the round add button), `<twig:ThemePreview>` (a theme in miniature, light and
+  dark). `<twig:PageHeader>` takes `back` and
   `backLabel` on a page below another one. Use them instead of writing their markup by hand; extra attributes
   (`data-action`, `data-url` …) pass through. The content of a component is rendered in the
   component's own template: blocks pulled in with `{% use %}` / `block()` and macros imported by
@@ -380,9 +389,9 @@ never run two wrappers concurrently. Allow enough time for setup and execution t
 - Colours chosen by the operator (reservation status, origin, calendar) are shown with
   `<twig:StatusBadge>` or `<twig:ColorDot>`, which check the value and keep it visible on any
   background. Never use such a colour as a text colour on a surface.
-- Every page must work in the light and the dark scheme, on a phone, a tablet and a desktop. The
-  styleguide at `/_styleguide` (debug only) shows tokens and building blocks in both schemes; add
-  a new building block there.
+- Every page must work in the light and the dark scheme of every theme, on a phone, a tablet and
+  a desktop. The styleguide at `/_styleguide` (debug only) shows tokens and building blocks in
+  both schemes of a theme (switch above the samples); add a new building block there.
 - On phones the interface should feel like an app. Wherever entries can be created, touch
   screens get the round add button: `<twig:AddButton>` in the page header renders it together
   with the regular button for the desktop (`fab-add-dropdown` when there are several kinds). The

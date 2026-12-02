@@ -8,10 +8,24 @@
  * variables, which bridge.css maps onto them.
  *
  * Each theme provides its values for the light and the dark colour scheme
- * ([data-bs-theme="light"] / [data-bs-theme="dark"]).
+ * ([data-bs-theme="light"] / [data-bs-theme="dark"]), scoped by the data-theme attribute that
+ * base.html.twig renders on <html> (App\Service\Theme\ThemeRegistry lists the themes). All
+ * themes are loaded; the attribute picks one. A theme file therefore follows one pattern:
+ *
+ *   [data-theme="x"],
+ *   [data-theme="x"] [data-bs-theme="light"]:not([data-theme])  { light values }
+ *   [data-theme="x"][data-bs-theme="dark"],
+ *   [data-theme="x"] [data-bs-theme="dark"]:not([data-theme])   { dark values }
+ *
+ * and sets every colour token for both schemes (the shape tokens below are optional). An element
+ * with both attributes shows that theme anywhere on a page (the previews in the profile, the
+ * styleguide); one with only data-bs-theme shows the surrounding theme in that scheme.
  */
 
-:root {
+/* Defaults a theme may override; repeated on every element with data-theme, so a preview of
+   another theme does not inherit the page theme's values */
+:root,
+[data-theme] {
     /* Typography */
     --feb-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
     --feb-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;

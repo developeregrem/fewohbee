@@ -38,6 +38,8 @@ settings.overview.group.reservations: Reservations
 settings.overview.group.online: 'Guests online'
 settings.overview.group.automation: 'Templates & automation'
 settings.overview.group.system: System
+theme.name.fewohbee: FewohBee
+theme.name.forest: Forest
 settings.overview.objects: 'Your properties with address, times and invoice numbers'
 settings.overview.apartments: 'Rooms and calendar synchronization with booking portals'
 settings.overview.categories: 'Room types with pictures and occupancy'

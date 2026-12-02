@@ -6,6 +6,15 @@ profile:
     saving: Speichern…
     updated: Deine Daten wurden aktualisiert.
     password_help: Lasse das Feld leer, um dein aktuelles Passwort zu behalten.
+  appearance:
+    title: Darstellung
+    subtitle: So sieht FewohBee für dich aus.
+    submit: Speichern
+    updated: Deine Darstellung wurde gespeichert.
+  design:
+    label: Design
+    help: Farben und Formen der Oberfläche. Jedes Design gibt es hell und dunkel.
+    default: 'Wie in den Einstellungen (%theme%)'
   theme:
     label: Farbschema
     help: Wähle, ob das System hell, dunkel oder automatisch dargestellt wird.

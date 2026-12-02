@@ -7,7 +7,9 @@ import './js/csrf_protection.js';
 // view gets its own file in styles/views/, a new building block one in styles/components/.
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './styles/tokens.css';
+// All themes are loaded; data-theme on <html> picks one (tokens.css)
 import './styles/themes/fewohbee.css';
+import './styles/themes/forest.css';
 import './styles/bridge.css';
 import './styles/base.css';
 import './styles/shell.css';

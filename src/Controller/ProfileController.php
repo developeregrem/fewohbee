@@ -7,12 +7,14 @@ namespace App\Controller;
 use App\Entity\Enum\ApiScope;
 use App\Entity\User;
 use App\Form\ApiTokenType;
+use App\Form\ProfileAppearanceType;
 use App\Form\ProfilePersonalDataType;
 use App\Repository\ApiTokenRepository;
 use App\Repository\WebauthnCredentialRepository;
 use App\Service\ApiTokenService;
 use App\Service\Mcp\McpSettings;
 use App\Service\Mcp\McpToolCatalog;
+use App\Service\Theme\ThemeRegistry;
 use App\Service\UserService;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -32,6 +34,7 @@ final class ProfileController extends AbstractController
         private readonly ApiTokenRepository $apiTokenRepository,
         private readonly McpSettings $mcpSettings,
         private readonly McpToolCatalog $mcpToolCatalog,
+        private readonly ThemeRegistry $themes,
     ) {
     }
 
@@ -57,6 +60,16 @@ final class ProfileController extends AbstractController
             return $this->redirectToRoute('profile');
         }
 
+        // Theme and colour scheme: rendered into every page by base.html.twig
+        $appearanceForm = $this->createForm(ProfileAppearanceType::class, $user);
+        $appearanceForm->handleRequest($request);
+        if ($appearanceForm->isSubmitted() && $appearanceForm->isValid()) {
+            $doctrine->getManager()->flush();
+            $this->addFlash('success', 'profile.appearance.updated');
+
+            return $this->redirectToRoute('profile');
+        }
+
         $credentials = [];
         if ($passkeyEnabled) {
             $credentials = $this->credentialRepository->findByUserHandle((string) $user->getId());
@@ -78,6 +91,8 @@ final class ProfileController extends AbstractController
             'token' => $tokenStorage->getToken(),
             'credentials' => $credentials,
             'personalDataForm' => $form->createView(),
+            'appearanceForm' => $appearanceForm->createView(),
+            'installationTheme' => $this->themes->installationTheme(),
             'apiTokens' => $this->apiTokenRepository->findByUser($user),
             'newApiToken' => $newApiToken,
             // AI tokens get MCP instructions instead of the REST/calendar usage hint.

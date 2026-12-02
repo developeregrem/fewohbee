@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\ReservationStatus;
+use App\Entity\User;
+use App\Service\Theme\ThemeRegistry;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,14 +25,20 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class StyleguideController extends AbstractController
 {
     #[Route('/_styleguide', name: 'styleguide', methods: [Request::METHOD_GET])]
-    public function index(#[Autowire('%kernel.debug%')] bool $debug): Response
+    public function index(Request $request, ThemeRegistry $themes, #[Autowire('%kernel.debug%')] bool $debug): Response
     {
         if (!$debug) {
             throw $this->createNotFoundException();
         }
 
+        // The samples show any theme (?theme=), whatever the frame around them shows
+        $theme = $request->query->getString('theme');
+        $user = $this->getUser();
+
         return $this->render('Styleguide/index.html.twig', [
             'statuses' => $this->sampleStatuses(),
+            'themes' => $themes->themes(),
+            'theme' => $themes->has($theme) ? $theme : $themes->themeFor($user instanceof User ? $user : null),
         ]);
     }
 

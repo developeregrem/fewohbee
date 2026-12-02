@@ -1,10 +1,10 @@
 /*
  * Theme "FewohBee": calm neutral surfaces, the brand's blue for actions and its orange as accent.
- * Values only; see tokens.css for what each token is used for.
+ * Values only; see tokens.css for what each token is used for and how a theme is scoped.
  */
 
-:root,
-[data-bs-theme="light"] {
+[data-theme="fewohbee"],
+[data-theme="fewohbee"] [data-bs-theme="light"]:not([data-theme]) {
     --feb-canvas-rgb: 244, 246, 249;
     --feb-surface-rgb: 255, 255, 255;
     --feb-surface-2-rgb: 246, 248, 251;
@@ -33,7 +33,8 @@
     --feb-shadow-strength: 1;
 }
 
-[data-bs-theme="dark"] {
+[data-theme="fewohbee"][data-bs-theme="dark"],
+[data-theme="fewohbee"] [data-bs-theme="dark"]:not([data-theme]) {
     --feb-canvas-rgb: 13, 17, 23;
     --feb-surface-rgb: 22, 27, 34;
     --feb-surface-2-rgb: 29, 35, 44;

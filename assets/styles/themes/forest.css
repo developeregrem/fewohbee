@@ -1,0 +1,71 @@
+/*
+ * Theme "Forest": the variant of "FewohBee" - warm, slightly green surfaces, a deep green for
+ * actions and rounder corners. Information is blue here and success a yellower green, so neither
+ * is mistaken for an action. Values only; see tokens.css for what each token is used for and how
+ * a theme is scoped.
+ */
+
+[data-theme="forest"],
+[data-theme="forest"] [data-bs-theme="light"]:not([data-theme]) {
+    --feb-radius-sm: .5rem;
+    --feb-radius: .625rem;
+    --feb-radius-lg: 1rem;
+    --feb-radius-xl: 1.25rem;
+
+    --feb-canvas-rgb: 242, 244, 239;
+    --feb-surface-rgb: 255, 255, 255;
+    --feb-surface-2-rgb: 246, 248, 244;
+    --feb-surface-3-rgb: 232, 237, 230;
+
+    --feb-border-rgb: 222, 228, 219;
+    --feb-border-strong-rgb: 195, 204, 192;
+
+    --feb-text-rgb: 26, 36, 31;
+    --feb-text-muted-rgb: 84, 98, 90;
+    --feb-text-subtle-rgb: 129, 142, 134;
+
+    --feb-primary-rgb: 44, 102, 88;
+    --feb-primary-text-rgb: 44, 102, 88;
+    --feb-on-primary-rgb: 255, 255, 255;
+    --feb-accent-rgb: 214, 128, 79;
+    --feb-neutral-rgb: 99, 112, 104;
+    --feb-success-rgb: 46, 125, 50;
+    --feb-info-rgb: 37, 99, 175;
+    --feb-partial-rgb: 124, 77, 196;
+    --feb-warning-rgb: 245, 166, 35;
+    --feb-on-warning-rgb: 51, 34, 0;
+    --feb-danger-rgb: 200, 50, 44;
+
+    --feb-shadow-rgb: 26, 36, 31;
+    --feb-shadow-strength: 1;
+}
+
+[data-theme="forest"][data-bs-theme="dark"],
+[data-theme="forest"] [data-bs-theme="dark"]:not([data-theme]) {
+    --feb-canvas-rgb: 14, 19, 17;
+    --feb-surface-rgb: 22, 28, 25;
+    --feb-surface-2-rgb: 29, 36, 33;
+    --feb-surface-3-rgb: 39, 48, 44;
+
+    --feb-border-rgb: 45, 55, 50;
+    --feb-border-strong-rgb: 65, 78, 72;
+
+    --feb-text-rgb: 227, 234, 229;
+    --feb-text-muted-rgb: 151, 166, 157;
+    --feb-text-subtle-rgb: 111, 125, 117;
+
+    --feb-primary-rgb: 46, 122, 104;
+    --feb-primary-text-rgb: 122, 199, 176;
+    --feb-on-primary-rgb: 255, 255, 255;
+    --feb-accent-rgb: 232, 150, 100;
+    --feb-neutral-rgb: 103, 118, 110;
+    --feb-success-rgb: 52, 133, 57;
+    --feb-info-rgb: 47, 108, 190;
+    --feb-partial-rgb: 167, 139, 250;
+    --feb-warning-rgb: 224, 152, 34;
+    --feb-on-warning-rgb: 38, 25, 0;
+    --feb-danger-rgb: 203, 62, 56;
+
+    --feb-shadow-rgb: 0, 0, 0;
+    --feb-shadow-strength: 3;
+}
