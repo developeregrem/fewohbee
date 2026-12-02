@@ -1,20 +1,13 @@
-{% extends 'base.html.twig' %}
+{% extends 'security/_auth_layout.html.twig' %}
 
 {% block title %}{{ parent() }} -  {{ 'login.title'|trans }}{% endblock %}
 
 {% block description %}{{ parent() }} -  {{ 'login.description'|trans }}{% endblock %}
 
-{% block stylesheets %}
-    {{ parent() }}
-    <link rel="stylesheet" href="{{ app.request.basepath }}/resources/css/signin.css">
-{% endblock %}
+{% block auth_attributes %}{{ stimulus_controller('login', { startUrl: path('dashboard.redirect') }) }}{% endblock %}
 
-{% block javascripts %}
-    {{ parent() }}
-{% endblock %}
-
-{% block body %}
-<main class="form-signin text-center" {{ stimulus_controller('login', { startUrl: path('dashboard.redirect') }) }}>
+{% block auth_content %}
+  <h1 class="auth-title">{{ 'login.title'|trans }}</h1>
   <form action="{{ path('login') }}" method="post" data-turbo="false"
   {% if passkey_enabled %}
   {{ stimulus_controller('webauthn',
@@ -27,54 +20,46 @@
     ) }}
     {% endif %}
     >
-    <div class="logo-icon-stack mb-4"><img src="{{ app.request.basepath }}/img/logo-fewohbee.png"></div>
-    <h1 class="h3 mb-3 fw-normal"><span class="fewohbee-wordmark-blue">Fewoh</span><span class="fewohbee-wordmark-orange">Bee</span></h1>
-
     {% if error %}
         <div class="alert alert-danger">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
     {% endif %}
-    <div id="login-error" data-login-target="error" class="alert alert-danger mt-3 d-none alert-dismissible" role="alert">
+    <div id="login-error" data-login-target="error" class="alert alert-danger d-none alert-dismissible" role="alert">
         {{ 'login.webauthn.failure'|trans }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ 'button.close'|trans }}"></button>
     </div>
     {# With OIDC_ENFORCE the password form is gone entirely - there is deliberately
        no query parameter that brings it back. PasswordLoginGuardSubscriber also
        rejects credentials posted directly to /login, so this is not merely visual. #}
     {% if not oidc_enforce %}
-    <div class="form-floating">
-      <input type="text" class="form-control" id="floatingInput" name="_username" placeholder="{{ 'login.username.placeholder'|trans }}" {% if passkey_enabled %}data-webauthn-target="username"{% endif %}>
+    <div class="form-floating mb-3">
+      <input type="text" class="form-control" id="floatingInput" name="_username" autocomplete="username" placeholder="{{ 'login.username.placeholder'|trans }}" {% if passkey_enabled %}data-webauthn-target="username"{% endif %}>
       <label for="floatingInput">{{ 'login.username.placeholder'|trans }}</label>
     </div>
-    <div class="form-floating">
-      <input type="password" class="form-control" id="floatingPassword" name="_password"  placeholder="{{ 'login.password.placeholder'|trans }}">
+    <div class="form-floating mb-3">
+      <input type="password" class="form-control" id="floatingPassword" name="_password" autocomplete="current-password" placeholder="{{ 'login.password.placeholder'|trans }}">
       <label for="floatingPassword">{{ 'login.password.placeholder'|trans }}</label>
     </div>
     <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('authenticate') }}">
 
-    <div class="checkbox mb-3">
-      <label>
-        <input type="checkbox" name="_remember_me"> {{ 'login.rememberme'|trans }}
-      </label>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" name="_remember_me" id="login-remember-me">
+        <label class="form-check-label" for="login-remember-me">{{ 'login.rememberme'|trans }}</label>
+      </div>
+      <a href="{{ path('app_forgot_password_request') }}" class="small">{{ 'login.pwforgotten.link'|trans }}</a>
     </div>
     <button class="w-100 btn btn-lg btn-primary" type="submit">{{ 'login.submit.value'|trans }}</button>
     {% endif %}
     {% if oidc_enabled %}
     <a class="w-100 btn btn-lg {{ oidc_enforce ? 'btn-primary' : 'btn-secondary mt-2' }}" href="{{ path('oidc_start') }}">
-        <i class="fas fa-right-to-bracket"></i> {{ oidc_button_label|default('') is empty ? 'login.oidc'|trans : oidc_button_label }}
+        <i class="fas fa-right-to-bracket me-1" aria-hidden="true"></i>{{ oidc_button_label|default('') is empty ? 'login.oidc'|trans : oidc_button_label }}
     </a>
     {% endif %}
     {% if passkey_enabled %}
     <button class="w-100 btn btn-lg btn-secondary mt-2"
         {{ stimulus_action('webauthn', 'authenticate') }}>
-            <i class="fas fa-key"></i> {{ 'login.passkey'|trans }}
+            <i class="fas fa-key me-1" aria-hidden="true"></i>{{ 'login.passkey'|trans }}
         </button>
     {% endif %}
-    {% if not oidc_enforce %}
-    <div class="row mt-3">
-        <div class="col text-end"><a href="{{ path('app_forgot_password_request') }}">{{ 'login.pwforgotten.link'|trans }}</a></div>
-    </div>
-    {% endif %}
-    <p class="mt-4 mb-3 text-muted">&copy; Copyright {{ "now"|date("Y") }} - <a class="text-muted" href="https://www.fewohbee.app" target="_blank" style="text-decoration:none;" onmouseover="this.style.textDecoration='underline';" onmouseout="this.style.textDecoration='none';">{{ 'login.copy'|trans }}</a></p>
   </form>
-</main>
 {% endblock %}

@@ -1,124 +1,120 @@
 {% use "common/delete_popover.html.twig" %}
 {% trans_default_domain 'messages' %}
 {% import 'Profile/_api_token_summary.html.twig' as tokenSummary %}
-<div class="row mb-4" id="api-tokens">
-    <div class="col-lg">
-        <div class="card shadow-sm">
-            <div class="card-body">
-                <h4 class="card-tittle">{{ 'profile.apitokens.title'|trans }}</h4>
-                <p class="card-subtitle text-muted">{{ 'profile.apitokens.subtitle'|trans }}</p>
+<section class="card data-card mb-4" id="api-tokens" aria-labelledby="profile-apitokens">
+    <twig:SectionHeader headingId="profile-apitokens" icon="plug"
+                        :title="'profile.apitokens.title'|trans"
+                        :description="'profile.apitokens.subtitle'|trans">
+        <button type="button" class="btn btn-sm btn-secondary text-nowrap" data-bs-toggle="offcanvas" data-bs-target="#apiTokenOffcanvas">
+            <i class="fas fa-plus me-1" aria-hidden="true"></i>{{ 'profile.apitokens.create'|trans }}
+        </button>
+    </twig:SectionHeader>
 
-                {% if newApiToken %}
-                    <div class="alert alert-success mt-3" data-controller="copy">
-                        <p class="mb-2"><strong>{{ 'profile.apitokens.created_once_hint'|trans }}</strong></p>
-                        <div class="input-group">
-                            <input type="text" class="form-control font-monospace" readonly value="{{ newApiToken }}" data-copy-target="input">
-                            <button type="button" class="btn btn-outline-secondary shadow-none" data-action="copy#copy" data-copy-hint-value="{{ 'profile.apitokens.copied'|trans }}">
-                                <i class="fas fa-copy"></i>
-                            </button>
-                        </div>
-                        {% if newApiTokenIsMcp|default(false) %}
-                            <p class="mb-0 mt-2 small text-muted">{{ 'profile.apitokens.mcp.usage_hint'|trans }}</p>
-                        {% else %}
-                            <p class="mb-0 mt-2 small text-muted">{{ 'profile.apitokens.usage_hint'|trans }}</p>
-                        {% endif %}
-                    </div>
-                {% endif %}
+    {% if newApiToken %}
+        {# Shown once, right after creating: the token cannot be read again #}
+        <div class="alert alert-success m-3" data-controller="copy">
+            <p class="mb-2"><strong>{{ 'profile.apitokens.created_once_hint'|trans }}</strong></p>
+            <div class="input-group">
+                <input type="text" class="form-control font-monospace" readonly value="{{ newApiToken }}" data-copy-target="input" aria-label="{{ 'profile.apitokens.token'|trans }}">
+                <button type="button" class="btn btn-secondary" data-action="copy#copy" data-copy-hint-value="{{ 'profile.apitokens.copied'|trans }}" title="{{ 'copy.text'|trans }}" aria-label="{{ 'copy.text'|trans }}">
+                    <i class="fas fa-copy" aria-hidden="true"></i>
+                </button>
+            </div>
+            {% if newApiTokenIsMcp|default(false) %}
+                <p class="mb-0 mt-2 small">{{ 'profile.apitokens.mcp.usage_hint'|trans }}</p>
+            {% else %}
+                <p class="mb-0 mt-2 small">{{ 'profile.apitokens.usage_hint'|trans }}</p>
+            {% endif %}
+        </div>
+    {% endif %}
 
-                <div class="table-responsive">
-                <table class="table table-bordered table-hover mt-3">
-                    <thead>
+    {% if apiTokens is empty %}
+        <twig:EmptyState icon="plug" :title="'profile.apitokens.none'|trans"/>
+    {% else %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle data-table data-table-stack">
+                <thead>
+                    <tr>
+                        <th>{{ 'profile.apitokens.name'|trans }}</th>
+                        <th>{{ 'profile.apitokens.scopes.label'|trans }}</th>
+                        <th>{{ 'profile.apitokens.created_at'|trans }}</th>
+                        <th>{{ 'profile.apitokens.last_used'|trans }}</th>
+                        <th>{{ 'profile.apitokens.expiry.label'|trans }}</th>
+                        <th class="data-table-actions"><span class="visually-hidden">{{ 'profile.apitokens.actions'|trans }}</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for apiToken in apiTokens %}
                         <tr>
-                            <th>{{ 'profile.apitokens.name'|trans }}</th>
-                            <th>{{ 'profile.apitokens.token'|trans }}</th>
-                            <th>{{ 'profile.apitokens.scopes.label'|trans }}</th>
-                            <th>{{ 'profile.apitokens.created_at'|trans }}</th>
-                            <th>{{ 'profile.apitokens.last_used'|trans }}</th>
-                            <th>{{ 'profile.apitokens.expiry.label'|trans }}</th>
-                            <th>{{ 'profile.apitokens.actions'|trans }}</th>
+                            <td>
+                                {{ apiToken.name }}
+                                <span class="font-monospace text-body-secondary small" title="{{ 'profile.apitokens.token'|trans }}">{{ apiToken.tokenPrefix }}&hellip;</span>
+                            </td>
+                            <td class="cell-meta">
+                                {% if 'mcp:access' in apiToken.scopes %}
+                                    <span class="badge text-primary-emphasis bg-primary-subtle"><i class="fas fa-robot me-1" aria-hidden="true"></i>{{ 'profile.apitokens.kind.mcp_badge'|trans }}</span>
+                                {% endif %}
+                                <div class="small">{{ tokenSummary.summary(apiToken) }}</div>
+                            </td>
+                            <td class="cell-meta text-nowrap">
+                                <span class="cell-narrow">{{ 'profile.apitokens.created_at'|trans }}: </span>
+                                {{- apiToken.createdAt|date('Y-m-d H:i') -}}
+                            </td>
+                            <td class="cell-meta text-nowrap">
+                                <span class="cell-narrow">{{ 'profile.apitokens.last_used'|trans }}: </span>
+                                {{- apiToken.lastUsedAt ? apiToken.lastUsedAt|date('Y-m-d H:i') : 'profile.apitokens.never'|trans -}}
+                            </td>
+                            <td class="cell-meta text-nowrap">
+                                <span class="cell-narrow">{{ 'profile.apitokens.expiry.label'|trans }}: </span>
+                                {{- apiToken.expiresAt ? apiToken.expiresAt|date('Y-m-d') : 'profile.apitokens.expiry.never'|trans -}}
+                            </td>
+                            <td class="cell-actions data-table-actions text-end">
+                                {% set id = apiToken.id %}
+                                {% set formId = 'apitoken-' ~ apiToken.id %}
+                                {% set targetUrl = path('profile.apitokens.delete', {id: apiToken.id}) %}
+                                <button type="button" class="btn btn-icon text-danger"
+                                        title="{{ 'button.delete'|trans }}" aria-label="{{ 'button.delete'|trans }}"
+                                        data-popover="delete"
+                                        data-title="{{ 'registrationbook.delete.ask'|trans }}"
+                                        data-bs-content='{{ block('deletePopoverContent') }}'>
+                                    <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                                </button>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        {% for apiToken in apiTokens %}
-                            <tr>
-                                <td>{{ apiToken.name }}</td>
-                                <td class="font-monospace">{{ apiToken.tokenPrefix }}&hellip;</td>
-                                <td>
-                                    {% if 'mcp:access' in apiToken.scopes %}
-                                        <span class="badge text-bg-primary"><i class="fas fa-robot"></i> {{ 'profile.apitokens.kind.mcp_badge'|trans }}</span>
-                                    {% endif %}
-                                    <div class="small">{{ tokenSummary.summary(apiToken) }}</div>
-                                </td>
-                                <td>{{ apiToken.createdAt|date('Y-m-d H:i') }}</td>
-                                <td>
-                                    {% if apiToken.lastUsedAt %}
-                                        {{ apiToken.lastUsedAt|date('Y-m-d H:i') }}
-                                    {% else %}
-                                        <span class="text-muted">{{ 'profile.apitokens.never'|trans }}</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if apiToken.expiresAt %}
-                                        {{ apiToken.expiresAt|date('Y-m-d') }}
-                                    {% else %}
-                                        <span class="text-muted">{{ 'profile.apitokens.expiry.never'|trans }}</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% set id = apiToken.id %}
-                                    {% set formId = 'apitoken-' ~ apiToken.id %}
-                                    {% set targetUrl = path('profile.apitokens.delete', {id: apiToken.id}) %}
-                                    <a href="#" title="{{ 'button.delete'|trans }}">
-                                        <i class="fas fa-trash-alt"
-                                            data-popover="delete"
-                                            data-title="{{ 'registrationbook.delete.ask'|trans }}"
-                                            data-bs-content='{{ block('deletePopoverContent') }}'></i>
-                                    </a>
-                                </td>
-                            </tr>
-                        {% else %}
-                            <tr>
-                                <td colspan="7" class="px-6 py-4 text-center text-gray-400">{{ 'profile.apitokens.none'|trans }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-                </div>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
 
-                <div class="mt-3">
-                    <button type="button" class="btn btn-secondary" data-bs-toggle="offcanvas" data-bs-target="#apiTokenOffcanvas">
-                        <i class="fas fa-plus"></i> {{ 'profile.apitokens.create'|trans }}
+    {# How to use a token: the API description, and for AI assistants the address to connect to #}
+    <div class="card-body border-top">
+        <p class="small mb-0">
+            <a href="{{ path('profile.apitokens.openapi') }}">{{ 'profile.apitokens.openapi'|trans }}</a>
+            {{ 'profile.apitokens.openapi_hint'|trans }}
+        </p>
+        {% if mcpEndpointUrl|default(null) %}
+            <div class="small mt-3" id="mcp-connection">
+                <p class="mb-1"><i class="fas fa-robot me-1" aria-hidden="true"></i>{{ 'profile.apitokens.mcp.connect_hint'|trans }}</p>
+                <div class="input-group input-group-sm mb-2" data-controller="copy" data-copy-hint-value="{{ 'copy.sucess'|trans }}">
+                    <span class="input-group-text">{{ 'profile.apitokens.mcp.endpoint'|trans }}</span>
+                    <input type="text" id="mcp-endpoint" readonly class="form-control font-monospace" value="{{ mcpEndpointUrl }}" data-copy-target="input">
+                    <button class="btn btn-secondary" type="button" data-action="click->copy#copy" title="{{ 'copy.text'|trans }}" aria-label="{{ 'copy.text'|trans }}">
+                        <i class="fas fa-copy" aria-hidden="true"></i>
                     </button>
                 </div>
-                <p class="form-text mb-0 mt-3">
-                    <a href="{{ path('profile.apitokens.openapi') }}">{{ 'profile.apitokens.openapi'|trans }}</a>
-                    {{ 'profile.apitokens.openapi_hint'|trans }}
+                <p class="mb-1">
+                    {{ 'profile.apitokens.mcp.example'|trans }}
+                    <code>claude mcp add --transport http fewohbee {{ mcpEndpointUrl }} --header "Authorization: Bearer fwb_…"</code>
                 </p>
-                {% if mcpEndpointUrl|default(null) %}
-                    <div class="form-text mt-2" id="mcp-connection">
-                        <div class="mb-1"><i class="fas fa-robot"></i> {{ 'profile.apitokens.mcp.connect_hint'|trans }}</div>
-                        <div class="input-group input-group-sm mb-1" style="max-width: 36rem" data-controller="copy" data-copy-hint-value="{{ 'copy.sucess'|trans }}">
-                            <span class="input-group-text">{{ 'profile.apitokens.mcp.endpoint'|trans }}:&nbsp;</span>
-                            <input type="text" id="mcp-endpoint" readonly class="form-control font-monospace" value="{{ mcpEndpointUrl }}" data-copy-target="input">
-                            <button class="btn btn-outline-secondary shadow-none" type="button" data-action="click->copy#copy" title="{{ 'copy.text'|trans }}">
-                                <i class="fas fa-copy"></i>
-                            </button>
-                        </div>
-                        <div>
-                            {{ 'profile.apitokens.mcp.example'|trans }}
-                            <code>claude mcp add --transport http fewohbee {{ mcpEndpointUrl }} --header "Authorization: Bearer fwb_…"</code>
-                        </div>
-                        <div>
-                            {{ 'profile.apitokens.mcp.more'|trans }}
-                            <a href="https://github.com/developeregrem/fewohbee/wiki/MCP-AI-Assistants" target="_blank" rel="noopener noreferrer">{{ 'profile.apitokens.mcp.more_link'|trans }}</a>
-                        </div>
-                    </div>
-                {% endif %}
+                <p class="mb-0">
+                    {{ 'profile.apitokens.mcp.more'|trans }}
+                    <a href="https://github.com/developeregrem/fewohbee/wiki/MCP-AI-Assistants" target="_blank" rel="noopener noreferrer">{{ 'profile.apitokens.mcp.more_link'|trans }}</a>
+                </p>
             </div>
-        </div>
+        {% endif %}
     </div>
-</div>
-
+</section>
 <div class="offcanvas offcanvas-end" tabindex="-1" id="apiTokenOffcanvas" aria-labelledby="apiTokenOffcanvasLabel">
     <div class="offcanvas-header">
         <h5 class="offcanvas-title" id="apiTokenOffcanvasLabel">{{ 'profile.apitokens.create'|trans }}</h5>

@@ -202,3 +202,8 @@
 .rc-image.is-primary .rc-img-primary {
     color: var(--feb-warning);
 }
+
+/* Profile: a passkey's public key, cut to one line */
+.passkey-public-key {
+    max-width: 20rem;
+}

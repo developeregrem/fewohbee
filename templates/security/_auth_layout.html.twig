@@ -1,0 +1,26 @@
+{% extends 'base.html.twig' %}
+{#
+ # Frame of the pages before signing in - the login and the password reset: logo and wordmark
+ # above a card in the middle of the screen, the page's form in the card, the copyright below.
+ # Without the app's navigation. A page fills auth_content; auth_attributes go onto the <main>
+ # element (e.g. a Stimulus controller of the page).
+ #}
+{% block body %}
+<main class="auth" {% block auth_attributes %}{% endblock %}>
+    <div class="auth-box">
+        <div class="auth-brand">
+            <img src="{{ app.request.basepath }}/img/logo-fewohbee.png" alt="" class="auth-logo">
+            <p class="auth-wordmark"><span class="fewohbee-wordmark-blue">Fewoh</span><span class="fewohbee-wordmark-orange">Bee</span></p>
+        </div>
+        <div class="card auth-card">
+            <div class="card-body">
+                {% block auth_content %}{% endblock %}
+            </div>
+        </div>
+        <p class="auth-footer">
+            &copy; {{ "now"|date("Y") }} ·
+            <a href="https://www.fewohbee.app" target="_blank" rel="noopener" class="link-secondary link-underline-opacity-0 link-underline-opacity-100-hover">{{ 'login.copy'|trans }}</a>
+        </p>
+    </div>
+</main>
+{% endblock %}

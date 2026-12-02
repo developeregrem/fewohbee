@@ -27,4 +27,5 @@ import './styles/views/booking-rules.css';
 import './styles/views/template-editor.css';
 import './styles/views/settings.css';
 import './styles/views/release-notes.css';
+import './styles/views/auth.css';
 import './styles/views/styleguide.css';

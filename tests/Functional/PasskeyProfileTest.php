@@ -45,7 +45,7 @@ final class PasskeyProfileTest extends WebTestCase
         self::assertSelectorExists('[data-action*="webauthn#register"]');
     }
 
-    public function testProfilePageShowsEmptyCredentialTable(): void
+    public function testProfilePageSaysThereAreNoPasskeysYet(): void
     {
         self::ensureKernelShutdown();
         $client = static::createClient();
@@ -54,7 +54,8 @@ final class PasskeyProfileTest extends WebTestCase
         $client->request('GET', '/profile/');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('table.table');
+        // Without passkeys the section shows its empty state instead of an empty table.
+        self::assertSelectorTextContains('[data-controller="profile-passkey"] .empty-state', 'Keine Passkeys hinterlegt.');
     }
 
     public function testDeleteCredentialRejectsInvalidCsrfToken(): void

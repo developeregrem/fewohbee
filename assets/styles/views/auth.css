@@ -1,0 +1,54 @@
+/* Pages before signing in - login and password reset (security/_auth_layout.html.twig): logo and
+   wordmark above a card in the middle of the screen, the copyright below. */
+.auth {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 2rem 1rem;
+}
+
+.auth-box {
+    width: 100%;
+    max-width: 24rem;
+}
+
+.auth-brand {
+    margin-bottom: 1.5rem;
+    text-align: center;
+}
+
+.auth-logo {
+    width: 4.5rem;
+    height: auto;
+}
+
+.auth-wordmark {
+    margin: .5rem 0 0;
+    font-size: 1.75rem;
+    line-height: 1.2;
+}
+
+.auth-card > .card-body {
+    padding: 1.5rem;
+}
+
+.auth-title {
+    margin-bottom: 1.25rem;
+    font-size: 1.25rem;
+    font-weight: var(--feb-font-weight-strong);
+}
+
+.auth-back {
+    margin: 1rem 0 0;
+    font-size: var(--feb-font-size-sm);
+    text-align: center;
+}
+
+.auth-footer {
+    margin: 1.5rem 0 0;
+    color: var(--feb-text-muted);
+    font-size: var(--feb-font-size-sm);
+    text-align: center;
+}

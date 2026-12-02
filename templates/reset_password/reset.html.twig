@@ -1,21 +1,19 @@
-{% extends 'base.html.twig' %}
+{% extends 'security/_auth_layout.html.twig' %}
 
 {% block title %}{{ parent() }} -  {{ 'login.pwforgotten.reset.title'|trans }}{% endblock %}
 
 {% block description %}{{ parent() }} -  {{ 'login.pwforgotten.reset.description'|trans }}{% endblock %}
 
-{% block body %}
-<div class="container">
-    <div class="row justify-content-md-center" style="padding-top: 90px;">
-        <div class="col-md-5 card">
-            <div class="card-body">
-                <legend>{{ 'login.pwforgotten.reset.title'|trans }}</legend>
-                {{ form_start(resetForm, {'attr': {'data-turbo': 'false'}}) }}
-                    {{ form_row(resetForm.plainPassword) }}
-                    <button class="btn btn-primary btn-block">{{ 'login.pwforgotten.reset.button'|trans }}</button>
-                {{ form_end(resetForm) }}
+{% block auth_content %}
+    <h1 class="auth-title">{{ 'login.pwforgotten.reset.title'|trans }}</h1>
+    {{ form_start(resetForm, {'attr': {'data-turbo': 'false'}}) }}
+        {% for field in [resetForm.plainPassword.first, resetForm.plainPassword.second] %}
+            <div class="form-floating mb-3">
+                {{ form_widget(field, {attr: field.vars.attr|merge({autocomplete: 'new-password', placeholder: field.vars.label|trans})}) }}
+                <label for="{{ field.vars.id }}">{{ field.vars.label|trans }}</label>
+                {{ form_errors(field) }}
             </div>
-        </div>
-    </div>
-</div>
+        {% endfor %}
+        <button class="w-100 btn btn-lg btn-primary">{{ 'login.pwforgotten.reset.button'|trans }}</button>
+    {{ form_end(resetForm) }}
 {% endblock %}

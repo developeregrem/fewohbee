@@ -2,86 +2,74 @@
 {% use "common/delete_popover.html.twig" %}
 
 {% block title %}
-    {{ parent() }} -  Profil
+    {{ parent() }} -  {{ 'nav.profile'|trans }}
 {% endblock %}
 
 {% block description %}
-    {{ parent() }} -  Profil
+    {{ parent() }} -  {{ 'nav.profile'|trans }}
 {% endblock %}
+
+{% block page_title %}{{ 'nav.profile'|trans }}{% endblock %}
 
 {% block content %}
 {% trans_default_domain 'messages' %}
 <div class="container" data-controller="settings">
-    <div class="row mb-4">
-        <div class="col-lg">
-            <div class="card shadow-sm">
-                <div class="card-body">
-                    <h4 class="card-tittle">{{ 'profile.personal_data.title'|trans }}</h4>
-                    <p class="card-subtitle text-muted">{{ 'profile.personal_data.subtitle'|trans }}</p>
-                    {{ form_start(personalDataForm, {
-                        attr: {
-                            'data-controller': 'profile-form',
-                            'data-action': 'submit->profile-form#submit turbo:submit-end->profile-form#restore',
-                            'data-profile-form-loading-text-value': 'profile.personal_data.saving'|trans,
-                            'data-turbo': 'false'
-                        }
-                    }) }}
-                    {{ form_errors(personalDataForm) }}
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            {{ form_row(personalDataForm.firstname) }}
-                        </div>
-                        <div class="col-md-6">
-                            {{ form_row(personalDataForm.lastname) }}
-                        </div>
-                        <div class="col-md-6">
-                            {{ form_row(personalDataForm.email) }}
-                        </div>
-                        <div class="col-md-6">
-                            {{ form_row(personalDataForm.themePreference) }}
-                        </div>
-                        <div class="col-md-6">
-                            {{ form_row(personalDataForm.password) }}
-                        </div>
-                    </div>
-                    <div class="mt-3 text-end">
-                        <button type="submit" class="btn btn-primary" data-profile-form-target="submit">
-                            {{ 'profile.personal_data.submit'|trans }}
-                        </button>
-                    </div>
-                    {{ form_end(personalDataForm) }}
-                </div>
-            </div>
+    <twig:PageHeader :title="'nav.profile'|trans"/>
+
+    {# A form in a single card: it saves in the card footer #}
+    <section class="card mb-4" aria-labelledby="profile-personal">
+        <twig:SectionHeader headingId="profile-personal" icon="user"
+                            :title="'profile.personal_data.title'|trans"
+                            :description="'profile.personal_data.subtitle'|trans"/>
+        {{ form_start(personalDataForm, {
+            attr: {
+                'data-controller': 'profile-form',
+                'data-action': 'submit->profile-form#submit turbo:submit-end->profile-form#restore',
+                'data-profile-form-loading-text-value': 'profile.personal_data.saving'|trans,
+                'data-turbo': 'false'
+            }
+        }) }}
+        <div class="card-body">
+            {{ form_errors(personalDataForm) }}
+            {{ form_row(personalDataForm.firstname) }}
+            {{ form_row(personalDataForm.lastname) }}
+            {{ form_row(personalDataForm.email) }}
+            {{ form_row(personalDataForm.themePreference) }}
+            {{ form_row(personalDataForm.password) }}
         </div>
-    </div>
+        <div class="card-footer text-end">
+            <button type="submit" class="btn btn-primary" data-profile-form-target="submit">
+                {{ 'profile.personal_data.submit'|trans }}
+            </button>
+        </div>
+        {{ form_end(personalDataForm) }}
+    </section>
+
     {% if oidc_enabled %}
-        <h4 class="text-gray-600">{{ 'profile.oidc.title'|trans }}</h4>
-        <div class="row mt-3">
-            <div class="col">
+        <section class="card mb-4" aria-labelledby="profile-oidc">
+            <twig:SectionHeader headingId="profile-oidc" icon="right-to-bracket" :title="'profile.oidc.title'|trans"/>
+            <div class="card-body">
                 {% if app.user.linkedToOidc %}
-                    <p class="mb-1">
-                        <i class="fas fa-circle-check text-success"></i>
-                        {{ 'profile.oidc.linked'|trans }}
-                    </p>
-                    <dl class="row small text-muted mb-0">
-                        <dt class="col-sm-3">{{ 'profile.oidc.issuer'|trans }}</dt>
-                        <dd class="col-sm-9">{{ app.user.oidcIssuer }}</dd>
-                        <dt class="col-sm-3">{{ 'profile.oidc.subject'|trans }}</dt>
-                        <dd class="col-sm-9"><code>{{ app.user.oidcSubject }}</code></dd>
+                    <p><i class="fas fa-circle-check text-success me-1" aria-hidden="true"></i>{{ 'profile.oidc.linked'|trans }}</p>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4 text-sm-end fw-normal text-body-secondary">{{ 'profile.oidc.issuer'|trans }}</dt>
+                        <dd class="col-sm-8 text-break">{{ app.user.oidcIssuer }}</dd>
+                        <dt class="col-sm-4 text-sm-end fw-normal text-body-secondary">{{ 'profile.oidc.subject'|trans }}</dt>
+                        <dd class="col-sm-8 text-break"><code>{{ app.user.oidcSubject }}</code></dd>
                         {% if app.user.oidcLinkedAt %}
-                            <dt class="col-sm-3">{{ 'profile.oidc.linked_at'|trans }}</dt>
-                            <dd class="col-sm-9">{{ app.user.oidcLinkedAt|date('Y-m-d H:i') }}</dd>
+                            <dt class="col-sm-4 text-sm-end fw-normal text-body-secondary">{{ 'profile.oidc.linked_at'|trans }}</dt>
+                            <dd class="col-sm-8 mb-0">{{ app.user.oidcLinkedAt|date('Y-m-d H:i') }}</dd>
                         {% endif %}
                     </dl>
                 {% else %}
-                    <p class="text-muted mb-0">{{ 'profile.oidc.not_linked'|trans }}</p>
+                    <p class="text-body-secondary mb-0">{{ 'profile.oidc.not_linked'|trans }}</p>
                 {% endif %}
             </div>
-        </div>
-        <hr>
+        </section>
     {% endif %}
+
     {% if passkey_enabled %}
-        <div
+        <section class="card data-card mb-4" aria-labelledby="profile-passkeys"
             data-controller="profile-passkey"
             data-action="webauthn:registration:error->profile-passkey#handleRegistrationError webauthn:registration:verify:error->profile-passkey#handleVerifyError"
             data-profile-passkey-already-registered-value="{{ 'profile.passkeys.error.already_registered'|trans }}"
@@ -89,77 +77,69 @@
             data-profile-passkey-save-failed-value="{{ 'profile.passkeys.error.save_failed'|trans }}"
             data-profile-passkey-unauthorized-value="{{ 'profile.passkeys.error.unauthorized'|trans }}"
             data-profile-passkey-no-registration-in-progress-value="{{ 'profile.passkeys.error.no_registration_in_progress'|trans }}"
-            data-profile-passkey-invalid-response-type-value="{{ 'profile.passkeys.error.invalid_response_type'|trans }}"
-        >
-            <h4 class="text-gray-600">{{ 'profile.passkeys.title'|trans }}</h4>
-            <div class="alert d-none mt-3" data-profile-passkey-target="message" role="alert"></div>
-            <div class="row mt-3">
-                <div class="col" {{ stimulus_controller(
-                    'webauthn',
-                    {
+            data-profile-passkey-invalid-response-type-value="{{ 'profile.passkeys.error.invalid_response_type'|trans }}">
+            <twig:SectionHeader headingId="profile-passkeys" icon="key" :title="'profile.passkeys.title'|trans">
+                <div class="d-inline-block" {{ stimulus_controller('webauthn', {
                         optionsUrl: path('webauthn_registration_options'),
                         resultUrl: path('webauthn_registration_verify'),
                         successRedirectUri: path('profile')
-                    }
-                ) }}>
-                    <button type="button" class="btn btn-secondary" {{ stimulus_action('webauthn', 'register') }}>
-                            <i class="fas fa-plus"></i> {{ 'profile.passkeys.create'|trans }}
-                        </button>
+                    }) }}>
+                    <button type="button" class="btn btn-sm btn-secondary text-nowrap" {{ stimulus_action('webauthn', 'register') }}>
+                        <i class="fas fa-plus me-1" aria-hidden="true"></i>{{ 'profile.passkeys.create'|trans }}
+                    </button>
                 </div>
-            </div>
-        </div>
-        <div class="row mt-3">
-            <div class="col">
-                <table class="table table-bordered table-hover">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>{{ 'profile.passkeys.device'|trans }}</th>
-                        <th>{{ 'profile.passkeys.created_at'|trans }}</th>
-                        <th>{{ 'profile.passkeys.public_key'|trans }}</th>
-                        <th>{{ 'profile.passkeys.actions'|trans }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for credential in credentials %}
-                        <tr>
-                            <td>{{ loop.index }}</td>
-                            <td>
-                                {% if credential.clientLabel %}
-                                    {{ credential.clientLabel }}
-                                {% else %}
-                                    <span class="text-muted">{{ 'profile.passkeys.unknown'|trans }}</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if credential.createdAt %}
-                                    {{ credential.createdAt|date('Y-m-d H:i') }}
-                                {% else %}
-                                    <span class="text-muted">{{ 'profile.passkeys.unknown'|trans }}</span>
-                                {% endif %}
-                            </td>
-                            <td class="text-truncate" style="max-width: 400px;">{{ credential.credentialPublicKey }}</td>
-                            <td>
-                                {% set id = credential.id %}
-                                {% set targetUrl = path('profile_delete_credential', {id: credential.id }) %}
-                                <a href="#" title="{{ 'button.delete'|trans }}">
-                                    <i class="fas fa-trash-alt"
-                                        data-popover="delete"
-                                        data-title="{{ 'registrationbook.delete.ask'|trans }}"
-                                        data-bs-content='{{ block('deletePopoverContent') }}'></i></a>
-                                </a>
-                            </td>
-                        </tr>
-                    {% else %}
-                        <tr>
-                            <td colspan="5" class="px-6 py-4 text-center text-gray-400">{{ 'profile.passkeys.none'|trans }}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+            </twig:SectionHeader>
+            <div class="alert d-none m-3" data-profile-passkey-target="message" role="alert"></div>
+            {% if credentials is empty %}
+                <twig:EmptyState icon="key" :title="'profile.passkeys.none'|trans"/>
+            {% else %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle data-table data-table-stack">
+                        <thead>
+                            <tr>
+                                <th class="data-table-id">#</th>
+                                <th>{{ 'profile.passkeys.device'|trans }}</th>
+                                <th>{{ 'profile.passkeys.created_at'|trans }}</th>
+                                <th>{{ 'profile.passkeys.public_key'|trans }}</th>
+                                <th class="data-table-actions"><span class="visually-hidden">{{ 'profile.passkeys.actions'|trans }}</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for credential in credentials %}
+                                <tr>
+                                    <td class="data-table-id">{{ loop.index }}</td>
+                                    <td>
+                                        {% if credential.clientLabel %}
+                                            {{ credential.clientLabel }}
+                                        {% else %}
+                                            <span class="text-body-secondary">{{ 'profile.passkeys.unknown'|trans }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="cell-meta text-nowrap">
+                                        <span class="cell-narrow">{{ 'profile.passkeys.created_at'|trans }}: </span>
+                                        {{- credential.createdAt ? credential.createdAt|date('Y-m-d H:i') : 'profile.passkeys.unknown'|trans -}}
+                                    </td>
+                                    <td class="cell-meta"><span class="d-block text-truncate font-monospace small passkey-public-key">{{ credential.credentialPublicKey }}</span></td>
+                                    <td class="cell-actions data-table-actions text-end">
+                                        {% set id = credential.id %}
+                                        {% set targetUrl = path('profile_delete_credential', {id: credential.id }) %}
+                                        <button type="button" class="btn btn-icon text-danger"
+                                                title="{{ 'button.delete'|trans }}" aria-label="{{ 'button.delete'|trans }}"
+                                                data-popover="delete"
+                                                data-title="{{ 'registrationbook.delete.ask'|trans }}"
+                                                data-bs-content='{{ block('deletePopoverContent') }}'>
+                                            <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endif %}
+        </section>
     {% endif %}
+
     {% include 'Profile/api_tokens.html.twig' %}
 </div>
 {% endblock content %}
