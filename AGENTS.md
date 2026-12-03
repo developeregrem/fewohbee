@@ -369,6 +369,10 @@ nothing behind that other tests would see (settings changed by a test are change
   (e.g. `assets/js/reservations/cell_selection.js`): the module attaches its listeners with an
   `AbortSignal` and returns a function that removes them, which the controller calls before
   attaching again and in `disconnect()`; the controller keeps requests and messages.
+- Listeners on `document` or `window` (for example for content Bootstrap appends to `<body>`,
+  such as popovers) are added in `connect()` and removed in `disconnect()`, never guarded by a
+  flag on `document`: Turbo keeps the document across visits, and such a listener would keep
+  working for a controller instance whose page is gone.
 - New HTTP calls from controllers use `assets/js/http.js` rather than a raw `fetch`: `send()`
   resolves with the Response, `request()` takes callbacks and fills a target with a loader. Both
   mark the request as AJAX, encode the data and add CSRF headers. Pass an `AbortSignal` where a

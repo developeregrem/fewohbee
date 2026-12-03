@@ -102,8 +102,9 @@
 {% if reservations|length > 0 %}
 <div class="modal-footer">
     <button type="button" class="btn btn-link text-body-secondary text-decoration-none px-0 me-auto"
-            data-action="click->reservations#openBlockFormAction"
+            data-action="click->remote-dialog#open"
             data-url="{{ path('reservations.blocks.form', {fromSelection: 1}) }}"
+            data-title="{{ 'roomblock.title'|trans }}"
             title="{{ 'roomblock.instead'|trans }}">
         <i class="fas fa-ban"></i> {{ 'roomblock.instead'|trans }}
     </button>

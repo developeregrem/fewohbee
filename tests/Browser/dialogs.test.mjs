@@ -2,7 +2,7 @@
 // inside another dialog, in the size its opener asks for.
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
-import { baseUrl, closeDialog, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
+import { addListEntry, baseUrl, closeDialog, deleteListEntry, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
 
 let browserPage;
 before(async () => {
@@ -115,27 +115,8 @@ uiTest('an invoice in a guest\'s reservation history opens in the same dialog', 
 
 uiTest('an entry added in a dialog can be deleted after confirming', page, async (page) => {
     const name = `Browser test ${Date.now()}`;
-    await page.goto(`${baseUrl}/settings/status/`);
-    await page.click('.fab-add-inline');
-    await waitForDialog(page);
-    await page.fill('#modal-content-ajax [name="reservation_status[name]"]', name);
-    const reloaded = page.waitForEvent('Page.lifecycleEvent', ({ name: event }) => event === 'networkIdle', 30000);
-    await page.click('#modal-content-ajax [type="submit"]');
-    await reloaded;
-    await page.waitFor(`() => [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(name)}))`);
 
+    await addListEntry(page, { list: '/settings/status/', field: 'reservation_status[name]', value: name });
     // The row's delete button asks first
-    await page.evaluate((name) => {
-        const row = [...document.querySelectorAll('tbody tr')].find((tr) => tr.textContent.includes(name));
-        row.querySelector('[data-popover="delete"]').dataset.deleteThis = '';
-    }, name);
-    await page.click('[data-delete-this]');
-    // Its buttons work once it has faded in
-    await page.waitFor('.popover .popover-delete');
-    await page.waitFor(() => getComputedStyle(document.querySelector('.popover')).opacity === '1');
-    const deleted = page.waitForEvent('Page.lifecycleEvent', ({ name: event }) => event === 'networkIdle', 30000);
-    await page.click('.popover .popover-delete');
-    await deleted;
-
-    await page.waitFor(`() => ![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(name)}))`);
+    await deleteListEntry(page, { list: '/settings/status/', text: name });
 });

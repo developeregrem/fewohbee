@@ -1,6 +1,6 @@
 {% use "common/delete_popover.html.twig" %}
 
-<div class="modal-body" data-controller="reservations">
+<div class="modal-body" data-controller="room-blocks">
     <div id="flash-message-overlay"></div>
     {% if error %}
         <div class="alert alert-warning">{{ error|trans }}</div>
@@ -45,7 +45,7 @@
         </dd>
     </dl>
     {% if is_granted('ROLE_RESERVATIONS') %}
-        <form id="roomblock-edit-form" data-action="submit->reservations#submitFormAction" action="{{ path('reservations.blocks.edit', {'id': roomBlock.id}|merge(filterQuery|default({}))) }}" method="POST">
+        <form id="roomblock-edit-form" data-action="submit->room-blocks#save" action="{{ path('reservations.blocks.edit', {'id': roomBlock.id}|merge(filterQuery|default({}))) }}" method="POST">
             <input type="hidden" name="_token" value="{{ csrf_token('room_block') }}">
             <div class="row">
                 <div class="col-md-6 mb-3">

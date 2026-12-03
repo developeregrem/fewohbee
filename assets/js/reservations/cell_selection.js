@@ -65,6 +65,10 @@ export function attachCellSelection(container, { yearly, finePointer = window.ma
         return false;
     };
 
+    // In the annual calendar an arrival or departure day stays selectable on its free half; the
+    // half with the reservation or block opens it instead of starting a selection
+    const onBar = (target) => yearly && target instanceof Element && target.closest('.reservation-yearly') !== null;
+
     // Get all <tr> rows that contain selectable cells
     const getAllRows = () => Array.from(container.querySelectorAll('tr')).filter(
         (tr) => tr.querySelector(cellSelector)
@@ -218,7 +222,7 @@ export function attachCellSelection(container, { yearly, finePointer = window.ma
             if (e.touches.length !== 1) return;
             const touch = e.touches[0];
             const cell = getCellFromPoint(touch.clientX, touch.clientY);
-            if (!cell || isBlocked(cell)) return;
+            if (!cell || isBlocked(cell) || onBar(e.target)) return;
             pressStart = { x: touch.clientX, y: touch.clientY };
             pressTimer = setTimeout(() => {
                 pressTimer = null;
@@ -264,7 +268,7 @@ export function attachCellSelection(container, { yearly, finePointer = window.ma
         container.addEventListener('click', (e) => {
             if (Date.now() < suppressClickUntil) return;
             const cell = getCellFromPoint(e.clientX, e.clientY);
-            if (!cell || isBlocked(cell)) return;
+            if (!cell || isBlocked(cell) || onBar(e.target)) return;
 
             if (startCell && selectableCells.includes(cell)) {
                 // Second tap: set end and finish
@@ -285,7 +289,7 @@ export function attachCellSelection(container, { yearly, finePointer = window.ma
     // --- Mouse: press and drag ---
     container.addEventListener('pointerdown', (e) => {
         const cell = getCellFromPoint(e.clientX, e.clientY);
-        if (!cell || isBlocked(cell)) return;
+        if (!cell || isBlocked(cell) || onBar(e.target)) return;
 
         buildCellList(cell);
         dragging = true;

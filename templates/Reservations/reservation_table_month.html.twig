@@ -127,7 +127,7 @@
                 {% set blockCss = blockCss ~ ' month-reservationstartend month-reservation-end' %}
                 {% set blockDummy = '<div class="month-reservation-start dummy-day">&nbsp;</div>' %}
             {% endif %}
-            {% set blockAction = ' data-action="click->reservations#openBlockAction" data-url="' ~ path('reservations.blocks.get', {'id': roomBlock.id}) ~ '"' %}
+            {% set blockAction = ' data-action="click->remote-dialog#open" data-url="' ~ path('reservations.blocks.get', {'id': roomBlock.id}) ~ '" data-title="' ~ ('roomblock.title'|trans|e('html_attr')) ~ '"' %}
             {% set tdContent = tdContent ~ '<div class="' ~ blockCss ~ '"' ~ blockAction|raw ~ ' title="' ~ ('roomblock.title'|trans) ~ '" data-bs-content="' ~ roomBlock.reason|e('html_attr') ~ '">&nbsp;</div> ' ~ blockDummy %}
         {% endfor %}
         <td colspan="2" class="text-center reservation-yearly-parent{{ noEvents }}"

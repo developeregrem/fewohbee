@@ -204,8 +204,9 @@
                         {# Blocked cell (room block / out of order) #}
                         <td class="td-blocked cell-{{ cell.position }}{{ cell.startsAtDayBoundary ? ' day-start' : '' }}" colspan="{{ cell.span }}">
                             <div class="blocked-inner"
-                                 data-action="click->reservations#openBlockAction"
+                                 data-action="click->remote-dialog#open"
                                  data-url="{{ path('reservations.blocks.get', {'id': cell.blockId}) }}"
+                                 data-title="{{ 'roomblock.title'|trans }}"
                                  data-bs-container="body" data-bs-toggle="popover" data-bs-placement="top"
                                  data-bs-trigger="hover" data-bs-content="{{ cell.displayName }}"
                                  title="{{ cell.displayName }}"></div>

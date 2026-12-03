@@ -210,7 +210,11 @@ export class Page {
 
     /** A real click with the mouse (pointer and mouse events, focus) on the element's centre */
     async click(selector) {
-        const { x, y } = await this.centreOf(selector);
+        await this.clickAt(await this.centreOf(selector));
+    }
+
+    /** A real click with the mouse on a point of the viewport */
+    async clickAt({ x, y }) {
         await this.mouse('mouseMoved', x, y);
         await this.mouse('mousePressed', x, y);
         await this.mouse('mouseReleased', x, y);
@@ -278,7 +282,10 @@ export class Page {
 
     /** A short tap on the element's centre (the browser makes a click of it) */
     async tap(selector) {
-        const point = await this.centreOf(selector);
+        await this.tapAt(await this.centreOf(selector));
+    }
+
+    async tapAt(point) {
         await this.touch('touchStart', [point]);
         await this.touch('touchEnd');
     }

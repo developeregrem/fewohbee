@@ -59,12 +59,58 @@ export async function waitForDialog(page) {
         && document.querySelector('#modal-content-ajax').children.length > 0);
 }
 
-/**
- * Closes the dialog and waits for the end of the fade-out, the backdrop's included: until then
- * the backdrop catches clicks and Bootstrap ignores opening the dialog again.
- */
+/** Closes the dialog and waits until it is gone (dialogClosed) */
 export async function closeDialog(page) {
     await page.click('#modalCenter.show .btn-close');
+    await dialogClosed(page);
+}
+
+/**
+ * The dialog has faded out, its backdrop included: until then the backdrop catches clicks and
+ * Bootstrap ignores opening the dialog again.
+ */
+export async function dialogClosed(page) {
     await page.waitForHidden('#modalCenter');
     await page.waitFor(() => document.querySelector('.modal-backdrop') === null);
+}
+
+/**
+ * Adds an entry to a list of the settings through its dialog: `field` is the name of the field
+ * that takes `value`. Resolves once the reloaded list shows it.
+ */
+export async function addListEntry(page, { list, field, value }) {
+    await page.goto(`${baseUrl}${list}`);
+    await page.click('.fab-add-inline');
+    await waitForDialog(page);
+    await page.fill(`#modal-content-ajax [name="${field}"]`, value);
+    const reloaded = page.waitForEvent('Page.lifecycleEvent', ({ name }) => name === 'networkIdle', 30000);
+    await page.click('#modal-content-ajax [type="submit"]');
+    await reloaded;
+    await page.waitFor(`() => [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(value)}))`);
+}
+
+/** Deletes the entry of a list whose row shows `text`, confirming in the delete popover. */
+export async function deleteListEntry(page, { list, text }) {
+    await page.goto(`${baseUrl}${list}`);
+    const found = await page.evaluate((text) => {
+        const row = [...document.querySelectorAll('tbody tr')].find((tr) => tr.textContent.includes(text));
+        const button = row?.querySelector('[data-popover="delete"]');
+        if (button) {
+            button.dataset.deleteThis = '';
+        }
+        return !!button;
+    }, text);
+    assert.ok(found, `no entry "${text}" to delete in ${list}`);
+    await page.click('[data-delete-this]');
+    const reloaded = page.waitForEvent('Page.lifecycleEvent', ({ name }) => name === 'networkIdle', 30000);
+    await confirmDeletePopover(page);
+    await reloaded;
+    await page.waitFor(`() => ![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(text)}))`);
+}
+
+/** Confirms the open delete popover; its buttons work once it has faded in. */
+export async function confirmDeletePopover(page) {
+    await page.waitFor('.popover .popover-delete');
+    await page.waitFor(() => [...document.querySelectorAll('.popover')].some((tip) => tip.querySelector('.popover-delete') && getComputedStyle(tip).opacity === '1'));
+    await page.click('.popover .popover-delete');
 }

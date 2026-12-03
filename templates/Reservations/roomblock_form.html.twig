@@ -1,4 +1,4 @@
-<div class="modal-body" data-controller="reservations">
+<div class="modal-body" data-controller="room-blocks">
     <div id="flash-message-overlay"></div>
     {% if error %}
         <div class="alert alert-warning">{{ error|trans }}</div>
@@ -31,7 +31,7 @@
             </ul>
         </div>
     {% endif %}
-    <form id="roomblock-form" data-action="submit->reservations#submitBlockFormAction" action="{{ path('reservations.blocks.create') }}" method="POST">
+    <form id="roomblock-form" data-action="submit->room-blocks#create" action="{{ path('reservations.blocks.create') }}" method="POST">
         <input type="hidden" name="_token" value="{{ csrf_token('room_block') }}">
         <div class="mb-3" data-block-room-picker>
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
@@ -42,12 +42,12 @@
                 <div class="input-group input-group-sm" style="max-width: 16rem;">
                     <span class="input-group-text"><i class="fas fa-search"></i></span>
                     <input type="search" class="form-control" placeholder="{{ 'roomblock.search.placeholder'|trans }}"
-                           data-action="input->reservations#filterBlockRooms" data-block-room-search>
+                           data-action="input->room-blocks#filterRooms" data-block-room-search>
                 </div>
             </div>
             <div class="form-check border-bottom pb-2 mb-2">
                 <input class="form-check-input" type="checkbox" id="block-room-all"
-                       data-action="change->reservations#toggleAllBlockRooms" data-block-room-all>
+                       data-action="change->room-blocks#toggleAllRooms" data-block-room-all>
                 <label class="form-check-label fw-semibold" for="block-room-all">{{ 'roomblock.select_all'|trans }}</label>
             </div>
             <div class="border rounded p-2" style="max-height: 40vh; overflow-y: auto;" data-block-room-list>
@@ -56,7 +56,7 @@
                         {% if roomsBySubsidiary|length > 1 %}
                             <div class="form-check mb-1">
                                 <input class="form-check-input" type="checkbox" id="block-sub-{{ loop.index }}"
-                                       data-action="change->reservations#toggleSubsidiaryBlockRooms"
+                                       data-action="change->room-blocks#toggleSubsidiaryRooms"
                                        data-block-subsidiary-toggle="{{ loop.index }}">
                                 <label class="form-check-label fw-bold small text-muted" for="block-sub-{{ loop.index }}">{{ subsidiaryName }}</label>
                             </div>
@@ -69,7 +69,7 @@
                                                id="block-room-{{ room.id }}"
                                                data-block-room-checkbox
                                                data-block-subsidiary="{{ loop.parent.loop.index }}"
-                                               data-action="change->reservations#syncBlockRoomSelection"
+                                               data-action="change->room-blocks#syncRoomSelection"
                                                {% if room.id in selectedRoomIds %}checked{% endif %}>
                                         <label class="form-check-label text-truncate d-block" for="block-room-{{ room.id }}" title="{{ room.number }} {{ room.description }}">
                                             {{ room.number }} <span class="text-muted small">{{ room.description }}</span>

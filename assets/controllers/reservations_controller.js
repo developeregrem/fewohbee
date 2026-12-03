@@ -1,5 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
-import { Modal, Popover } from 'bootstrap';
+import { Modal } from 'bootstrap';
 import {
     request as httpRequest,
     send,
@@ -17,6 +17,7 @@ import { createSimpleHtmlEditor } from '../js/simple-html-editor.js';
 import { modalLoader } from '../js/loader.js';
 import { attachCellSelection } from '../js/reservations/cell_selection.js';
 import { attachReservationMove } from '../js/reservations/reservation_move.js';
+import { TablePopovers } from '../js/reservations/table_popovers.js';
 import {
     WeekView,
     addDays,
@@ -92,23 +93,30 @@ export default class extends Controller {
         this.modalContent.reservationsBootstrapped = true;
         this.isBootstrapper = true;
         this.weekView = new WeekView(this);
+        this.popovers = new TablePopovers({
+            container: this.tableContainer,
+            hover: isDesktopWeekMode,
+            translate: (key) => this.translate(key),
+            reloadTable: () => this.getNewTable(),
+        });
+        this.popovers.attach();
         window.lastClickedReservationId = window.lastClickedReservationId || 0;
         window.lastClickedReservationUrl = window.lastClickedReservationUrl || null;
 
         this.setupTableFilterListeners();
-        this.setupCalendarEntryDeleteListener();
         this.applyStoredTableSettings();
         this.weekView.attach();
-        this.initTapPopoverDismissal();
         this.observeModalContent();
         this.modalElement = document.getElementById('modalCenter');
-        this.boundPauseTablePopovers = () => this.setTablePopoversEnabled(false);
-        this.boundResumeTablePopovers = () => this.setTablePopoversEnabled(true);
+        this.boundPauseTablePopovers = () => this.popovers.setEnabled(false);
+        this.boundResumeTablePopovers = () => this.popovers.setEnabled(true);
         this.modalElement?.addEventListener('show.bs.modal', this.boundPauseTablePopovers);
         this.modalElement?.addEventListener('hidden.bs.modal', this.boundResumeTablePopovers);
-        // A payment status saved in an invoice dialog opened from the plan (invoices controller)
-        this.boundInvoiceStatusChanged = () => this.getNewTable();
-        document.addEventListener('invoice:status-changed', this.boundInvoiceStatusChanged);
+        // Changed in a dialog opened from the plan: a payment status (invoices controller, the
+        // summary's menu) or room blocks (room_blocks_controller)
+        this.boundReloadTable = () => this.getNewTable();
+        document.addEventListener('invoice:status-changed', this.boundReloadTable);
+        document.addEventListener('room-blocks:changed', this.boundReloadTable);
         this.boundResize = this.handleResize.bind(this);
         window.addEventListener('load', this.boundResize);
         window.addEventListener('resize', this.boundResize);
@@ -126,7 +134,7 @@ export default class extends Controller {
         }
         this.modalObserver?.disconnect();
         this.weekView?.detach();
-        this.tapPopoverAbort?.abort();
+        this.popovers?.detach();
         if (this.boundResize) {
             window.removeEventListener('load', this.boundResize);
             window.removeEventListener('resize', this.boundResize);
@@ -137,8 +145,9 @@ export default class extends Controller {
             this.modalElement?.removeEventListener('show.bs.modal', this.boundPauseTablePopovers);
             this.modalElement?.removeEventListener('hidden.bs.modal', this.boundResumeTablePopovers);
         }
-        if (this.boundInvoiceStatusChanged) {
-            document.removeEventListener('invoice:status-changed', this.boundInvoiceStatusChanged);
+        if (this.boundReloadTable) {
+            document.removeEventListener('invoice:status-changed', this.boundReloadTable);
+            document.removeEventListener('room-blocks:changed', this.boundReloadTable);
         }
 
         if (this.simpleEditor) {
@@ -204,45 +213,6 @@ export default class extends Controller {
         }
     }
 
-    /**
-     * Day-header popover content is injected into document.body by
-     * Bootstrap each time the popover opens, so the delete triggers inside
-     * it don't exist yet when the page (or a re-rendered table) is wired
-     * up. Hook them on shown.bs.popover instead - the event bubbles, so one
-     * delegated listener covers every current and future day popover - and
-     * dispose them again on hide so the instances don't outlive their
-     * (removed) elements.
-     */
-    setupCalendarEntryDeleteListener() {
-        if (document._calendarEntryDeleteBound) {
-            return;
-        }
-        document._calendarEntryDeleteBound = true;
-
-        document.addEventListener('shown.bs.popover', (event) => {
-            const tip = this.popoverTipFor(event.target);
-            if (!tip) {
-                return;
-            }
-            tip.querySelectorAll('.js-calendar-entry-delete').forEach((trigger) => {
-                enableDeletePopover({
-                    root: trigger,
-                    onSuccess: (deleteTrigger) => this.afterCalendarEntryDeleted(deleteTrigger),
-                });
-            });
-        });
-
-        document.addEventListener('hide.bs.popover', (event) => {
-            const tip = this.popoverTipFor(event.target);
-            if (!tip) {
-                return;
-            }
-            tip.querySelectorAll('.js-calendar-entry-delete').forEach((trigger) => {
-                Popover.getInstance(trigger)?.dispose();
-            });
-        });
-    }
-
     /** The details dialog's delete button: once confirmed, close the dialog and refresh the table in place. */
     enableReservationDeletePopover() {
         const trigger = this.modalContent?.querySelector('[data-reservation-delete]');
@@ -293,42 +263,6 @@ export default class extends Controller {
         });
     }
 
-    /** Whether $candidateTip is a popover whose own trigger sits inside $tip. */
-    isTipOfTriggerWithin(candidateTip, tip) {
-        if (!candidateTip || candidateTip === tip) {
-            return false;
-        }
-        const owner = document.querySelector(`[aria-describedby="${candidateTip.id}"]`);
-
-        return owner ? tip.contains(owner) : false;
-    }
-
-    /** The rendered popover element belonging to a day-header trigger, if open. */
-    popoverTipFor(trigger) {
-        if (!(trigger instanceof Element) || !trigger.classList.contains('calendar-info')) {
-            return null;
-        }
-
-        return document.getElementById(trigger.getAttribute('aria-describedby') || '');
-    }
-
-    /**
-     * Closes both the delete confirmation and the day popover it was opened
-     * from - the table is about to be re-rendered, which would otherwise
-     * leave both stranded in the body, anchored to a removed cell.
-     */
-    afterCalendarEntryDeleted(deleteTrigger) {
-        Popover.getInstance(deleteTrigger)?.hide();
-
-        const dayTip = deleteTrigger.closest('.popover');
-        if (dayTip) {
-            const dayTrigger = document.querySelector(`[aria-describedby="${dayTip.id}"]`);
-            Popover.getInstance(dayTrigger)?.hide();
-        }
-
-        this.getNewTable();
-    }
-
     applyStoredTableSettings() {
         if (!this.tableFilter || !this.tableSettingsUrl) {
             return;
@@ -366,8 +300,6 @@ export default class extends Controller {
         this.attachCustomerSearchInputs();
         this.attachPaginationLinks();
         this.updateConflictBadgeFromModal();
-        this.refreshTableAfterBlockChange();
-        this.initBlockRoomPicker();
         enableDeletePopover();
         this.enableReservationDeletePopover();
         this.enableCorrespondenceDeletePopovers();
@@ -509,233 +441,6 @@ export default class extends Controller {
         this.selectAppartment(createNew, url);
     }
 
-    openBlockFormAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (!url) return;
-        setModalTitle(this.translate('roomblock.title'));
-        modalCenter().show();
-        httpRequest({
-            url,
-            method: 'GET',
-            target: this.modalContent,
-        });
-    }
-
-    openBlockListAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (!url) return;
-        setModalTitle(this.translate('roomblock.list.title'));
-        modalCenter().show();
-        httpRequest({
-            url,
-            method: 'GET',
-            target: this.modalContent,
-        });
-    }
-
-    openBlockAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (!url) return;
-        setModalTitle(this.translate('roomblock.title'));
-        modalCenter().show();
-        httpRequest({
-            url,
-            method: 'GET',
-            target: this.modalContent,
-        });
-    }
-
-    // Reload the block list with the current year/month/subsidiary filter (stays in the modal).
-    reloadBlockListAction(event) {
-        const form = event.target.closest('[data-block-list-filter]');
-        if (!form) return;
-        const url = form.dataset.url;
-        if (!url) return;
-        httpRequest({
-            url,
-            method: 'GET',
-            data: httpSerializeForm(form),
-            target: this.modalContent,
-            loader: false,
-        });
-    }
-
-    toggleBlockSelect(event) {
-        this._syncBlockBulkState(event.target.closest('.modal-body'));
-    }
-
-    toggleAllBlockSelect(event) {
-        const scope = event.target.closest('.modal-body');
-        if (!scope) return;
-        scope.querySelectorAll('[data-block-select]').forEach((cb) => { cb.checked = event.target.checked; });
-        this._syncBlockBulkState(scope);
-    }
-
-    askBulkDeleteBlocks(event) {
-        const bar = event.target.closest('[data-block-bulk-bar]');
-        if (!bar) return;
-        bar.querySelector('[data-block-bulk-delete]')?.classList.add('d-none');
-        const confirm = bar.querySelector('[data-block-bulk-confirm]');
-        confirm?.classList.remove('d-none');
-        confirm?.classList.add('d-inline-flex');
-    }
-
-    cancelBulkDeleteBlocks(event) {
-        const bar = event.target.closest('[data-block-bulk-bar]');
-        this._resetBulkDeleteConfirm(bar);
-    }
-
-    bulkDeleteBlocksAction(event) {
-        const bar = event.target.closest('[data-block-bulk-bar]');
-        const scope = event.target.closest('.modal-body');
-        if (!bar || !scope) return;
-        const url = bar.dataset.url;
-        const ids = Array.from(scope.querySelectorAll('[data-block-select]:checked')).map((cb) => cb.value);
-        if (!url || ids.length === 0) {
-            this._resetBulkDeleteConfirm(bar);
-            return;
-        }
-        const params = new URLSearchParams();
-        params.append('_token', bar.querySelector('[data-block-bulk-token]')?.value || '');
-        ids.forEach((id) => params.append('ids[]', id));
-        httpRequest({
-            url,
-            method: 'POST',
-            data: params.toString(),
-            target: this.modalContent,
-            loader: false,
-        });
-    }
-
-    _resetBulkDeleteConfirm(bar) {
-        if (!bar) return;
-        const confirm = bar.querySelector('[data-block-bulk-confirm]');
-        confirm?.classList.add('d-none');
-        confirm?.classList.remove('d-inline-flex');
-        bar.querySelector('[data-block-bulk-delete]')?.classList.remove('d-none');
-    }
-
-    _syncBlockBulkState(scope) {
-        if (!scope) return;
-        const boxes = Array.from(scope.querySelectorAll('[data-block-select]'));
-        const selected = boxes.filter((cb) => cb.checked).length;
-        const bar = scope.querySelector('[data-block-bulk-bar]');
-        if (bar) {
-            const count = bar.querySelector('[data-block-bulk-count]');
-            if (count) count.textContent = String(selected);
-            const btn = bar.querySelector('[data-block-bulk-delete]');
-            if (btn) btn.disabled = selected === 0;
-            if (selected === 0) this._resetBulkDeleteConfirm(bar);
-        }
-        const master = scope.querySelector('[data-block-select-all]');
-        if (master) {
-            master.checked = boxes.length > 0 && selected === boxes.length;
-            master.indeterminate = selected > 0 && selected < boxes.length;
-        }
-    }
-
-    // Submit the room-block create form: on success reload the index page
-    // (flash + table refresh, like reservation creation); on conflict/validation
-    // the server returns the form again, which we render back into the modal.
-    submitBlockFormAction(event) {
-        event.preventDefault();
-        const form = event.target.closest('form');
-        if (!form) {
-            return;
-        }
-        const url = form.dataset.url || form.getAttribute('action');
-        httpRequest({
-            url,
-            method: form.method || 'POST',
-            data: httpSerializeForm(form),
-            target: this.modalContent,
-            loader: false,
-            onSuccess: (data) => {
-                if (data && data.trim().length > 0) {
-                    if (this.modalContent) {
-                        this.modalContent.innerHTML = data;
-                    }
-                    return;
-                }
-                window.location.href = this.startUrl || '/';
-            }
-        });
-    }
-
-    filterBlockRooms(event) {
-        const query = event.target.value.trim().toLowerCase();
-        const picker = event.target.closest('[data-block-room-picker]');
-        if (!picker) return;
-        picker.querySelectorAll('[data-block-room-item]').forEach((item) => {
-            const haystack = item.dataset.search || '';
-            const match = query === '' || haystack.includes(query);
-            item.classList.toggle('d-none', !match);
-        });
-        // hide subsidiary groups that have no visible rooms left
-        picker.querySelectorAll('[data-block-subsidiary-group]').forEach((group) => {
-            const hasVisible = group.querySelector('[data-block-room-item]:not(.d-none)') !== null;
-            group.classList.toggle('d-none', !hasVisible);
-        });
-    }
-
-    toggleAllBlockRooms(event) {
-        const picker = event.target.closest('[data-block-room-picker]');
-        if (!picker) return;
-        this._setBlockCheckboxes(this._visibleBlockCheckboxes(picker), event.target.checked);
-        this._syncBlockRoomState(picker);
-    }
-
-    toggleSubsidiaryBlockRooms(event) {
-        const picker = event.target.closest('[data-block-room-picker]');
-        if (!picker) return;
-        const subId = event.target.dataset.blockSubsidiaryToggle;
-        const boxes = this._visibleBlockCheckboxes(picker)
-            .filter((cb) => cb.dataset.blockSubsidiary === subId);
-        this._setBlockCheckboxes(boxes, event.target.checked);
-        this._syncBlockRoomState(picker);
-    }
-
-    syncBlockRoomSelection(event) {
-        const picker = event.target.closest('[data-block-room-picker]');
-        if (picker) this._syncBlockRoomState(picker);
-    }
-
-    _visibleBlockCheckboxes(picker) {
-        return Array.from(picker.querySelectorAll('[data-block-room-checkbox]'))
-            .filter((cb) => !cb.closest('[data-block-room-item]').classList.contains('d-none'));
-    }
-
-    _setBlockCheckboxes(boxes, checked) {
-        boxes.forEach((cb) => { cb.checked = checked; });
-    }
-
-    // Keep master/subsidiary checkboxes and the selected-count badge in sync.
-    _syncBlockRoomState(picker) {
-        const allBoxes = Array.from(picker.querySelectorAll('[data-block-room-checkbox]'));
-        const selected = allBoxes.filter((cb) => cb.checked).length;
-        const badge = picker.querySelector('[data-block-selected-count]');
-        if (badge) badge.textContent = String(selected);
-
-        const master = picker.querySelector('[data-block-room-all]');
-        if (master) {
-            const visible = this._visibleBlockCheckboxes(picker);
-            const visibleChecked = visible.filter((cb) => cb.checked).length;
-            master.checked = visible.length > 0 && visibleChecked === visible.length;
-            master.indeterminate = visibleChecked > 0 && visibleChecked < visible.length;
-        }
-
-        picker.querySelectorAll('[data-block-subsidiary-toggle]').forEach((toggle) => {
-            const subId = toggle.dataset.blockSubsidiaryToggle;
-            const subBoxes = allBoxes.filter((cb) => cb.dataset.blockSubsidiary === subId);
-            const subChecked = subBoxes.filter((cb) => cb.checked).length;
-            toggle.checked = subBoxes.length > 0 && subChecked === subBoxes.length;
-            toggle.indeterminate = subChecked > 0 && subChecked < subBoxes.length;
-        });
-    }
-
     reservationPreviewAction(event) {
         event.preventDefault();
         const customerId = event.currentTarget.dataset.customerId || null;
@@ -790,19 +495,10 @@ export default class extends Controller {
             this.suppressReservationClick = false;
             return;
         }
-        // Touch: the first tap shows the reservation's popover, as hovering does
-        // with a mouse; a second tap on the same reservation opens it. Compared
-        // by id, because the annual view draws one element per day.
-        const bar = event.currentTarget;
-        if (!isDesktopWeekMode() && bar.matches('.reservation-inner, .reservation-popover')) {
-            if (this.tapPopoverReservationId !== bar.dataset.reservationId) {
-                this.hideTapPopover();
-                Popover.getOrCreateInstance(bar).show();
-                this.tapPopoverBar = bar;
-                this.tapPopoverReservationId = bar.dataset.reservationId;
-                return;
-            }
-            this.hideTapPopover();
+        // Touch: a first tap shows the summary, a second one opens the reservation. The
+        // table's controller keeps track; the annual calendar has a controller of its own.
+        if ((this.tableController() ?? this).popovers?.tap(event.currentTarget)) {
+            return;
         }
         const tab = event.currentTarget.dataset.tab || null;
         const url = event.currentTarget.dataset.url;
@@ -813,28 +509,9 @@ export default class extends Controller {
         }
     }
 
-    /** Touch: closes the popover a first tap on a reservation opened. */
+    /** Touch: closes the summary a first tap on a reservation showed (for the week view). */
     hideTapPopover() {
-        if (this.tapPopoverBar) {
-            Popover.getInstance(this.tapPopoverBar)?.hide();
-        }
-        this.tapPopoverBar = null;
-        this.tapPopoverReservationId = null;
-    }
-
-    /** Touch: a tap anywhere but on the reservation or its popover closes the popover. */
-    initTapPopoverDismissal() {
-        this.tapPopoverAbort = new AbortController();
-        document.addEventListener('click', (event) => {
-            if (!this.tapPopoverBar || event.target.closest('.popover')) {
-                // Inside the popover itself a tap may be on a phone link
-                return;
-            }
-            const bar = event.target.closest('.reservation-inner, .reservation-popover');
-            if (!bar || bar.dataset.reservationId !== this.tapPopoverReservationId) {
-                this.hideTapPopover();
-            }
-        }, { signal: this.tapPopoverAbort.signal });
+        this.popovers?.hideTap();
     }
 
     selectCustomerAction(event) {
@@ -1125,19 +802,20 @@ export default class extends Controller {
 
     // ----- table helpers -----
 
+    /**
+     * The controller owning the table filter. Dialog fragments and the annual calendar carry
+     * reservations controllers of their own; only the table's has the page permissions (such as
+     * canSelect), the table popovers and the week view. Looked up live, so an instance from a
+     * page left by a Turbo navigation never answers for the current one.
+     */
+    tableController() {
+        const element = document.getElementById('table-filter')?.closest('[data-controller~="reservations"]');
+        return element ? this.application.getControllerForElementAndIdentifier(element, 'reservations') : null;
+    }
+
     getNewTable(url = null) {
-        // Modal fragments also contain a reservations controller. Always let
-        // the controller owning the table filter perform a global table reload,
-        // because only that instance carries page permissions such as canSelect.
-        // Look the filter up live: document-level listeners registered once
-        // (setupCalendarEntryDeleteListener) keep the instance from the first
-        // visit, whose filter and table are detached after a Turbo navigation -
-        // reloading there would update a table nobody sees.
-        const liveTableFilter = document.getElementById('table-filter');
-        const tableControllerElement = liveTableFilter?.closest('[data-controller~="reservations"]');
-        const tableController = tableControllerElement
-            ? this.application.getControllerForElementAndIdentifier(tableControllerElement, 'reservations')
-            : null;
+        // Always reloaded by the table's controller
+        const tableController = this.tableController();
         if (tableController && tableController !== this) {
             return tableController.getNewTable(url);
         }
@@ -1171,7 +849,7 @@ export default class extends Controller {
             signal: this.tableRequest.signal,
             onSuccess: (data) => {
                 if (this.tableContainer) {
-                    this.disposeTablePopovers();
+                    this.popovers?.dispose();
                     this.tableContainer.innerHTML = data;
                     this.addAppartmentSelectableUrl = this.tableContainer.dataset.reservationsAddAppartmentSelectableUrl || this.addAppartmentSelectableUrl;
                 }
@@ -1193,64 +871,6 @@ export default class extends Controller {
         });
 
         return false;
-    }
-
-    /**
-     * Bootstrap appends popover tips to <body>, outside the table container.
-     * Dispose their instances before replacing the table, otherwise those tips
-     * lose their trigger and remain as permanent orphan elements in the page.
-     */
-    disposeTablePopovers() {
-        this.tapPopoverBar = null;
-        this.tapPopoverReservationId = null;
-        clearTimeout(this.hoverPopoverTimer);
-        this.hoverPopoverBar = null;
-        this.tablePopoverTriggers().forEach((trigger) => {
-            const tipId = trigger.getAttribute('aria-describedby');
-            const tip = tipId ? document.getElementById(tipId) : null;
-            Popover.getInstance(trigger)?.dispose();
-
-            // dispose() normally removes the tip. Keep this fallback for tips
-            // created by an older table/controller instance.
-            tip?.remove();
-        });
-    }
-
-    tablePopoverTriggers() {
-        if (!this.tableContainer) {
-            return [];
-        }
-
-        return this.tableContainer.querySelectorAll([
-            '[data-bs-toggle="popover"]',
-            '.reservation-inner',
-            '.reservation-popover',
-            '.room-info',
-            '.holiday-info',
-            '.calendar-info',
-        ].join(','));
-    }
-
-    /**
-     * Keeps the table's popovers out of the way while the dialog is open. On a
-     * touch screen a tap shows the hover popover (emulated mouseenter) but never
-     * sends the mouseleave, so the popover stayed on top of the dialog the tap
-     * opened. Bootstrap shows it from a timeout that runs after the click, too
-     * late for a plain hide() - disabling stops that pending show as well.
-     */
-    setTablePopoversEnabled(enabled) {
-        this.tablePopoverTriggers().forEach((trigger) => {
-            const instance = Popover.getInstance(trigger);
-            if (!instance) {
-                return;
-            }
-            if (enabled) {
-                instance.enable();
-            } else {
-                instance.disable();
-                instance.hide();
-            }
-        });
     }
 
     loadTableSettings(url, initial = false) {
@@ -1469,7 +1089,7 @@ export default class extends Controller {
     }
 
     initTableInteractions() {
-        this.initPopovers();
+        this.popovers?.init();
         this.initReservationDragAndDrop();
         this.initCellSelection();
     }
@@ -1540,324 +1160,6 @@ export default class extends Controller {
         alert.append(close);
         column.append(alert);
         container.replaceChildren(column);
-    }
-
-    initPopovers() {
-        // Reservation bars of the table (.reservation-inner) and days of the
-        // annual view (.reservation-popover): with a mouse the popover stays
-        // while the pointer moves onto it, so its phone and e-mail links can be
-        // clicked; on touch screens a first tap shows it (openReservationAction).
-        // The width follows the longest line, see "Reservation popover" in styles/views/reservations.css
-        const bars = '.reservation-inner, .reservation-popover';
-        document.querySelectorAll(bars).forEach((bar) => Popover.getOrCreateInstance(bar, {
-            placement: 'top', html: true, trigger: 'manual', customClass: 'reservation-bar-popover',
-        }));
-        if (isDesktopWeekMode()) {
-            this.initHoverPopovers(this.tableContainer?.querySelectorAll(bars) ?? []);
-        }
-        document.querySelectorAll('.room-info').forEach((info) => Popover.getOrCreateInstance(info, { html: true }));
-        document.querySelectorAll('.holiday-info, .calendar-info').forEach((info) => Popover.getOrCreateInstance(info));
-
-        this.initClickPopoverDismissal();
-        this.initCalendarEntryModal();
-        this.initPopoverLinkModal();
-        this.initPopoverInvoiceStatus();
-    }
-
-    /**
-     * Mouse: shows a bar's popover on hover and keeps it open while the
-     * pointer is on the bar or on the popover itself; it closes shortly after
-     * the pointer has left both.
-     */
-    initHoverPopovers(bars) {
-        const scheduleHide = () => {
-            clearTimeout(this.hoverPopoverTimer);
-            this.hoverPopoverTimer = setTimeout(() => {
-                if (this.hoverPopoverBar) {
-                    Popover.getInstance(this.hoverPopoverBar)?.hide();
-                }
-                this.hoverPopoverBar = null;
-            }, 200);
-        };
-        bars.forEach((bar) => {
-            bar.addEventListener('mouseenter', () => {
-                clearTimeout(this.hoverPopoverTimer);
-                if (this.hoverPopoverBar === bar) {
-                    return;
-                }
-                if (this.hoverPopoverBar) {
-                    Popover.getInstance(this.hoverPopoverBar)?.hide();
-                }
-                this.hoverPopoverBar = bar;
-                Popover.getInstance(bar)?.show();
-            });
-            bar.addEventListener('mouseleave', scheduleHide);
-            // Hidden from elsewhere too (dialog opens, drag starts): the next
-            // hover over this bar must show it again
-            bar.addEventListener('hidden.bs.popover', () => {
-                if (this.hoverPopoverBar === bar) {
-                    this.hoverPopoverBar = null;
-                }
-            });
-            bar.addEventListener('shown.bs.popover', () => {
-                const tip = document.getElementById(bar.getAttribute('aria-describedby') || '');
-                if (tip && !tip.dataset.hoverBound) {
-                    tip.dataset.hoverBound = 'true';
-                    tip.addEventListener('mouseenter', () => clearTimeout(this.hoverPopoverTimer));
-                    tip.addEventListener('mouseleave', scheduleHide);
-                }
-            });
-        });
-    }
-
-    // Calendar-entry edit/create links live inside a Bootstrap popover's
-    // floating content, appended to <body> outside this controller's DOM
-    // scope - a Stimulus data-action on them wouldn't resolve, and
-    // Bootstrap's popover sanitizer strips data-bs-toggle/data-bs-target
-    // from the HTML content anyway (only href/class survive). So this is
-    // a plain click interceptor, same trick as initClickPopoverDismissal.
-    //
-    // The document-level guard means this listener is registered only once
-    // and outlives any single controller instance (e.g. across a Turbo
-    // navigation to another page and back) - so it must never close over
-    // `this.modalContent` from whichever instance happened to be connected
-    // the first time it ran, since a later navigation can leave that
-    // reference pointing at a detached, invisible node while a fresh
-    // #modal-content-ajax sits in the live page. Re-resolve it by id on
-    // every click instead, or the fetched form silently goes nowhere and
-    // the modal just spins forever. this.translate() is fine to keep using
-    // the first instance's copy - the translation strings are the same on
-    // every page.
-    initCalendarEntryModal() {
-        if (document._calendarEntryModalBound) {
-            return;
-        }
-        document._calendarEntryModalBound = true;
-
-        document.addEventListener('click', (event) => {
-            const trigger = event.target.closest('.js-calendar-entry-link');
-            if (!trigger) {
-                return;
-            }
-            event.preventDefault();
-            const modalContent = document.getElementById('modal-content-ajax');
-            if (!modalContent) {
-                return;
-            }
-            setModalTitle(this.translate('calendar_entry.modal.title'));
-            httpRequest({
-                url: trigger.getAttribute('href'),
-                method: 'GET',
-                target: modalContent,
-            });
-            modalCenter().show();
-        });
-    }
-
-    // Invoice numbers, arrival/departure times and remarks in a reservation's
-    // popover open their existing dialogs. Same plain click interceptor and
-    // live modal lookup as initCalendarEntryModal; the dialog title comes from
-    // the link's title attribute, which the popover sanitizer keeps.
-    // Opening the dialog hides the popover
-    // (setTablePopoversEnabled).
-    initPopoverLinkModal() {
-        if (document._reservationPopoverLinkModalBound) {
-            return;
-        }
-        document._reservationPopoverLinkModalBound = true;
-
-        document.addEventListener('click', (event) => {
-            const trigger = event.target.closest('.js-invoice-link, .js-reservation-meta-link');
-            if (!trigger) {
-                return;
-            }
-            event.preventDefault();
-            const modalContent = document.getElementById('modal-content-ajax');
-            if (!modalContent) {
-                return;
-            }
-            setModalTitle(trigger.getAttribute('title') || '');
-            httpRequest({
-                url: trigger.getAttribute('href'),
-                method: 'GET',
-                target: modalContent,
-            });
-            modalCenter().show();
-        });
-    }
-
-    // Click-triggered popovers (holiday/calendar info) otherwise only close
-    // when the trigger cell itself is clicked again. Close them on any click
-    // on a link (the popover content links to edit/create a calendar entry)
-    // or anywhere outside the popover.
-    // The payment status icon after an invoice number in a reservation's popover opens the status
-    // menu inside the popover, so the pointer never leaves it. The menu floats below the icon (above
-    // it near the bottom of the window) and leaves the popover's size alone; a pick saves at once, its option
-    // shows a spinner and then the tick, and the plan reloads shortly after (invoice:status-changed)
-    // for the new status and any bar colour a workflow changed. Plain click interceptor like
-    // initPopoverLinkModal: the popover content is sanitised HTML outside this controller, and the
-    // menu comes from <template id="invoice-status-popover-menu"> (only there with invoice rights).
-    initPopoverInvoiceStatus() {
-        if (document._reservationPopoverInvoiceStatusBound) {
-            return;
-        }
-        document._reservationPopoverInvoiceStatusBound = true;
-
-        document.addEventListener('click', (event) => {
-            const trigger = event.target.closest('.popover .js-invoice-status');
-            if (trigger) {
-                event.preventDefault();
-                toggleInvoiceStatusMenu(trigger);
-                return;
-            }
-            const option = event.target.closest('.popover .js-invoice-status-option');
-            if (option) {
-                event.preventDefault();
-                pickInvoiceStatus(option);
-                return;
-            }
-            // A click elsewhere closes an open menu, so it never covers the popover for good
-            if (!event.target.closest('.invoice-status-popover-menu')) {
-                document.querySelectorAll('.popover .invoice-status-popover-menu').forEach(closeMenu);
-            }
-        });
-
-        const currentStatus = (trigger) => Number(trigger.className.match(/invoice-status-is-(\d+)/)?.[1]);
-
-        const closeMenu = (menu) => {
-            menu.invoiceStatusTrigger?.setAttribute('aria-expanded', 'false');
-            menu.remove();
-        };
-
-        // Below the icon, or above it where the window ends; kept inside the window sideways.
-        // The popover is the positioned parent, so the menu moves with it.
-        const placeMenu = (menu, trigger, tip) => {
-            const gap = 2;
-            const tipRect = tip.getBoundingClientRect();
-            const iconRect = trigger.getBoundingClientRect();
-            const height = menu.offsetHeight;
-            const width = menu.offsetWidth;
-            const fitsBelow = iconRect.bottom + gap + height <= window.innerHeight;
-            const top = fitsBelow || iconRect.top - gap - height < 0
-                ? iconRect.bottom + gap
-                : iconRect.top - gap - height;
-            const left = Math.max(gap, Math.min(iconRect.left, window.innerWidth - width - gap));
-            menu.style.top = `${top - tipRect.top}px`;
-            menu.style.left = `${left - tipRect.left}px`;
-        };
-
-        const markCurrent = (menu, status) => {
-            menu.querySelectorAll('.js-invoice-status-option').forEach((option) => {
-                const isCurrent = Number(option.dataset.status) === status;
-                option.classList.toggle('active', isCurrent);
-                option.setAttribute('aria-current', String(isCurrent));
-            });
-        };
-
-        const toggleInvoiceStatusMenu = (trigger) => {
-            const tip = trigger.closest('.popover');
-            const template = document.getElementById('invoice-status-popover-menu');
-            if (!tip || !template) {
-                return;
-            }
-            const open = tip.querySelector('.invoice-status-popover-menu');
-            if (open) {
-                closeMenu(open);
-                if (open.invoiceStatusTrigger === trigger) {
-                    return;
-                }
-            }
-            const menu = template.content.firstElementChild.cloneNode(true);
-            menu.invoiceStatusTrigger = trigger;
-            // Every option shows the payment means of this invoice
-            const meansIcon = trigger.querySelector('.invoice-status-icon > i')?.className;
-            if (meansIcon) {
-                menu.querySelectorAll('.invoice-status-icon > i:first-child').forEach((icon) => {
-                    icon.className = meansIcon;
-                });
-            }
-            markCurrent(menu, currentStatus(trigger));
-            // Inside the popover, so the pointer on the menu still counts as on the popover
-            tip.append(menu);
-            placeMenu(menu, trigger, tip);
-            trigger.setAttribute('aria-expanded', 'true');
-        };
-
-        const pickInvoiceStatus = (option) => {
-            const menu = option.closest('.invoice-status-popover-menu');
-            const trigger = menu?.invoiceStatusTrigger;
-            const template = document.getElementById('invoice-status-popover-menu');
-            const status = Number(option.dataset.status);
-            if (!trigger || !template || menu.invoiceStatusSaving || status === currentStatus(trigger)) {
-                return;
-            }
-            menu.invoiceStatusSaving = true;
-            const announce = menu.querySelector('[role="status"]');
-            menu.querySelectorAll('.js-invoice-status-option').forEach((item) => item.classList.remove('is-failed'));
-            option.classList.add('is-saving');
-            httpRequest({
-                url: trigger.getAttribute('href'),
-                method: 'POST',
-                data: { 'invoice-status': status, _token: template.dataset.token },
-                loader: false,
-                onSuccess: () => {
-                    trigger.className = trigger.className.replace(/invoice-status-is-\d+/, `invoice-status-is-${status}`);
-                    trigger.querySelector('.invoice-status-icon')
-                        ?.replaceWith(option.querySelector('.invoice-status-icon').cloneNode(true));
-                    markCurrent(menu, status);
-                    if (announce) {
-                        announce.textContent = announce.dataset.saved || '';
-                    }
-                    // Long enough to see the tick, then the plan shows the new state
-                    window.setTimeout(() => {
-                        document.dispatchEvent(new CustomEvent('invoice:status-changed', { detail: { status } }));
-                    }, 700);
-                },
-                onError: () => {
-                    option.classList.add('is-failed');
-                    if (announce) {
-                        announce.textContent = announce.dataset.failed || '';
-                    }
-                },
-                onComplete: () => {
-                    option.classList.remove('is-saving');
-                    menu.invoiceStatusSaving = false;
-                },
-            });
-        };
-    }
-
-    initClickPopoverDismissal() {
-        if (document._calendarPopoverDismissalBound) {
-            return;
-        }
-        document._calendarPopoverDismissalBound = true;
-
-        document.addEventListener('click', (event) => {
-            document.querySelectorAll('.holiday-info, .calendar-info').forEach((trigger) => {
-                const instance = Popover.getInstance(trigger);
-                if (!instance || trigger.contains(event.target)) {
-                    return;
-                }
-
-                const tip = document.getElementById(trigger.getAttribute('aria-describedby') || '');
-                const clickedInsideTip = tip ? tip.contains(event.target) : false;
-                const clickedLink = event.target.closest('a');
-
-                // A delete confirmation opened from inside this popover
-                // renders as its own popover in the body, so it is neither
-                // inside `tip` nor anything this trigger contains - without
-                // this its buttons (plain <a>s) would read as "clicked a
-                // link elsewhere" and close the popover underneath them.
-                if (tip && this.isTipOfTriggerWithin(event.target.closest('.popover'), tip)) {
-                    return;
-                }
-
-                if (clickedLink || !clickedInsideTip) {
-                    instance.hide();
-                }
-            });
-        });
     }
 
     /** Free days of the table or the annual calendar become selectable for a new reservation */
@@ -1961,22 +1263,6 @@ export default class extends Controller {
                 enableDeletePopover();
             }
         });
-    }
-
-    initBlockRoomPicker() {
-        const picker = this.modalContent?.querySelector('[data-block-room-picker]');
-        if (picker) {
-            this._syncBlockRoomState(picker);
-        }
-    }
-
-    refreshTableAfterBlockChange() {
-        const marker = this.modalContent?.querySelector('[data-blocks-changed]');
-        if (!marker) {
-            return;
-        }
-        delete marker.dataset.blocksChanged;
-        this.getNewTable();
     }
 
     updateConflictBadgeFromModal() {

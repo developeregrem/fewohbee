@@ -78,3 +78,74 @@ export function markFreeBlock(page, { days = 4, rooms = 1 } = {}) {
         return null;
     }, days, rooms);
 }
+
+/**
+ * Marks the table shown; the returned function waits for the table that replaces it (a table
+ * loaded again looks the same). The annual calendar is `#calendar`.
+ */
+export async function nextTable(page, selector = '#reservation-table') {
+    await page.evaluate((sel) => { document.querySelector(sel).dataset.browserTestOld = ''; }, selector);
+    return () => page.waitFor(`() => {
+        const table = document.querySelector(${JSON.stringify(selector)});
+        return table !== null && table.dataset.browserTestOld === undefined;
+    }`, { message: 'the table was not loaded again' });
+}
+
+/**
+ * In the annual calendar, an arrival day nobody leaves on: one half is the stay, the other free.
+ * The halves meet on a diagonal, so the points come from what the browser finds there. Resolves
+ * with `{ date, stay, free }` (viewport points), or null.
+ */
+export function arrivalDayHalves(page) {
+    return page.evaluate(() => {
+        const cell = [...document.querySelectorAll('[data-reservations-yearly="true"] .reservation-yearly-parent')]
+            .find((td) => td.querySelectorAll('.reservation-yearly').length === 1
+                && td.querySelector('.reservation-yearly.month-reservation-onlystart:not(.month-reservation-blocked)')
+                && td.querySelector('.dummy-day'));
+        if (!cell) {
+            return null;
+        }
+        cell.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+        const rect = cell.getBoundingClientRect();
+        const found = {};
+        for (let fx = 0.1; fx < 1; fx += 0.1) {
+            for (let fy = 0.1; fy < 1; fy += 0.1) {
+                const point = { x: rect.x + rect.width * fx, y: rect.y + rect.height * fy };
+                const element = document.elementFromPoint(point.x, point.y);
+                if (element?.closest('.reservation-yearly')) {
+                    found.stay ??= point;
+                } else if (element?.closest('.dummy-day')) {
+                    found.free ??= point;
+                }
+            }
+        }
+        return found.stay && found.free ? { ...found, date: cell.dataset.day } : null;
+    });
+}
+
+/**
+ * A point of the page with nothing to click on, clear all around as well: a touch screen moves a
+ * tap near a button onto it. A click or tap there is one "elsewhere".
+ */
+export async function neutralPoint(page) {
+    const point = await page.evaluate(() => {
+        const interactive = 'a, button, input, select, textarea, label, table, .popover, [data-action], [data-bs-toggle], [role="button"], [tabindex]';
+        const free = (x, y) => {
+            const element = document.elementFromPoint(x, y);
+            return element !== null && !element.closest(interactive);
+        };
+        const margin = 24;
+        for (let y = margin; y < window.innerHeight - margin; y += 20) {
+            for (let x = margin; x < window.innerWidth - margin; x += 20) {
+                if ([-margin, 0, margin].every((dx) => [-margin, 0, margin].every((dy) => free(x + dx, y + dy)))) {
+                    return { x, y };
+                }
+            }
+        }
+        return null;
+    });
+    if (!point) {
+        throw new Error('no spot without anything to click on');
+    }
+    return point;
+}

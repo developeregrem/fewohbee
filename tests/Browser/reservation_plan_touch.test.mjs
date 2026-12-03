@@ -2,8 +2,8 @@
 // taps or by a long press, and a reservation that shows its summary before it opens.
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
-import { closeDialog, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
-import { germanDate, markFreeBlock, openPlan } from './support/plan.mjs';
+import { baseUrl, closeDialog, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
+import { arrivalDayHalves, germanDate, markFreeBlock, neutralPoint, openPlan } from './support/plan.mjs';
 
 let browserPage;
 before(async () => {
@@ -72,5 +72,72 @@ uiTest('a first tap on a reservation shows its summary, a second one opens it', 
     await page.tap('.table-reservation .reservation-inner');
     await waitForDialog(page);
     assert.ok((await page.text('#modal-content-ajax')).includes(lastname));
+    // The summary does not stay on top of the dialog
+    await noPopover(page);
     await closeDialog(page);
+});
+
+/** Bootstrap keeps a popover in the page while it fades out */
+function noPopover(page) {
+    return page.waitFor(() => document.querySelector('.popover') === null, { message: 'a popover is still open' });
+}
+
+/** A first tap shows the summary of `reservation`, a tap elsewhere closes it, and so a next tap shows it again */
+async function tapElsewhereCloses(page, reservation) {
+    await page.tap(reservation);
+    await page.waitFor('.popover.reservation-bar-popover');
+
+    await page.tapAt(await neutralPoint(page));
+    await noPopover(page);
+
+    await page.tap(reservation);
+    await page.waitFor('.popover.reservation-bar-popover');
+    assert.equal(await page.count('#modalCenter.show'), 0, 'the tap opened the reservation');
+    await page.tapAt(await neutralPoint(page));
+    await noPopover(page);
+}
+
+uiTest('a tap elsewhere closes the summary', page, async (page) => {
+    await openPlan(page);
+
+    await tapElsewhereCloses(page, '.table-reservation .reservation-inner');
+});
+
+uiTest('in the annual calendar too, a tap elsewhere closes the summary', page, async (page) => {
+    // The view is remembered by the server: back to the table afterwards
+    await page.goto(`${baseUrl}/reservation/view/yearly`);
+    try {
+        // A stay, not a block: blocks look alike there but open at once
+        const stay = '[data-reservations-yearly="true"] .reservation-popover:not(.month-reservation-blocked)';
+        await page.waitFor(stay);
+
+        await tapElsewhereCloses(page, stay);
+    } finally {
+        await page.goto(`${baseUrl}/reservation/view/table`);
+    }
+});
+
+uiTest('in the annual calendar a tap on a stay\'s half of its arrival day shows the stay and selects nothing', page, async (page) => {
+    await page.goto(`${baseUrl}/reservation/view/yearly`);
+    try {
+        await page.waitFor('[data-reservations-yearly="true"] .reservation-yearly-parent');
+        const day = await arrivalDayHalves(page);
+        assert.ok(day, 'no arrival day with a free half');
+
+        await page.tapAt(day.stay);
+        await page.waitFor('.popover.reservation-bar-popover');
+        assert.equal(await page.count('.ui-selecting'), 0, 'the tap started a selection');
+        await page.tapAt(await neutralPoint(page));
+        await noPopover(page);
+
+        // The free half is the first tap of a selection
+        await page.tapAt(day.free);
+        await page.waitFor(`[data-day="${day.date}"].ui-selecting`);
+        await page.tapAt(day.free);
+        await waitForDialog(page);
+        assert.ok((await page.text('#modal-content-ajax')).includes(germanDate(day.date)));
+        await closeDialog(page);
+    } finally {
+        await page.goto(`${baseUrl}/reservation/view/table`);
+    }
 });

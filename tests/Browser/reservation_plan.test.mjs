@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
 import { baseUrl, closeDialog, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
-import { firstDay, germanDate, markFreeBlock, openPlan, shownDays, tableSwitched } from './support/plan.mjs';
+import { arrivalDayHalves, firstDay, germanDate, markFreeBlock, openPlan, shownDays, tableSwitched } from './support/plan.mjs';
 
 let browserPage;
 before(async () => {
@@ -205,7 +205,7 @@ uiTest('"add reservation" asks for period and room', page, async (page) => {
 uiTest('the lock opens the list of room blocks', page, async (page) => {
     await openPlan(page);
 
-    await page.click('[data-action="click->reservations#openBlockListAction"]');
+    await page.click('.reservations-toolbar-icons [data-url$="/reservation/blocks/"]');
     await waitForDialog(page);
 
     await closeDialog(page);
@@ -288,6 +288,28 @@ uiTest('in the annual calendar dragging over free days selects them for the room
         await waitForDialog(page);
 
         assert.ok((await page.text('#modal-content-ajax')).includes(`${germanDate(free.from)} – ${germanDate(free.to)}`));
+        await closeDialog(page);
+    } finally {
+        await page.goto(`${baseUrl}/reservation/view/table`);
+    }
+});
+
+uiTest('in the annual calendar a stay opens on its arrival day too, whose free half selects the day', page, async (page) => {
+    await page.goto(`${baseUrl}/reservation/view/yearly`);
+    try {
+        await page.waitFor('[data-reservations-yearly="true"] .reservation-yearly-parent');
+        const day = await arrivalDayHalves(page);
+        assert.ok(day, 'no arrival day with a free half');
+
+        await page.clickAt(day.stay);
+        await waitForDialog(page);
+        assert.equal(await page.count('#modal-content-ajax [data-reservations-select-invoice-url]'), 1, 'not the reservation');
+        await closeDialog(page);
+
+        await page.clickAt(day.free);
+        await waitForDialog(page);
+        assert.ok(await page.count('#modal-content-ajax #selectedAppartments') === 1, 'not a new reservation');
+        assert.ok((await page.text('#modal-content-ajax')).includes(germanDate(day.date)));
         await closeDialog(page);
     } finally {
         await page.goto(`${baseUrl}/reservation/view/table`);
