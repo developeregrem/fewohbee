@@ -103,7 +103,7 @@ final class InstallationPrerequisitesTest extends WebTestCase
         $customerId = $this->prepareReservationSelection();
         $crawler = $this->client->request('POST', '/reservation/reservation/new/preview', ['customerid' => $customerId]);
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('[data-action="click->reservations#createReservationsAction"]');
+        self::assertSelectorExists('[data-action="click->reservation-new#create"]');
         $originId = $crawler->filter('#reservation-origin option')->first()->attr('value');
         $before = $this->em->getRepository(Reservation::class)->count([]);
 
@@ -217,7 +217,7 @@ final class InstallationPrerequisitesTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.alert-warning', $this->trans('reservation.origin.missing'));
         self::assertSelectorExists('a[href="/settings/reservationorigin/"]');
-        self::assertSelectorNotExists('[data-action="click->reservations#createReservationsAction"]');
+        self::assertSelectorNotExists('[data-action="click->reservation-new#create"]');
     }
 
     private function removeOrigins(): void

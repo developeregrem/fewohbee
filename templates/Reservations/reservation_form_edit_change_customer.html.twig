@@ -1,7 +1,5 @@
-<div data-controller="reservations"
-     data-edit-reservation-customer-change-url-template="{{ path('reservations.edit.customer.change', {'id': 'placeholder'}) }}"
-     data-reservation-url="{{ path('reservations.get.reservation', {'id': reservation.id}) }}"
-     data-preview-url="{{ path('reservations.create.preview') }}">
+{% import 'Reservations/_macros.html.twig' as reservationMacros %}
+<div data-controller="reservation-dialog" {{ reservationMacros.dialog_values(reservation.id) }}>
 <div class="modal-body">
     <div class="px-lg-5">
         <div id="flash-message-overlay">
@@ -13,38 +11,35 @@
             <div class="col">
                 <input type="text" class="form-control" id="lastname" name="lastname"
                        placeholder="{{ 'reservation.select.customer.search.input.placeholder'|trans }}"
-                       data-reservations-customer-search="true"
-                       data-search-mode="edit"
-                       data-search-tab="{{ tab }}"
-                       data-search-appartment="{{ appartmentId }}">
+                       data-action="input->reservation-dialog#searchGuestsSoon">
             </div>
             <div class="col-auto">
                 <button class="btn btn-primary" type="button"
-                        data-action="click->reservations#getCustomersAction"
-                        data-page="1" data-mode="edit" data-tab="{{ tab }}" data-appartment-id="{{ appartmentId }}"
+                        data-action="click->reservation-dialog#searchGuests"
                         title="{{ 'nav.customer.search'|trans }}">
                     <i class="fas fa-search"></i><span class="d-none d-lg-inline"> {{ 'nav.customer.search'|trans }}</span>
                 </button>
             </div>
             <div class="col-12 col-sm-auto">
-                <button class="btn btn-secondary w-100" type="button" data-action="click->reservations#getFormForNewCustomerAction">
+                <button class="btn btn-secondary w-100" type="button" data-action="click->reservation-dialog#newGuest">
                     <i class="fas fa-plus"></i> {{ 'nav.customer.add'|trans }}
                 </button>
             </div>
         </div>
         <div class="row mt-4">   
             <div class="col">
+                {# Where the guest goes: tab "booker", or "guest" and the room #}
                 <form id="customer-selection"
-                      data-action="submit->reservations#editReservationNewCustomerAction"
+                      data-action="submit->reservation-dialog#createGuest"
                       data-url="{{ path('reservations.edit.reservation.customer.create', {'id': reservation.id}) }}"
-                      data-reservation-id="{{ reservation.id }}">
+                      data-change-url="{{ path('reservations.edit.customer.change', {'id': reservation.id}) }}">
                     <div id="customers"
                          data-customers-edit-url="{{ path('reservations.edit.customers.get') }}"
                          data-customer-new-form-url="{{ path('reservations.get.customer.new.form') }}"></div>
                     <input type="submit" value="{{ 'button.save'|trans }}" class="btn btn-primary float-end mt-3 d-none"/>
-                    <input id="reservation-id" type="hidden" value="{{ reservation.id }}" name="reservation-id"/>
-                    <input id="tab" type="hidden" value="{{ tab }}" name="tab"/>
-                    <input id="appartmentId" type="hidden" value="{{ appartmentId }}" name="appartmentId"/>
+                    <input type="hidden" value="{{ reservation.id }}" name="reservation-id"/>
+                    <input type="hidden" value="{{ tab }}" name="tab"/>
+                    <input type="hidden" value="{{ appartmentId }}" name="appartmentId"/>
                 </form>
             </div>
         </div>
@@ -52,9 +47,7 @@
 </div>
 <div id="createNewCustomerFooter" class="modal-footer">
     <a class="btn btn-link me-auto px-0 text-decoration-none" href="#"
-       data-action="click->reservations#openReservationAction"
-       data-url="{{ path('reservations.get.reservation', {'id': reservation.id, 'tab': tab}) }}"
-       data-reservation-id="{{ reservation.id }}"
+       data-action="click->reservation-dialog#back"
        data-tab="{{ tab }}">&larr; {{ 'button.back'|trans }}</a>
 </div>
 </div>

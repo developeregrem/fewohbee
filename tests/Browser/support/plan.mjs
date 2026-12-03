@@ -91,6 +91,11 @@ export async function nextTable(page, selector = '#reservation-table') {
     }`, { message: 'the table was not loaded again' });
 }
 
+/** The ids of the reservations the plan shows */
+export function reservationIds(page) {
+    return page.evaluate(() => [...new Set([...document.querySelectorAll('.table-reservation [data-reservation-id]')].map((bar) => bar.dataset.reservationId))]);
+}
+
 /**
  * In the annual calendar, an arrival day nobody leaves on: one half is the stay, the other free.
  * The halves meet on a diagonal, so the points come from what the browser finds there. Resolves

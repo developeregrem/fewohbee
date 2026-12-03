@@ -43,6 +43,14 @@
     </form>
 {%- endmacro %}
 
+{# The values of reservation_dialog_controller.js on a page of a reservation's dialog: its id and
+   where its details come from, for a new reservation (id "new") the preview. The details also
+   name the dialog. #}
+{% macro dialog_values(id, details = false) -%}
+    data-reservation-dialog-id-value="{{ id }}" data-reservation-dialog-url-value="{{ id == 'new' ? path('reservations.create.preview') : path('reservations.get.reservation', {'id': id}) }}"
+    {%- if details %} data-reservation-dialog-title-value="{{ 'reservation.details'|trans }}"{% endif %}
+{%- endmacro %}
+
 {# A phone number as a tel: URL, without the separators people type into it. #}
 {% macro tel_href(number) -%}
     tel:{{ number|replace({' ': '', '-': '', '/': '', '(': '', ')': ''}) }}

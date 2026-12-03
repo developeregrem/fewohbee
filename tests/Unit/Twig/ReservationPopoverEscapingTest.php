@@ -263,7 +263,7 @@ final class ReservationPopoverEscapingTest extends TestCase
         }));
         $twig->addFunction(new TwigFunction(
             'path',
-            static fn (string $route, array $parameters): string => match ($route) {
+            static fn (string $route, array $parameters = []): string => match ($route) {
                 'invoices.get.invoice' => '/invoices/get/'.$parameters['id'].'/',
                 'invoices.update.status' => '/invoices/update/'.$parameters['id'].'/status',
                 'reservations.edit.remark' => '/reservation/'.$parameters['id'].'/edit/remark',

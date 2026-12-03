@@ -14,7 +14,6 @@ import {
     enableDeletePopover,
 } from '../js/utils.js';
 import { createSimpleHtmlEditor } from '../js/simple-html-editor.js';
-import { modalLoader } from '../js/loader.js';
 import { attachCellSelection } from '../js/reservations/cell_selection.js';
 import { attachReservationMove } from '../js/reservations/reservation_move.js';
 import { TablePopovers } from '../js/reservations/table_popovers.js';
@@ -34,19 +33,6 @@ import {
 /** The shared dialog of base.html.twig that the reservation views load their content into. */
 function modalCenter() {
     return Modal.getOrCreateInstance(document.getElementById('modalCenter'));
-}
-
-/** Whether an existing element takes no room on the page (hidden itself or through a parent). */
-function isHidden(element) {
-    return !!element && element.getClientRects().length === 0;
-}
-
-/** Undoes an inline display: none; an element that a stylesheet keeps hidden is shown as a block. */
-function showElement(element) {
-    element.style.display = '';
-    if (getComputedStyle(element).display === 'none') {
-        element.style.display = 'block';
-    }
 }
 
 export default class extends Controller {
@@ -113,10 +99,19 @@ export default class extends Controller {
         this.modalElement?.addEventListener('show.bs.modal', this.boundPauseTablePopovers);
         this.modalElement?.addEventListener('hidden.bs.modal', this.boundResumeTablePopovers);
         // Changed in a dialog opened from the plan: a payment status (invoices controller, the
-        // summary's menu) or room blocks (room_blocks_controller)
+        // summary's menu), room blocks (room_blocks_controller) or a reservation
+        // (reservation_dialog_controller), which may also be deleted
         this.boundReloadTable = () => this.getNewTable();
+        this.boundReservationDeleted = ({ detail }) => {
+            if (detail.message) {
+                this.showTableAlert(detail.message, detail.type);
+            }
+            this.getNewTable();
+        };
         document.addEventListener('invoice:status-changed', this.boundReloadTable);
         document.addEventListener('room-blocks:changed', this.boundReloadTable);
+        document.addEventListener('reservation-dialog:changed', this.boundReloadTable);
+        document.addEventListener('reservation-dialog:deleted', this.boundReservationDeleted);
         this.boundResize = this.handleResize.bind(this);
         window.addEventListener('load', this.boundResize);
         window.addEventListener('resize', this.boundResize);
@@ -148,6 +143,8 @@ export default class extends Controller {
         if (this.boundReloadTable) {
             document.removeEventListener('invoice:status-changed', this.boundReloadTable);
             document.removeEventListener('room-blocks:changed', this.boundReloadTable);
+            document.removeEventListener('reservation-dialog:changed', this.boundReloadTable);
+            document.removeEventListener('reservation-dialog:deleted', this.boundReservationDeleted);
         }
 
         if (this.simpleEditor) {
@@ -213,14 +210,6 @@ export default class extends Controller {
         }
     }
 
-    /** The details dialog's delete button: once confirmed, close the dialog and refresh the table in place. */
-    enableReservationDeletePopover() {
-        const trigger = this.modalContent?.querySelector('[data-reservation-delete]');
-        if (trigger) {
-            enableDeletePopover({ root: trigger, onSuccess: (_trigger, data) => this.afterReservationDeleted(data) });
-        }
-    }
-
     /** Deleting a document of the conversations tab: once confirmed, reload the tab. */
     enableCorrespondenceDeletePopovers() {
         this.modalContent?.querySelectorAll('[data-correspondence-delete]').forEach((trigger) => {
@@ -233,16 +222,6 @@ export default class extends Controller {
                 },
             });
         });
-    }
-
-    afterReservationDeleted(data) {
-        let result = {};
-        try { result = JSON.parse(data); } catch (_) { /* no message to show */ }
-        modalCenter().hide();
-        if (result.message) {
-            this.showTableAlert(result.message, result.type || 'info');
-        }
-        this.getNewTable();
     }
 
     /**
@@ -295,13 +274,10 @@ export default class extends Controller {
             return;
         }
         this.isHandlingModalChange = true;
-        this.enablePriceOptionsMisc();
         this.initHtmlEditor();
-        this.attachCustomerSearchInputs();
         this.attachPaginationLinks();
         this.updateConflictBadgeFromModal();
         enableDeletePopover();
-        this.enableReservationDeletePopover();
         this.enableCorrespondenceDeletePopovers();
         this.enableCalendarEntryDeleteInModal();
         window.setTimeout(() => {
@@ -441,50 +417,9 @@ export default class extends Controller {
         this.selectAppartment(createNew, url);
     }
 
-    reservationPreviewAction(event) {
-        event.preventDefault();
-        const customerId = event.currentTarget.dataset.customerId || null;
-        const tab = event.currentTarget.dataset.tab || null;
-        this.getReservationPreview(customerId, tab);
-    }
-
-    editCustomerChangeAction(event) {
-        event.preventDefault();
-        const customerId = event.currentTarget.dataset.customerId;
-        const tab = event.currentTarget.dataset.tab;
-        const appartmentId = event.currentTarget.dataset.appartmentId;
-        this.editReservationCustomerChange(customerId, tab, appartmentId);
-    }
-
-    getCustomersAction(event) {
-        event.preventDefault();
-        const page = event.currentTarget.dataset.page || 1;
-        const mode = event.currentTarget.dataset.mode;
-        const tab = event.currentTarget.dataset.tab;
-        const appartmentId = event.currentTarget.dataset.appartmentId;
-        this.getCustomers(page, mode, tab, appartmentId);
-    }
-
     getFormForNewCustomerAction(event) {
         event.preventDefault();
         this.getFormForNewCustomer();
-    }
-
-    submitFormAction(event) {
-        event.preventDefault();
-        const form = event.target.closest('form');
-        if (!form) {
-            return;
-        }
-        const url = form.dataset.url || form.getAttribute('action');
-        const targetSelector = form.dataset.target;
-        const target = targetSelector ? document.querySelector(targetSelector) : this.modalContent;
-        httpRequest({
-            url,
-            method: form.method || 'POST',
-            data: httpSerializeForm(form),
-            target
-        });
     }
 
     openReservationAction(event) {
@@ -502,34 +437,15 @@ export default class extends Controller {
         }
         const tab = event.currentTarget.dataset.tab || null;
         const url = event.currentTarget.dataset.url;
-        const reservationId = event.currentTarget.dataset.reservationId || null;
         window.lastClickedReservationUrl = url;
         if (url) {
-            this.getReservation(reservationId === 'new' ? reservationId : url, tab);
+            this.getReservation(url, tab);
         }
     }
 
     /** Touch: closes the summary a first tap on a reservation showed (for the week view). */
     hideTapPopover() {
         this.popovers?.hideTap();
-    }
-
-    selectCustomerAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (url && this.modalContent) {
-            this.modalContent.dataset.selectCustomerUrl = url;
-        }
-        this.selectCustomer(url);
-    }
-
-    createReservationsAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (url && this.modalContent) {
-            this.modalContent.dataset.createReservationsUrl = url;
-        }
-        this.createNewReservations();
     }
 
     showAddReservationToSelectionAction(event) {
@@ -644,53 +560,6 @@ export default class extends Controller {
         this.selectReservatioForInvoice(reservationId, url);
     }
 
-    toggleAppartmentOptionsAction(event) {
-        const appartmentId = event.currentTarget.dataset.appartmentId;
-        event.preventDefault();
-        this.toggleAppartmentOptions(appartmentId);
-    }
-
-    deleteAppartmentAction(event) {
-        event.preventDefault();
-        const id = event.currentTarget.dataset.appartmentId;
-        this.deleteAppartmentFromSelection(id);
-    }
-
-    saveAppartmentOptionsAction(event) {
-        event.preventDefault();
-        const id = event.currentTarget.dataset.appartmentId;
-        this.saveAppartmentOptions(id);
-    }
-
-    addAppartmentToSelectionAction(event) {
-        event.preventDefault();
-        const id = event.currentTarget.dataset.appartmentId;
-        const url = event.currentTarget.dataset.url;
-        if (url && this.modalContent) {
-            this.modalContent.dataset.addAppartmentUrl = url;
-        }
-        this.addAppartmentToSelection(id, url);
-    }
-
-    getAvailableAppartmentsAction(event) {
-        if (event) {
-            event.preventDefault();
-        }
-        this.getAvailableAppartmentsForPeriod(event?.currentTarget?.dataset.mode);
-    }
-
-    toggleReservationEditAppartmentsAction(event) {
-        event.preventDefault();
-        const id = event.currentTarget.dataset.appartmentId;
-        this.toggleReservationEditAppartments(id);
-    }
-
-    editUpdateReservationAction(event) {
-        event.preventDefault();
-        const id = event.currentTarget.dataset.appartmentId;
-        this.editUpdateReservation(id, event.currentTarget.closest('.appartment-options'));
-    }
-
     sendEmailAction(event) {
         event.preventDefault();
         const form = event.target.closest('form');
@@ -746,58 +615,12 @@ export default class extends Controller {
         this.saveEditCustomer(null, form);
     }
 
-    editReservationNewCustomerAction(event) {
-        event.preventDefault();
-        const form = event.target.closest('form');
-        const isNew = event.currentTarget.dataset.reservationId === 'new';
-        if (!form) {
-            return;
-        }
-        const tab = form.querySelector('#tab')?.value;
-        const url = form.dataset.url;
-        this.editReservationNewCustomer(url, tab, isNew);
-    }
-
-    changeReservationCustomerAction(event) {
-        event.preventDefault();
-        const reservationId = event.currentTarget.dataset.reservationId;
-        const tab = event.currentTarget.dataset.tab;
-        const appartmentId = event.currentTarget.dataset.appartmentId;
-        const url = event.currentTarget.dataset.url;
-        this.changeReservationCustomer(reservationId, tab, appartmentId, url);
-    }
-
-    editReservationCustomerEditAction(event) {
-        event.preventDefault();
-        const customerId = event.currentTarget.dataset.customerId;
-        const formSelector = event.currentTarget.dataset.formSelector;
-        const url = event.currentTarget.dataset.url;
-        const form = formSelector ? document.querySelector(formSelector) : null;
-        if (form && url) {
-            form.dataset.editUrl = url;
-        }
-        this.editReservationCustomerEdit(customerId, form);
-    }
-
-    editReservationAction(event) {
-        event.preventDefault();
-        const reservationId = event.currentTarget.dataset.reservationId;
-        const url = event.currentTarget.dataset.url;
-        this.editReservation(reservationId, url);
-    }
-
     showMailCorrespondenceAction(event) {
         event.preventDefault();
         const url = event.currentTarget.dataset.url;
         const reservationId = event.currentTarget.dataset.reservationId;
         const correspondenceId = event.currentTarget.dataset.correspondenceId || reservationId;
         this.showMailCorrespondence(correspondenceId, reservationId, url);
-    }
-
-    createNewCustomerAction(event) {
-        event.preventDefault();
-        const form = event.target.closest('form');
-        this.createNewCustomer(null, form);
     }
 
     // ----- table helpers -----
@@ -1333,95 +1156,6 @@ export default class extends Controller {
         return true;
     }
 
-    showRequestError(message, status, target = null) {
-        const base = target || this.modalContent || document;
-        const overlay = base?.querySelector ? base.querySelector('#flash-message-overlay') : null;
-        if (!overlay || !message) {
-            return false;
-        }
-
-        const row = document.createElement('div');
-        row.className = 'row';
-        row.dataset.reservationRequestError = 'true';
-        const column = document.createElement('div');
-        column.className = 'col-md';
-        const alert = document.createElement('div');
-        alert.className = `alert alert-${status !== null && status >= 500 ? 'danger' : 'warning'} alert-dismissible fade show`;
-        alert.setAttribute('role', 'alert');
-        const closeButton = document.createElement('button');
-        closeButton.type = 'button';
-        closeButton.className = 'btn-close';
-        closeButton.setAttribute('data-bs-dismiss', 'alert');
-        closeButton.setAttribute('aria-label', 'Close');
-
-        alert.append(document.createTextNode(message), closeButton);
-        column.append(alert);
-        row.append(column);
-        overlay.replaceChildren(row);
-
-        return true;
-    }
-
-    clearRequestError(target = null) {
-        const base = target || this.modalContent || document;
-        const overlay = base?.querySelector ? base.querySelector('#flash-message-overlay') : null;
-        overlay?.querySelector('[data-reservation-request-error]')?.remove();
-    }
-
-    getAvailableAppartmentsForPeriod(mode, url = null) {
-        const available = document.getElementById('available-appartments');
-        if (available) {
-            available.innerHTML = '';
-        }
-        iniStartOrEndDate('from', 'end', 1);
-        if (document.getElementById('from')?.value !== '' && document.getElementById('end')?.value !== '') {
-            const form = document.getElementById('reservation-period');
-            const targetUrl = url || (mode === 'edit'
-                ? form?.dataset.availableEditUrl
-                : form?.dataset.availableUrl);
-            if (!targetUrl) {
-                return false;
-            }
-            const availableApartments = document.getElementById('available-appartments');
-            httpRequest({
-                url: targetUrl,
-                method: 'POST',
-                data: httpSerializeForm('#reservation-period'),
-                target: availableApartments,
-                onSuccess: (data) => {
-                    if (availableApartments) {
-                        availableApartments.innerHTML = data;
-                    }
-                    this.clearRequestError();
-                },
-                onError: (message, status) => this.showRequestError(message, status)
-            });
-        }
-        return false;
-    }
-
-    addAppartmentToSelection(id, url = null) {
-        const targetUrl = url || document.getElementById('reservation-period')?.dataset.addAppartmentUrl || this.getContextValue('addAppartmentUrl');
-        const content = modalLoader;
-        if (!targetUrl) {
-            return false;
-        }
-        let data;
-        if (id) {
-            data = 'appartmentid=' + id + '&' + httpSerializeForm('#reservation-period') + '&' + httpSerializeForm('#appartment-options-' + id);
-        } else {
-            data = httpSerializeForm('#reservation-period');
-        }
-        data = data + '&createNewReservation=false';
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data,
-            target: this.modalContent
-        });
-        return false;
-    }
-
     selectableAddAppartmentToSelection(id, start, end, url = null) {
         const targetUrl = url || this.addAppartmentSelectableUrl || document.getElementById('reservation-period')?.dataset.addAppartmentSelectableUrl;
         const data = 'appartmentid=' + id + '&from=' + start + '&end=' + end + '&createNewReservation=true';
@@ -1458,70 +1192,6 @@ export default class extends Controller {
         return false;
     }
 
-    deleteAppartmentFromSelection(id, url = null) {
-        const targetUrl = url || document.getElementById('reservation-period')?.dataset.removeAppartmentUrl || this.getContextValue('removeAppartmentUrl');
-        if (!targetUrl) {
-            return false;
-        }
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data: httpSerializeSelectors(['#from', '#end']) + '&appartmentid=' + id + '&createNewReservation=false',
-            target: this.modalContent
-        });
-        return false;
-    }
-
-    saveAppartmentOptions(id, url = null) {
-        const targetUrl = url || document.getElementById('reservation-period')?.dataset.modifyAppartmentOptionsUrl || this.getContextValue('modifyAppartmentOptionsUrl');
-        if (!targetUrl) {
-            return false;
-        }
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data: (httpSerializeSelectors(['#from', '#end']) + '&' + httpSerializeForm('#appartment-options-' + id) + '&appartmentid=' + id + '&createNewReservation=false'),
-            target: this.modalContent
-        });
-        return false;
-    }
-
-    selectCustomer(url = null) {
-        const targetUrl = url || document.getElementById('reservation-period')?.dataset.selectCustomerUrl || this.getContextValue('selectCustomerUrl');
-        if (!targetUrl) {
-            return false;
-        }
-        const content = modalLoader;
-        const message = '<div class="col-md-10 col-md-offset-1">' +
-            '<div class="alert alert-danger alert-dismissible fade show" role="alert">' +
-            '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>' +
-            this.translate('reservation.no.selected.appartments') +
-            '</div>' +
-            '</div>';
-
-        // Only the room step can lack rooms; the preview's back button comes here as well
-        const onRoomStep = document.getElementById('reservation-period') !== null;
-        if (onRoomStep && !document.querySelector('#selectedAppartments [data-selected-room]')) {
-            this.showFeedback(message);
-        } else {
-            const roomsCrumb = document.getElementById('breadcrumb-appartments');
-            if (roomsCrumb) {
-                const link = document.createElement('a');
-                link.href = '#';
-                roomsCrumb.replaceWith(link);
-                link.append(roomsCrumb);
-            }
-            document.getElementById('breadcrumb-customer')?.classList.remove('d-none');
-            httpRequest({
-                url: targetUrl,
-                method: 'POST',
-                data: httpSerializeForm('#reservation-period'),
-                target: this.modalContent
-            });
-        }
-        return false;
-    }
-
     getCustomers(page, mode, tab, appartmentId) {
         const customersContainer = document.getElementById('customers');
         const url = mode === 'edit'
@@ -1530,7 +1200,6 @@ export default class extends Controller {
         if (!url) {
             return false;
         }
-        const content = modalLoader;
         const safeTab = tab || '';
         document.querySelectorAll('#customer-selection .btn-primary').forEach((button) => button.classList.add('d-none'));
         const extraParams = customersContainer?.dataset.customersExtraParams || '';
@@ -1565,84 +1234,7 @@ export default class extends Controller {
         return false;
     }
 
-    createNewCustomer(url = null, form = null) {
-        const formEl = form || document.getElementById('customer-selection');
-        const targetUrl = url || formEl?.dataset.url || formEl?.action;
-        if (!targetUrl) {
-            return false;
-        }
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data: httpSerializeForm(formEl),
-            target: this.modalContent
-        });
-        return false;
-    }
-
-    getReservationPreview(customerId, tab) {
-        const url = this.getContextValue('previewUrl') || document.getElementById('reservation-period')?.dataset.previewUrl;
-        if (!url) {
-            return false;
-        }
-        const data = { customerid: customerId ? customerId : '' };
-        if (tab !== null) {
-            data.tab = tab;
-        }
-        httpRequest({
-            url,
-            method: 'POST',
-            data: data,
-            target: this.modalContent,
-            onComplete: () => {
-                this.enablePriceOptionsMisc();
-            }
-        });
-        return false;
-    }
-
-    toggleAppartmentOptions(id) {
-        const elm = document.getElementById('appartment-' + id);
-        if (!elm) {
-            return false;
-        }
-        if (elm.classList.contains('d-none')) {
-            document.querySelectorAll('.appartment-options').forEach((options) => options.classList.add('d-none'));
-            elm.classList.remove('d-none');
-        } else {
-            elm.classList.add('d-none');
-        }
-        return false;
-    }
-
-    createNewReservations() {
-        const url = this.getContextValue('createReservationsUrl');
-        if (!url) {
-            return false;
-        }
-        httpRequest({
-            url,
-            method: 'POST',
-            data: httpSerializeSelectors(['#_csrf_token', '#reservation-remark', '#reservation-origin', '#reservation-arrivalTime', '#reservation-departureTime']),
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (this.showFeedback(data)) {
-                    return;
-                }
-                window.location.href = this.startUrl || '/';
-            }
-        });
-        return false;
-    }
-
     getReservation(url, tab, loader=true) {
-        const isNew = url === 'new';
-        if (isNew) {
-            this.currentReservationUrl = null;
-            this.getReservationPreview(null, tab);
-            return false;
-        }
-        
         const data = {}
         if(tab != null) {
             data.tab = tab;
@@ -1657,122 +1249,6 @@ export default class extends Controller {
             loader: loader,
             target: this.modalContent,
         });
-    }
-
-    editReservation(id, url = null) {
-        let targetUrl = url;
-        if (!targetUrl) {
-            const template = this.getContextValue('editReservationUrlTemplate') || this.getContextValue('reservationsEditReservationUrlTemplate');
-            targetUrl = template && id ? template.replace('placeholder', id) : null;
-        }
-        if (!targetUrl) {
-            return false;
-        }
-        setModalTitle(this.translate('nav.reservation.edit'));
-        httpRequest({
-            url: targetUrl,
-            method: 'GET',
-            data: httpSerializeSelectors(['#objects']),
-            target: this.modalContent
-        });
-        return false;
-    }
-
-    changeReservationCustomer(id, tab, appartmentId, url = null) {
-        let targetUrl = url;
-        if (!targetUrl) {
-            const template = this.getContextValue('changeReservationCustomerUrlTemplate');
-            targetUrl = template && id ? template.replace('placeholder', id) : null;
-        }
-        if (!targetUrl) {
-            return false;
-        }
-        httpRequest({
-            url: targetUrl,
-            method: 'GET',
-            data: { tab, appartmentId },
-            target: this.modalContent
-        });
-        return false;
-    }
-
-    editReservationNewCustomer(url, tab, isNew) {
-        if (!url) {
-            return false;
-        }
-        httpRequest({
-            url: url,
-            method: 'POST',
-            data: httpSerializeForm('#customer-selection'),
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (this.showFeedback(data)) {
-                    return;
-                }
-                const resUrl = isNew ? 'new' : this.getContextValue('reservationUrl') || null;
-                this.getReservation(resUrl, tab);
-                if (url !== 'new' && tab === 'booker') {
-                    this.getNewTable();
-                }
-            }
-        });
-        return false;
-    }
-
-    editReservationCustomerChange(id, tab, appartmentId, url = null) {
-        let targetUrl = url;
-        if (!targetUrl) {
-            const template = this.getContextValue('editReservationCustomerChangeUrlTemplate');
-            const reservationId = document.getElementById('reservation-id')?.value;
-            targetUrl = template && reservationId ? template.replace('placeholder', reservationId) : null;
-        }
-        if (!targetUrl) {
-            return false;
-        }
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data: { customerId: id, tab, appartmentId },
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (this.modalContent) {
-                    this.modalContent.innerHTML = data;
-                }
-                if (tab === 'booker') {
-                    this.getNewTable();
-                }
-            }
-        });
-        return false;
-    }
-
-    toggleMoreInfo(fieldId) {
-        const elm = document.getElementById(fieldId);
-        if (!elm) {
-            return false;
-        }
-        if (isHidden(elm)) {
-            elm.classList.remove('hide');
-            showElement(elm);
-        } else {
-            elm.style.display = 'none';
-        }
-        return false;
-    }
-
-    editReservationCustomerEdit(customerId, form) {
-        const formEl = typeof form === 'string' ? document.querySelector(form) : form;
-        const url = formEl?.dataset.editUrl || formEl?.action || this.getContextValue('editReservationCustomerEditUrl');
-        if (!url) {
-            return false;
-        }
-        httpRequest({
-            url,
-            method: 'POST',
-            data: httpSerializeForm(formEl),
-            target: this.modalContent
-        });
-        return false;
     }
 
     saveEditCustomer(id, form) {
@@ -1937,78 +1413,6 @@ export default class extends Controller {
         return false;
     }
 
-    toggleReservationEditAppartments(id) {
-        const box = document.getElementById('box-available-appartments');
-        const options = document.getElementById('appartment-' + id);
-        const save = document.getElementById('reservation-edit-save');
-        const selected = document.getElementById('selectedAppartments');
-        if (isHidden(box)) {
-            this.getAvailableAppartmentsForPeriod('edit');
-            box.classList.remove('d-none');
-            showElement(box);
-            options?.classList.add('d-none');
-            if (save) {
-                save.style.display = 'none';
-            }
-            selected?.classList.add('text-secondary');
-        } else {
-            box?.classList.add('d-none');
-            if (save) {
-                showElement(save);
-            }
-            selected?.classList.remove('text-secondary');
-            if (options) {
-                options.classList.remove('d-none');
-                showElement(options);
-            }
-        }
-        return false;
-    }
-
-    editUpdateReservation(appartmentId, optionsElement = null) {
-        const reservationId = document.getElementById('reservation-id')?.value || appartmentId;
-        // Use the clicked room's cell for dynamically loaded options. The
-        // footer button for the current room falls back to its stable ID.
-        const optsContainer = typeof optionsElement === 'string'
-            ? document.querySelector(optionsElement)
-            : (optionsElement || document.getElementById('appartment-options-' + appartmentId));
-        const status = optsContainer?.querySelector('select[name="status"]')?.value;
-        const guestCounts = optsContainer?.querySelector('input[name="guestCounts"]')?.value;
-        const persons = optsContainer?.querySelector('input[name="persons"]')?.value;
-        if (!optsContainer || !status || guestCounts === undefined || persons === undefined) {
-            return false;
-        }
-
-        const overrideEl = optsContainer.querySelector('input[name="adultRuleOverride"]');
-        const params = new URLSearchParams();
-        params.append('status', status);
-        params.append('guestCounts', guestCounts);
-        params.append('persons', persons);
-        if (overrideEl && overrideEl.checked) {
-            params.append('adultRuleOverride', '1');
-        }
-        const options = params.toString();
-        const targetForm = document.getElementById('reservation-period');
-        const url = targetForm ? targetForm.dataset.target : null;
-        if (!url) {
-            return false;
-        }
-        httpRequest({
-            url,
-            method: 'POST',
-            data: (options + '&id=' + reservationId + '&aid=' + appartmentId + '&from=' + document.getElementById('from')?.value + '&end=' + document.getElementById('end')?.value),
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (this.modalContent) {
-                    this.modalContent.innerHTML = data;
-                }
-                this.getNewTable();
-            },
-            onError: (message, status) => this.showRequestError(message, status, this.modalContent)
-        });
-        return false;
-    }
-
     
 
     addAsAttachment(id, isInvoice) {
@@ -2059,67 +1463,6 @@ export default class extends Controller {
 
     // ----- utility helpers -----
 
-    enablePriceOptionsMisc() {
-        document.querySelectorAll('#reservation-price-misc-options input[type="checkbox"]').forEach((item) => {
-            if (item.dataset.enhanced) {
-                return;
-            }
-            item.dataset.enhanced = 'true';
-            item.addEventListener('click', () => {
-                const form = item.closest('form')
-                const reservationId = item.dataset.reservationId;
-                this.saveMiscPriceForReservation(form, form.action, reservationId);
-                item.disabled = true;
-            });
-        });
-    }
-
-    saveMiscPriceForReservation(form, url, reservationId) {
-        if (!url) {
-            return false;
-        }
-        httpRequest({
-            url,
-            method: 'POST',
-            loader: false,
-            data: httpSerializeForm(form),
-            onSuccess:
-                () => this.getReservation(reservationId == 'new' ? reservationId : window.lastClickedReservationUrl, 'prices', false)
-        });
-        return false;
-    }
-
-    /** "Apply today's prices" in the price tab: the response is the refreshed reservation view. */
-    repriceReservation(event) {
-        event.preventDefault();
-        const form = event.currentTarget;
-        httpRequest({
-            url: form.action,
-            method: 'POST',
-            data: httpSerializeForm(form),
-            target: this.modalContent,
-        });
-    }
-
-    /**
-     * "Confirmation" in the reservation details: the server prepares the mail and its attachments
-     * and answers with the mail editor, or sends it right away and answers with the details
-     * dialog. A button of the address menu carries the picked address.
-     */
-    openConfirmationAction(event) {
-        event.preventDefault();
-        const trigger = event.currentTarget;
-        // Sending right away takes a moment (PDFs and mail); a second click would send a second mail
-        trigger.disabled = true;
-        setModalTitle(trigger.dataset.title || '');
-        httpRequest({
-            url: trigger.dataset.url,
-            method: 'POST',
-            data: { _token: trigger.dataset.token, email: trigger.dataset.email || '' },
-            target: this.modalContent,
-        });
-    }
-
     initHtmlEditor() {
         const textarea = document.getElementById('editor1');
         if (!textarea || textarea.dataset.editorInitialized === 'true') {
@@ -2146,25 +1489,6 @@ export default class extends Controller {
                 fontFamily: this.translate('templates.editor.toolbar.font_family'),
                 fontSize: this.translate('templates.editor.toolbar.font_size'),
             },
-        });
-    }
-
-    attachCustomerSearchInputs() {
-        document.querySelectorAll('[data-reservations-customer-search]').forEach((input) => {
-            if (input.dataset.enhanced) {
-                return;
-            }
-            input.dataset.enhanced = 'true';
-            const mode = input.dataset.searchMode || '';
-            const tab = input.dataset.searchTab || '';
-            const appartment = input.dataset.searchAppartment || '';
-            let debounceTimer = null;
-            input.addEventListener('input', () => {
-                clearTimeout(debounceTimer);
-                debounceTimer = window.setTimeout(() => {
-                    this.getCustomers(1, mode, tab, appartment);
-                }, 400);
-            });
         });
     }
 
@@ -2238,19 +1562,12 @@ export default class extends Controller {
         localStorage.setItem(settingName, value);
     }
 
-    appendTab(url, tab) {
-        if (!tab) {
-            return url;
-        }
-        const separator = url.includes('?') ? '&' : '?';
-        return `${url}${separator}tab=${tab}`;
-    }
-
     getContextValue(key) {
         if (this.modalContent && this.modalContent.dataset && this.modalContent.dataset[key]) {
             return this.modalContent.dataset[key];
         }
-        const scoped = this.modalContent?.querySelector('[data-controller="reservations"]');
+        // A word of the attribute: the preview of a new reservation has a second controller
+        const scoped = this.modalContent?.querySelector('[data-controller~="reservations"]');
         if (scoped && scoped.dataset && scoped.dataset[key]) {
             return scoped.dataset[key];
         }

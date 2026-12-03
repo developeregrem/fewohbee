@@ -1423,7 +1423,8 @@ class ReservationServiceController extends AbstractController
     {
         $search = $request->request->get('lastname', '');
         $page = $request->request->get('page', 1);
-        $selectAction = $request->request->get('selectAction', 'reservations#editCustomerChangeAction');
+        // The registration book picks with an action of its own; the reservation dialog's is the template's default
+        $selectAction = $request->request->get('selectAction');
         $changeUrl = $request->request->get('changeUrl', null);
 
         $em = $doctrine->getManager();

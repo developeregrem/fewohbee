@@ -1,5 +1,6 @@
-<div data-controller="reservations" data-create-reservations-url="{{ path('reservations.create.reservations') }}"
-    data-preview-url="{{ path('reservations.create.preview') }}">
+{% import 'Reservations/_macros.html.twig' as reservationMacros %}
+{# Guests and prices of the preview belong to reservation-dialog, creating it to reservation-new #}
+<div data-controller="reservation-dialog reservation-new" {{ reservationMacros.dialog_values('new') }}>
     <div class="modal-body">
         <div class="container-fluid px-0">
             <div id="flash-message-overlay">
@@ -12,11 +13,11 @@
     </div>
     <div id="newReservationPreview" class="modal-footer">
         <a class="btn btn-link me-auto px-0 text-decoration-none" href="#"
-           data-action="click->reservations#selectCustomerAction"
+           data-action="click->reservation-new#toGuest"
            data-url="{{ path('reservations.select.customer') }}">&larr; {{ 'button.back'|trans }}</a>
         <button type="button" class="btn btn-secondary d-none d-lg-inline-block" data-bs-dismiss="modal">{{ 'button.cancel'|trans }}</button>
         <button type="button" class="btn btn-primary"
-                data-action="click->reservations#createReservationsAction"
+                data-action="click->reservation-new#create"
                 data-url="{{ path('reservations.create.reservations') }}">{{ 'reservation.new.create'|trans }}</button>
     </div>
 </div>

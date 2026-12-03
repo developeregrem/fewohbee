@@ -1,9 +1,9 @@
-{# Search hits; tapping one takes that guest to the preview #}
+{# Search hits; tapping one takes that guest to the preview (inside the guest step's reservation-new controller) #}
 <div class="list-group">
     {% for customer in customers %}
         {% if customer.id != 0 %}
             <a href="#" class="list-group-item list-group-item-action"
-               data-action="click->reservations#reservationPreviewAction" data-customer-id="{{ customer.id }}">
+               data-action="click->reservation-new#toPreview" data-customer-id="{{ customer.id }}">
                 <div class="fw-semibold">{{ customer.firstname }} {{ customer.lastname }}</div>
                 {% if customer.birthday %}
                     <div class="small text-body-secondary">{{ 'customer.birthday'|trans }}: {{ customer.birthday|date('d.m.Y') }}</div>
@@ -13,7 +13,6 @@
     {% endfor %}
 </div>
 
-<div data-reservations-pagination="customers"
-     data-reservations-pagination-mode="show">
-    {% include 'paginator.html.twig' with { 'url' : '#' } %}
+<div>
+    {% include 'paginator.html.twig' with { 'url' : '#', 'pagination_action': 'click->reservation-new#pageGuests' } %}
 </div>

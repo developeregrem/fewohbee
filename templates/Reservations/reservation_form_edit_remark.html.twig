@@ -1,9 +1,11 @@
 {{ form_start(form, {
     'attr': {
         'id':'entry-form-'~reservation.id,
-        'data-controller': 'reservations',
+        'data-controller': 'reservation-dialog',
+        'data-reservation-dialog-id-value': reservation.id,
+        'data-reservation-dialog-url-value': path('reservations.get.reservation', {'id': reservation.id}),
         'data-url': path('reservations.edit.remark', {'id': reservation.id}),
-        'data-action': 'submit->reservations#submitFormAction'
+        'data-action': 'submit->reservation-dialog#saveRemark'
     }
 }) }}
 <div class="modal-body">
@@ -13,9 +15,7 @@
 </div>
 <div class="modal-footer">
     <a class="btn btn-link me-auto px-0 text-decoration-none" href="#"
-       data-action="click->reservations#openReservationAction"
-       data-url="{{ path('reservations.get.reservation', {'id': reservation.id}) }}"
-       data-reservation-id="{{ reservation.id }}">&larr; {{ 'button.back'|trans }}</a>
+       data-action="click->reservation-dialog#back">&larr; {{ 'button.back'|trans }}</a>
     <input id="reservation-edit-save" class="btn btn-primary" type="submit" value="{{ 'button.save'|trans }}" />
 </div>
 {{ form_end(form) }}

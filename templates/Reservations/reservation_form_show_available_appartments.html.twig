@@ -1,9 +1,10 @@
-{# Free rooms for the chosen period; tapping one opens its guests and status to add it to the booking. #}
-<div class="list-group" data-controller="reservations">
+{# Free rooms for the chosen period; tapping one opens its guests and status to add it to the booking.
+   Shown inside the rooms step, whose reservation-new controller handles it. #}
+<div class="list-group">
     {% for appartment in appartments %}
         <div class="list-group-item">
             <a href="#" class="d-flex align-items-center gap-2 text-reset text-decoration-none"
-               data-action="click->reservations#toggleAppartmentOptionsAction" data-appartment-id="{{ appartment.id }}">
+               data-action="click->reservation-new#toggleRoom" data-appartment-id="{{ appartment.id }}">
                 <span class="me-auto">
                     <span class="fw-semibold">{{ appartment.number }} · {{ appartment.description }}</span>
                     <span class="d-block small text-body-secondary">{{ 'appartment.bedsmax'|trans }}: {{ appartment.bedsmax }}</span>
@@ -17,14 +18,14 @@
                 </span>
                 <i class="fas fa-chevron-down text-body-secondary"></i>
             </a>
-            <div id="appartment-{{ appartment.id }}" class="d-none appartment-options mt-3">
-                <form id="appartment-options-{{ appartment.id }}">
+            <div class="d-none appartment-options mt-3" data-room-options>
+                <form>
                     <div class="row g-3">
                         {% include 'Reservations/reservations_form_appartment_options_input_fields.html.twig' %}
                     </div>
                     <div class="text-end mt-3">
                         <button class="btn btn-primary" type="button"
-                                data-action="click->reservations#addAppartmentToSelectionAction"
+                                data-action="click->reservation-new#addRoom"
                                 data-appartment-id="{{ appartment.id }}">
                             <i class="fas fa-plus me-1"></i> {{ 'button.add'|trans }}</button>
                     </div>

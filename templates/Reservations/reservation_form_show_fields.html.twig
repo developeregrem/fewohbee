@@ -145,9 +145,8 @@
                 <h2 class="small text-uppercase fw-semibold text-body-secondary me-auto mb-0">{{ 'reservation.guests.room'|trans({'%number%': reservation.appartment.number}) }}</h2>
                 {% if is_granted('ROLE_RESERVATIONS') %}
                     <a href="#" class="btn btn-sm btn-secondary"
-                       data-action="click->reservations#changeReservationCustomerAction"
+                       data-action="click->reservation-dialog#changeGuest"
                        data-url="{{ path('reservations.edit.reservation.customer', {'id': reservationId}) }}"
-                       data-reservation-id="{{ reservationId }}"
                        data-tab="guest"
                        data-appartment-id="{{ reservation.appartment.id }}">
                         <i class="fas fa-plus me-1"></i> {{ 'button.add'|trans }}
@@ -166,18 +165,11 @@
                                     <div class="small text-body-secondary">{{ 'customer.birthday'|trans }}: {{ customer.birthday|date('d.m.Y') }}</div>
                                 {% endif %}
                             </div>
-                            <form id="actions-customer-{{ customer.id }}" class="d-none">
-                                <input id="reservation-id" type="hidden" value="{{ reservationId }}" name="reservation-id"/>
-                                <input id="customer-id" type="hidden" value="{{ customer.id }}" name="customer-id"/>
-                                <input id="tab" type="hidden" value="guest" name="tab"/>
-                                <input id="appartmentId" type="hidden" value="{{ reservation.appartment.id }}" name="appartmentId"/>
-                                <input name="_csrf_token" value="{{ token }}" type="hidden">
-                            </form>
                             {% if is_granted('ROLE_RESERVATIONS') %}
                                 <a href="#" class="btn btn-icon"
-                                   data-action="click->reservations#editReservationCustomerEditAction"
+                                   data-action="click->reservation-dialog#editGuest"
                                    data-customer-id="{{ customer.id }}"
-                                   data-form-selector="#actions-customer-{{ customer.id }}"
+                                   data-tab="guest"
                                    data-url="{{ path('reservations.edit.customer.edit') }}"
                                    title="{{ 'button.edit'|trans }}" aria-label="{{ 'button.edit'|trans }}">
                                     <i class="fas fa-pen"></i></a>
@@ -274,8 +266,8 @@
             <div class="col-md-4">
                 <form id="update-misc-price-{{ price.id }}" action="{{ path('reservations.update.misc.price', {'reservationId': reservationId, 'id': price.id}) }}">
                     <div class="form-check form-switch">
-                        <input type="checkbox" class="form-check-input" id="customCheck{{ loop.index }}" data-id="{{ price.id }}"
-                               data-reservation-id="{{ reservationId }}" {% if existsById(reservationPrices, price) %} checked{% endif %}>
+                        <input type="checkbox" class="form-check-input" id="customCheck{{ loop.index }}"
+                               data-action="change->reservation-dialog#togglePrice"{% if existsById(reservationPrices, price) %} checked{% endif %}>
                         <label class="form-check-label" for="customCheck{{ loop.index }}">{{ price.description }}</label>
                     </div>
                     <input type="hidden" name="_token" value="{{ csrf_token('reservation-update-misc-price') }}"/>
@@ -289,7 +281,7 @@
                 <form id="update-kurtaxe-waived" action="{{ path('reservations.update.kurtaxe.waived', {'reservationId': reservationId}) }}">
                     <div class="form-check form-switch">
                         <input type="checkbox" class="form-check-input" id="kurtaxe-waived-toggle"
-                               data-reservation-id="{{ reservationId }}"
+                               data-action="change->reservation-dialog#togglePrice"
                                {% if attribute(reservations, 0).kurtaxeWaived %} checked{% endif %}>
                         <label class="form-check-label" for="kurtaxe-waived-toggle"
                                title="{{ 'reservation.kurtaxe.waived.help'|trans }}">
@@ -319,7 +311,7 @@
                 </div>
                 {% if is_granted('ROLE_RESERVATIONS') %}
                     <form action="{{ path('reservations.price.reprice', {'id': reservationId}) }}" method="post"
-                          data-action="submit->reservations#repriceReservation" class="flex-shrink-0">
+                          data-action="submit->reservation-dialog#reprice" class="flex-shrink-0">
                         <input type="hidden" name="_token" value="{{ csrf_token('reservation-reprice-' ~ reservationId) }}">
                         <button type="submit" class="btn btn-sm btn-secondary w-100">{{ 'reservation.price.reprice.confirm'|trans }}</button>
                     </form>

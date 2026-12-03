@@ -1,4 +1,4 @@
-<div data-controller="reservations" data-preview-url="{{ path('reservations.create.preview') }}">
+<div data-controller="reservation-new" data-reservation-new-preview-url-value="{{ path('reservations.create.preview') }}">
 <div class="modal-body">
     <div class="px-lg-5">
         <div id="flash-message-overlay">
@@ -10,23 +10,23 @@
             <div class="col">
                 <input type="text" class="form-control" id="lastname" name="lastname"
                        placeholder="{{ 'reservation.select.customer.search.input.placeholder'|trans }}"
-                       data-reservations-customer-search="true">
+                       data-action="input->reservation-new#searchGuestsSoon">
             </div>
             <div class="col-auto">
-                <button class="btn btn-primary" type="button" data-action="click->reservations#getCustomersAction" data-page="1"
+                <button class="btn btn-primary" type="button" data-action="click->reservation-new#searchGuests"
                         title="{{ 'nav.customer.search'|trans }}">
                     <i class="fas fa-search"></i><span class="d-none d-lg-inline"> {{ 'nav.customer.search'|trans }}</span>
                 </button>
             </div>
             <div class="col-12 col-sm-auto">
-                <button class="btn btn-secondary w-100" type="button" data-action="click->reservations#getFormForNewCustomerAction">
+                <button class="btn btn-secondary w-100" type="button" data-action="click->reservation-new#newGuest">
                     <i class="fas fa-plus"></i> {{ 'nav.customer.add'|trans }}
                 </button>
             </div>
         </div>
         <div class="mt-4">
             <form id="customer-selection"
-                  data-action="submit->reservations#createNewCustomerAction"
+                  data-action="submit->reservation-new#createGuest"
                   data-url="{{ path('reservations.get.customer.create') }}">
                 <div id="customers"
                      data-customers-url="{{ path('reservations.get.customers') }}"
@@ -42,12 +42,11 @@
 </div>
 <div id="createNewCustomerFooter" class="modal-footer">
     <a class="btn btn-link me-auto px-0 text-decoration-none" href="#"
-       data-action="click->reservations#selectAppartmentAction"
-       data-reservations-create-new="false"
+       data-action="click->reservation-new#backToRooms"
        data-url="{{ path('reservations.select.appartment') }}">&larr; {{ 'button.back'|trans }}</a>
     {% if customer %}
         <button type="button" class="btn btn-primary text-truncate mw-100"
-                data-action="click->reservations#reservationPreviewAction" data-customer-id="{{ customer.id }}">
+                data-action="click->reservation-new#toPreview" data-customer-id="{{ customer.id }}">
             {{ 'button.continue.with'|trans }} {{ customer.firstname }} {{ customer.lastname }} &rarr;
         </button>
     {% endif %}

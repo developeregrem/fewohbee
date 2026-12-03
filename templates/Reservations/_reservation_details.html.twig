@@ -8,7 +8,7 @@
             <h2 class="small text-uppercase fw-semibold text-body-secondary me-auto mb-0">{{ 'reservation.details.stay'|trans }}</h2>
             {% if canEdit %}
                 <twig:IconButton icon="pen" :label="'button.edit'|trans"
-                                 data-action="click->reservations#openModalContentAction"
+                                 data-action="click->remote-dialog#open"
                                  data-url="{{ path('reservations.edit.remark', {'id': reservation.id}) }}"
                                  data-title="{{ 'nav.reservation.edit'|trans }}"/>
             {% endif %}

@@ -1,5 +1,5 @@
-<div data-controller="reservations customer-form"
-    data-preview-url="{{ path('reservations.create.preview') }}">
+{% import 'Reservations/_macros.html.twig' as reservationMacros %}
+<div data-controller="reservation-dialog customer-form" {{ reservationMacros.dialog_values(reservation.id) }}>
 <div class="modal-body">
     <div class="px-lg-5">
         <div id="flash-message-overlay">
@@ -8,7 +8,7 @@
         <div class="row">
             <div class="col">
                 <form id="customer-form2-{{ customer.id }}"
-                      data-action="submit->reservations#saveEditCustomerAction"
+                      data-action="submit->reservation-dialog#saveGuest"
                       data-url="{{ path('reservations.edit.customer.edit.save') }}">
                     <fieldset id="customer-form-fieldset-{{ customer.id }}">
                         {% include 'Customers/customer_form_create_input_fields.html.twig' %}
@@ -23,9 +23,7 @@
 </div>
 <div id="createNewCustomerFooter" class="modal-footer">
     <a class="btn btn-link me-auto px-0 text-decoration-none" href="#"
-       data-action="click->reservations#openReservationAction"
-       data-url="{{ path('reservations.get.reservation', {'id': reservation.id, 'tab': tab}) }}"
-       data-reservation-id="{{ reservation.id }}"
+       data-action="click->reservation-dialog#back"
        data-tab="{{ tab }}">&larr; {{ 'button.back'|trans }}</a>
     {# Outside the form, so it stays in reach in the footer #}
     <button type="submit" form="customer-form2-{{ customer.id }}" class="btn btn-primary">{{ 'button.save'|trans }}</button>
