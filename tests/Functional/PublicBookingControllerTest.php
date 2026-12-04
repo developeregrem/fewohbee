@@ -282,6 +282,49 @@ final class PublicBookingControllerTest extends WebTestCase
         self::assertStringNotContainsString('public-booking-modern.css', $content);
     }
 
+    /** The date fields stop at the booking horizon: departure on its last day, arrival the day before. */
+    #[DataProvider('themes')]
+    public function testDateFieldsStopAtTheBookingHorizon(PublicBookingTheme $theme): void
+    {
+        $client = self::createClient();
+        $config = $this->createEnabledConfig();
+        $config->setTheme($theme);
+        $config->setBookingHorizonMonths(3);
+        $this->overrideBookingServices(
+            $this->createEnabledBookingService(),
+            $config,
+            $this->createNoopAbuseProtectionService(),
+        );
+
+        $crawler = $client->request('GET', '/book');
+
+        self::assertResponseIsSuccessful();
+        $lastDeparture = new \DateTimeImmutable('today')->modify('+3 months');
+        self::assertSame($lastDeparture->format('Y-m-d'), $crawler->filter('#dateTo')->attr('max'));
+        self::assertSame($lastDeparture->modify('-1 day')->format('Y-m-d'), $crawler->filter('#dateFrom')->attr('max'));
+    }
+
+    /** Without a booking horizon the date fields have no upper limit. */
+    #[DataProvider('themes')]
+    public function testDateFieldsHaveNoMaxWithoutABookingHorizon(PublicBookingTheme $theme): void
+    {
+        $client = self::createClient();
+        $config = $this->createEnabledConfig();
+        $config->setTheme($theme);
+        $config->setBookingHorizonMonths(null);
+        $this->overrideBookingServices(
+            $this->createEnabledBookingService(),
+            $config,
+            $this->createNoopAbuseProtectionService(),
+        );
+
+        $crawler = $client->request('GET', '/book');
+
+        self::assertResponseIsSuccessful();
+        self::assertNull($crawler->filter('#dateTo')->attr('max'));
+        self::assertNull($crawler->filter('#dateFrom')->attr('max'));
+    }
+
     /** Ensure the modern theme is used by default and loads its dedicated stylesheet. */
     public function testModernThemeIsDefaultAndLoadsItsStylesheet(): void
     {
