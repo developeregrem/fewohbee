@@ -471,6 +471,101 @@ final class RuleActionApplicatorTest extends TestCase
         self::assertSame(['%marker%' => 'Zinsen'], $line['ruleWarning']['params']);
     }
 
+    public function testSplitActionDropsMissingMarkerWhenOtherPiecesCoverTheTotal(): void
+    {
+        $rule = $this->createRule([
+            'mode' => BankImportRule::ACTION_MODE_SPLIT,
+            'splits' => [
+                ['amountSource' => 'purpose_marker', 'marker' => 'Zinsen', 'debitAccountId' => 100, 'creditAccountId' => 200, 'remarkTemplate' => 'Zinsen'],
+                ['amountSource' => 'purpose_marker', 'marker' => 'Kreditprovision', 'debitAccountId' => 101, 'creditAccountId' => 200, 'remarkTemplate' => 'Provision'],
+                ['amountSource' => 'purpose_regex', 'pattern' => '/(\\d+,\\d{2})-\\sKontoführung/', 'debitAccountId' => 102, 'creditAccountId' => 200, 'remarkTemplate' => 'Entgelte'],
+            ],
+        ]);
+
+        // Statement in which one of the configured items does not occur.
+        $line = $this->emptyLine([
+            'amount' => '-29.20',
+            'purpose' => 'Abrechnung 31.03.2026 Kreditprovision 4,20- Entgelte 25,00- Kontoführung 1 x 9,90 9,90- Abrechnung 31.03.2026 29,20-',
+        ]);
+
+        $this->applicator->apply($rule, $line);
+
+        self::assertCount(2, $line['splits']);
+        self::assertSame('-4.20', $line['splits'][0]['amount']);
+        self::assertSame('Provision', $line['splits'][0]['remark']);
+        self::assertSame('-25.00', $line['splits'][1]['amount']);
+        self::assertSame('Entgelte', $line['splits'][1]['remark']);
+        self::assertSame(ImportState::LINE_STATUS_READY, $line['status']);
+        self::assertArrayNotHasKey('ruleWarning', $line);
+    }
+
+    public function testSplitActionDropsMissingRegexWhenOtherPiecesCoverTheTotal(): void
+    {
+        $rule = $this->createRule([
+            'mode' => BankImportRule::ACTION_MODE_SPLIT,
+            'splits' => [
+                ['amountSource' => 'purpose_regex', 'pattern' => 'Zinsen\\s+([\\d,]+)-', 'debitAccountId' => 100, 'creditAccountId' => 200],
+                ['amountSource' => 'purpose_marker', 'marker' => 'Entgelte', 'debitAccountId' => 101, 'creditAccountId' => 200],
+            ],
+        ]);
+
+        $line = $this->emptyLine([
+            'amount' => '-41.50',
+            'purpose' => 'Information zur Abrechnung Entgelte 41,50-',
+        ]);
+
+        $this->applicator->apply($rule, $line);
+
+        self::assertCount(1, $line['splits']);
+        self::assertSame('-41.50', $line['splits'][0]['amount']);
+        self::assertSame(ImportState::LINE_STATUS_READY, $line['status']);
+    }
+
+    public function testSplitActionKeepsLinePendingWhenFoundPiecesDoNotCoverTheTotal(): void
+    {
+        $rule = $this->createRule([
+            'mode' => BankImportRule::ACTION_MODE_SPLIT,
+            'splits' => [
+                ['amountSource' => 'purpose_marker', 'marker' => 'Zinsen', 'debitAccountId' => 100, 'creditAccountId' => 200],
+                ['amountSource' => 'purpose_marker', 'marker' => 'Kreditprovision', 'debitAccountId' => 101, 'creditAccountId' => 200],
+            ],
+        ]);
+
+        $line = $this->emptyLine([
+            'amount' => '-41.50',
+            'purpose' => 'Information zur Abrechnung Kreditprovision 4,20- Entgelte 37,30-',
+        ]);
+
+        $this->applicator->apply($rule, $line);
+
+        self::assertSame([], $line['splits']);
+        self::assertSame(ImportState::LINE_STATUS_PENDING, $line['status']);
+        self::assertSame('accounting.bank_import.rule.warning.split_marker_missing', $line['ruleWarning']['key']);
+        self::assertSame(['%marker%' => 'Zinsen'], $line['ruleWarning']['params']);
+    }
+
+    public function testSplitActionKeepsLinePendingWhenMarkerIsMissingAndRemainderIsConfigured(): void
+    {
+        $rule = $this->createRule([
+            'mode' => BankImportRule::ACTION_MODE_SPLIT,
+            'splits' => [
+                ['amountSource' => 'purpose_marker', 'marker' => 'Zinsen', 'debitAccountId' => 100, 'creditAccountId' => 200],
+                ['remainder' => true, 'debitAccountId' => 102, 'creditAccountId' => 200],
+            ],
+        ]);
+
+        $line = $this->emptyLine([
+            'amount' => '-41.50',
+            'purpose' => 'Information zur Abrechnung Entgelte 41,50-',
+        ]);
+
+        $this->applicator->apply($rule, $line);
+
+        self::assertSame([], $line['splits']);
+        self::assertSame(ImportState::LINE_STATUS_PENDING, $line['status']);
+        self::assertSame('accounting.bank_import.rule.warning.split_marker_missing', $line['ruleWarning']['key']);
+    }
+
     public function testSplitActionKeepsLinePendingWhenRegexAmountIsMissing(): void
     {
         $rule = $this->createRule([
