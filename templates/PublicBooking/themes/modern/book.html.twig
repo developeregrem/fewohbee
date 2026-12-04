@@ -88,8 +88,9 @@
 
                 <div class="fhb-actions">
                     {# Once the calendar is live the guest has already seen the availability,
-                       so the button leads on to prices instead of promising another check. #}
-                    <button type="submit" name="intent" value="availability" class="btn btn-outline-primary">
+                       so the button leads on to prices instead of promising another check.
+                       It is the main action until rooms are on offer; then it just re-runs the search. #}
+                    <button type="submit" name="intent" value="availability" class="btn {{ currentStep == 1 or availability is empty ? 'btn-primary' : 'btn-outline-primary' }}">
                         <span data-fhb-label-default>{{ 'online_booking.public.check_availability'|trans }}</span>
                         <span data-fhb-label-calendar hidden>{{ 'online_booking.public.calendar.continue'|trans }}</span>
                     </button>

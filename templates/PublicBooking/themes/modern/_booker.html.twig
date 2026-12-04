@@ -4,7 +4,7 @@
     <div class="col-12 col-md-3">
         <label class="fhb-label" for="salutation">{{ 'customer.salutation'|trans }}</label>
         <select class="form-select" id="salutation" name="salutation" required>
-            <option value="">--</option>
+            <option value="">{{ 'online_booking.public.select_placeholder'|trans }}</option>
             {# Guests read the salutation in their language; the stored wording is what is sent. #}
             {% for label, salutation in salutation_choices() %}
                 <option value="{{ salutation }}" {% if booker.salutation == salutation %}selected{% endif %}>{{ label }}</option>

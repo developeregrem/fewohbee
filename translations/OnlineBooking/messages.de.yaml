@@ -169,6 +169,7 @@ online_booking:
     summary_title: "Zusammenfassung"
     selected_categories: "Ausgewählte Kategorien"
     select_salutation: "Anrede auswählen"
+    select_placeholder: "Bitte wählen"
     name: "Name"
     email: "E-Mail"
     phone: "Telefon"
@@ -228,6 +229,7 @@ online_booking:
     guest_plural: "Gäste"
     selection:
       hint: "{1} Wählen Sie mit „+“ das gewünschte Zimmer aus.|]1,Inf] Wählen Sie mit „+“ insgesamt %count% Zimmer aus."
+      price_period: "{1} Preise für 1 Nacht.|]1,Inf] Preise für %count% Nächte."
       preselected: "Die zu Ihrer Suche passende Auswahl ist bereits eingetragen. Mit „+“ und „−“ können Sie sie ändern."
       none: "Bitte wählen Sie oben mit „+“ ein Zimmer aus."
       rooms_missing: "Bitte wählen Sie noch die übrigen Zimmer aus."
