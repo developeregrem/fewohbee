@@ -37,7 +37,10 @@ class RoomCategoryType extends AbstractType
                 'expanded' => true,
                 'choice_label' => static fn (RoomCategoryKind $kind): string => $kind->labelKey(),
             ])
-            ->add('acronym', TextType::class, ['label' => 'category.acronym'])
+            ->add('acronym', TextType::class, [
+                'label' => 'category.acronym',
+                'attr' => ['maxlength' => RoomCategory::ACRONYM_MAX_LENGTH],
+            ])
             ->add('details', TextareaType::class, [
                 'label' => 'category.details',
                 'required' => false,

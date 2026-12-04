@@ -18,6 +18,8 @@ class RoomCategory implements ContentTranslatable
 {
     use ContentTranslationsTrait;
 
+    public const ACRONYM_MAX_LENGTH = 5;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -31,8 +33,8 @@ class RoomCategory implements ContentTranslatable
     /** @var Collection<int, Price> */
     #[ORM\ManyToMany(targetEntity: 'App\Entity\Price', mappedBy: 'roomCategories')]
     private Collection $prices;
-    #[ORM\Column(type: 'string', length: 5, nullable: true)]
-    #[Assert\Length(max: 5)]
+    #[ORM\Column(type: 'string', length: self::ACRONYM_MAX_LENGTH, nullable: true)]
+    #[Assert\Length(max: self::ACRONYM_MAX_LENGTH)]
     private ?string $acronym = null;
 
     #[ORM\Column(type: 'text', nullable: true)]
