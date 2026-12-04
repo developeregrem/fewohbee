@@ -1,28 +1,28 @@
-<form id="invoice-number-form" class="form-horizontal" role="form" method="POST"
+<form id="invoice-number-form" role="form" method="POST"
       action="{{ path('invoices.edit.invoice.number.save') }}"
       data-action="submit->invoices#submitFormAction" data-controller="invoices" data-payment-due-scope="">
     <div class="modal-body px-lg-5">
         <div class="row">
+            {# Form grid of hand-written forms (AGENTS.md §12): label left from sm, every field fills its column #}
             <div class="col-md-7">
-                <p>
-                <div class="row">
-                    <label for="salutation" class="col-sm-4 col-form-label">{{ 'invoice.number.short'|trans }} *</label>
+                <div class="row mb-3">
+                    <label for="invoice-number" class="col-sm-4 col-form-label text-sm-end">{{ 'invoice.number.short'|trans }} *</label>
                     <div class="col-sm">
-                        <input type="text" class="form-control" id="salutatinumberon" name="number" value="{{ invoice.number }}" required>
+                        <input type="text" class="form-control" id="invoice-number" name="number" value="{{ invoice.number }}" required>
                     </div>
                 </div>
-                <div class="row">
-                    <label for="firstname" class="col-sm-4 col-form-label">{{ 'invoice.date2'|trans }} *</label>
+                <div class="row mb-3">
+                    <label for="date" class="col-sm-4 col-form-label text-sm-end">{{ 'invoice.date2'|trans }} *</label>
                     <div class="col-sm">
-                        <input type="date" class="form-control" style="width: 7rem" id="date" name="date" value="{{ invoice.date|date("Y-m-d") }}" required
+                        <input type="date" class="form-control" id="date" name="date" value="{{ invoice.date|date("Y-m-d") }}" required
                                data-payment-invoice-date="" data-action="change->invoices#paymentInvoiceDateChangedAction">
                     </div>
                 </div>
                 <div class="row">
-                    <label for="payment_due_date" class="col-sm-4 col-form-label text-nowrap">{{ 'invoice.payment_due.date'|trans }}{% if dueDateRequired %} *{% endif %}</label>
+                    <label for="payment_due_date" class="col-sm-4 col-form-label text-sm-end">{{ 'invoice.payment_due.date'|trans }}{% if dueDateRequired %} *{% endif %}</label>
                     <div class="col-sm">
                         {% set dueDateWidget %}
-                            <input type="date" class="form-control" style="width: 7rem" id="payment_due_date" name="payment_due_date"
+                            <input type="date" class="form-control" id="payment_due_date" name="payment_due_date"
                                    value="{{ invoice.paymentDueDate ? invoice.paymentDueDate|date('Y-m-d') }}"{% if dueDateRequired %} required{% endif %}
                                    data-payment-due-date="">
                         {% endset %}
@@ -35,7 +35,6 @@
                         } %}
                     </div>
                 </div>
-                </p>
             </div>
             <div class="col-md-5 order-first order-md-last mb-4 mb-md-0">
                 {% include 'Invoices/invoice_form_reservation_list_fields.html.twig' %}

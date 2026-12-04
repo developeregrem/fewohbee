@@ -168,12 +168,11 @@
                         <div class="fw-semibold">{{ item.apartment.number }}</div>
                         <div class="small text-body-secondary">{{ item.apartment.description }}</div>
                     </div>
-                    <div class="text-end">
+                    {# Badges and the info button share one centred line, whatever size the button has
+                       (larger on touch screens); my-n2 keeps the line as high as a badge #}
+                    <div class="d-flex flex-wrap align-items-center justify-content-end gap-1">
                         {% if 'arrival' in item.categories %}
                             <span class="badge text-bg-success">{{ 'operations.frontdesk.arrivals'|trans }}</span>
-                            {% if reservation.arrivalTime %}
-                                <small class="d-block text-body-secondary" title="{{ 'reservation.arrivalTime'|trans }}"><i class="fas fa-clock me-1"></i>{{ reservation.arrivalTime|date('H:i') }}</small>
-                            {% endif %}
                         {% endif %}
                         {% if 'departure' in item.categories %}
                             <span class="badge text-bg-danger">{{ 'operations.frontdesk.departures'|trans }}</span>
@@ -181,18 +180,21 @@
                         {% if 'inhouse' in item.categories %}
                             <span class="badge text-bg-primary">{{ 'operations.frontdesk.inhouse'|trans }}</span>
                         {% endif %}
+                        <a href="#" class="btn btn-icon my-n2 me-n2"
+                           data-action="remote-dialog#open"
+                           data-url="{{ path('reservations.get.reservation', {'id': reservation.id}) }}"
+                           data-title="{{ 'reservation.details'|trans }}"
+                           title="{{ 'reservation.details'|trans }}" aria-label="{{ 'reservation.details'|trans }}">
+                            <i class="fas fa-info-circle" aria-hidden="true"></i>
+                        </a>
                     </div>
-                    <a href="#" class="btn btn-icon mt-n2 me-n2"
-                       data-action="remote-dialog#open"
-                       data-url="{{ path('reservations.get.reservation', {'id': reservation.id}) }}"
-                       data-title="{{ 'reservation.details'|trans }}"
-                       title="{{ 'reservation.details'|trans }}" aria-label="{{ 'reservation.details'|trans }}">
-                        <i class="fas fa-info-circle" aria-hidden="true"></i>
-                    </a>
                 </div>
                 <div class="mb-1">{{ guestNames|join(', ') ?: '-' }}</div>
                 <div class="small text-body-secondary mb-3">
                     {{ reservation.startDate|date('d.m.Y') }} – {{ reservation.visibleEndDate|date('d.m.Y') }}
+                    {% if 'arrival' in item.categories and reservation.arrivalTime %}
+                        · <span class="text-nowrap" title="{{ 'reservation.arrivalTime'|trans }}"><i class="fas fa-clock me-1" aria-hidden="true"></i>{{ reservation.arrivalTime|date('H:i') }}</span>
+                    {% endif %}
                 </div>
                 <div class="mb-3">
                     <label class="form-label small">{{ 'reservation.status'|trans }}</label>

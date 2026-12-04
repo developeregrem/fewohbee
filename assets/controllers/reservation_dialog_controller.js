@@ -59,6 +59,11 @@ export default class extends Controller {
         request({ url: this.urlValue, method: this.isNew ? 'POST' : 'GET', data, loader, target: this.dialogContent });
     }
 
+    /** The tab shown, by the name the details take it under (data-tab of the tab links) */
+    activeTab() {
+        return this.element.querySelector('.modal-tabs .nav-link.active')?.dataset.tab ?? null;
+    }
+
     /** The change of period and room, its free rooms for the properties chosen in the plan */
     edit(event) {
         event.preventDefault();
@@ -238,20 +243,19 @@ export default class extends Controller {
     }
 
     /**
-     * Saves period, room, guests and status: a free room's button saves that room, the footer's the
-     * room booked. The server answers with this page again, saying so or what is wrong.
+     * Saves period, room and guests: a free room's button saves that room, the footer's the room
+     * booked. The server answers with this page again, saying so or what is wrong. The status is
+     * changed at the badge of the details (changeStatus).
      */
     saveChange(event) {
         event.preventDefault();
         const button = event.currentTarget;
         const options = button.closest('[data-room-options]') ?? this.element.querySelector('#selectedAppartments [data-room-options]');
         const form = this.element.querySelector('#reservation-period');
-        const status = options?.querySelector('select[name="status"]')?.value;
-        if (!form || !status) {
+        if (!form || !options) {
             return;
         }
         const data = {
-            status,
             guestCounts: options.querySelector('input[name="guestCounts"]')?.value ?? '',
             persons: options.querySelector('input[name="persons"]')?.value ?? '',
             id: this.idValue,
@@ -263,6 +267,30 @@ export default class extends Controller {
             data.adultRuleOverride = '1';
         }
         this.post(form.dataset.saveUrl, data, () => this.changed(true));
+    }
+
+    /**
+     * A status picked at the badge of the details: saved at once, then the details again and the
+     * plan told, whose bar takes the status's colour.
+     */
+    changeStatus(event) {
+        event.preventDefault();
+        const option = event.currentTarget;
+        const picker = option.closest('[data-status-url]');
+        if (!picker || option.getAttribute('aria-current') === 'true') {
+            return;
+        }
+        request({
+            url: picker.dataset.statusUrl,
+            method: 'POST',
+            loader: false,
+            data: { status: event.params.status, _token: picker.dataset.statusToken },
+            onSuccess: () => {
+                this.showDetails(this.activeTab(), false);
+                this.changed(true);
+            },
+            onError: (message, status) => this.showAlert(message, status),
+        });
     }
 
     // ----- remark, prices and confirmation -----

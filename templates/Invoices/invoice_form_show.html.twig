@@ -7,31 +7,38 @@
                 {% include 'feedback.html.twig' with {'error': error, 'app': app } %}
             </div>
         </div>
-        <div class="row g-3">
+        {# In edit mode each block opens its dialog on a tap: its stretched link is an invoice-edit-field
+           like every edit control here, and the block frames itself while the link shows (invoices.css);
+           gx-4 keeps a gap between two frames side by side #}
+        <div class="row gx-4 gy-3">
             <div class="col-12 col-sm">
-                <div class="fw-semibold">
-                    {{ invoice.salutation }} {{ invoice.firstname }} {{ invoice.lastname }}
-                    <twig:IconButton icon="pen" :label="'button.edit'|trans" class="invoice-edit-field d-none"
-                                 data-action="click->invoices#openModalAction" data-url="{{ path('invoices.get.invoice.customer.change', {'id': invoice.id}) }}"/>
+                <div class="invoice-editable">
+                    <div class="fw-semibold">{{ invoice.salutation }} {{ invoice.firstname }} {{ invoice.lastname }}</div>
+                    {% if invoice.company is not empty %}<div>{{ invoice.company }}</div>{% endif %}
+                    <div>{{ invoice.address }}</div>
+                    <div>{% if invoice.country is not empty %}{{ invoice.country }}-{% endif %}{{ invoice.zip }} {{ invoice.city }}</div>
+                    {% if invoice.phone is not empty or invoice.email is not empty %}
+                        <div class="d-flex flex-wrap column-gap-3 text-body-secondary">
+                            {% if invoice.phone is not empty %}<span><i class="fa-solid fa-phone fa-sm me-1"></i>{{ invoice.phone }}</span>{% endif %}
+                            {% if invoice.email is not empty %}<span class="text-break"><i class="fa-solid fa-envelope fa-sm me-1"></i>{{ invoice.email }}</span>{% endif %}
+                        </div>
+                    {% endif %}
+                    <a href="#" class="invoice-edit-field d-none stretched-link" title="{{ 'button.edit'|trans }}"
+                       aria-label="{{ 'button.edit'|trans }}: {{ invoice.firstname }} {{ invoice.lastname }}"
+                       data-action="click->invoices#openModalAction" data-url="{{ path('invoices.get.invoice.customer.change', {'id': invoice.id}) }}"></a>
                 </div>
-                {% if invoice.company is not empty %}<div>{{ invoice.company }}</div>{% endif %}
-                <div>{{ invoice.address }}</div>
-                <div>{% if invoice.country is not empty %}{{ invoice.country }}-{% endif %}{{ invoice.zip }} {{ invoice.city }}</div>
-                {% if invoice.phone is not empty or invoice.email is not empty %}
-                    <div class="d-flex flex-wrap column-gap-3 text-body-secondary">
-                        {% if invoice.phone is not empty %}<span><i class="fa-solid fa-phone fa-sm me-1"></i>{{ invoice.phone }}</span>{% endif %}
-                        {% if invoice.email is not empty %}<span class="text-break"><i class="fa-solid fa-envelope fa-sm me-1"></i>{{ invoice.email }}</span>{% endif %}
-                    </div>
-                {% endif %}
             </div>
-            <div class="col-12 col-sm-auto d-flex align-items-start gap-1">
-                {% include 'Invoices/_invoice_header_dates.html.twig' %}
-                <twig:IconButton icon="pen" :label="'button.edit'|trans" class="invoice-edit-field d-none"
-                                 data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.invoice.number.show', {'id': invoice.id}) }}"/>
+            <div class="col-12 col-sm-auto">
+                <div class="invoice-editable">
+                    {% include 'Invoices/_invoice_header_dates.html.twig' %}
+                    <a href="#" class="invoice-edit-field d-none stretched-link" title="{{ 'button.edit'|trans }}"
+                       aria-label="{{ 'button.edit'|trans }}: {{ 'invoice.number'|trans }}, {{ 'invoice.date'|trans }}"
+                       data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.invoice.number.show', {'id': invoice.id}) }}"></a>
+                </div>
             </div>
         </div>
 
-        <table class="table table-hover invoice-positions mt-4">
+        <table class="table table-hover invoice-positions mt-4" data-controller="row-link" data-action="click->row-link#open">
             <thead>
             <tr>
                 <th>{{ 'invoice.position.appartment'|trans }}</th>
@@ -63,7 +70,9 @@
                     </td>
                     <td class="text-end">{{ appartment.totalPrice }}</td>
                     <td class="invoice-edit-field d-none text-end text-nowrap">
-                        <twig:IconButton icon="pen" :label="'button.edit'|trans" data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.apartment.position', {'invoiceId': invoice.id, 'id': appartment.id}) }}"/>
+                        {# Edit mode: a tap on the row edits the position (row-link); this link stays for keyboards #}
+                        <a href="#" class="visually-hidden-focusable" data-row-link-target="link"
+                           data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.apartment.position', {'invoiceId': invoice.id, 'id': appartment.id}) }}">{{ 'button.edit'|trans }}</a>
                         <twig:IconButton icon="trash-alt" :label="'button.delete'|trans" class="text-danger" data-action="click->invoices#removeApartmentPositionEditAction" data-url="{{ path('invoices.delete.appartment.invoice.position') }}" data-index="{{ appartment.id }}"/>
                     </td>
                 </tr>
@@ -86,7 +95,7 @@
         </table>
         {% set apartmentModifierPositions = invoice.positions|filter(p => p.positionGroup == 'apartment_modifier') %}
         {% if apartmentModifierPositions|length > 0 %}
-            <table class="table table-hover invoice-positions mt-4">
+            <table class="table table-hover invoice-positions mt-4" data-controller="row-link" data-action="click->row-link#open">
                 <thead>
                 <tr>
                     <th>{{ 'invoice.apartment_modifier.heading'|trans }}</th>
@@ -109,7 +118,9 @@
                         </td>
                         <td class="text-end">{{ position.totalPrice }}</td>
                         <td class="invoice-edit-field d-none text-end text-nowrap">
-                            <twig:IconButton icon="pen" :label="'button.edit'|trans" data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.miscellaneous.position', {'invoiceId': invoice.id, 'id': position.id}) }}"/>
+                            {# Edit mode: a tap on the row edits the position (row-link); this link stays for keyboards #}
+                            <a href="#" class="visually-hidden-focusable" data-row-link-target="link"
+                               data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.miscellaneous.position', {'invoiceId': invoice.id, 'id': position.id}) }}">{{ 'button.edit'|trans }}</a>
                             <twig:IconButton icon="trash-alt" :label="'button.delete'|trans" class="text-danger" data-action="click->invoices#removeMiscPositionEditAction" data-url="{{ path('invoices.delete.miscellaneous.invoice.position') }}" data-index="{{ position.id }}"/>
                         </td>
                     </tr>
@@ -124,7 +135,7 @@
 
         {% set touristTaxPositions = invoice.positions|filter(p => p.positionGroup == 'tourist_tax') %}
         {% if touristTaxPositions|length > 0 %}
-            <table class="table table-hover invoice-positions mt-4">
+            <table class="table table-hover invoice-positions mt-4" data-controller="row-link" data-action="click->row-link#open">
                 <thead>
                 <tr>
                     <th>{{ 'invoice.tourist_tax.heading'|trans }}</th>
@@ -147,7 +158,9 @@
                         </td>
                         <td class="text-end">{{ position.totalPrice }}</td>
                         <td class="invoice-edit-field d-none text-end text-nowrap">
-                            <twig:IconButton icon="pen" :label="'button.edit'|trans" data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.miscellaneous.position', {'invoiceId': invoice.id, 'id': position.id}) }}"/>
+                            {# Edit mode: a tap on the row edits the position (row-link); this link stays for keyboards #}
+                            <a href="#" class="visually-hidden-focusable" data-row-link-target="link"
+                               data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.miscellaneous.position', {'invoiceId': invoice.id, 'id': position.id}) }}">{{ 'button.edit'|trans }}</a>
                             <twig:IconButton icon="trash-alt" :label="'button.delete'|trans" class="text-danger" data-action="click->invoices#removeMiscPositionEditAction" data-url="{{ path('invoices.delete.miscellaneous.invoice.position') }}" data-index="{{ position.id }}"/>
                         </td>
                     </tr>
@@ -160,7 +173,7 @@
             </table>
         {% endif %}
 
-        <table class="table table-hover invoice-positions mt-4">
+        <table class="table table-hover invoice-positions mt-4" data-controller="row-link" data-action="click->row-link#open">
             <thead>
             <tr>
                 <th>{{ 'invoice.position.additional'|trans }}</th>
@@ -187,7 +200,9 @@
                     </td>
                     <td class="text-end">{{ position.totalPrice }}</td>
                     <td class="invoice-edit-field d-none text-end text-nowrap">
-                        <twig:IconButton icon="pen" :label="'button.edit'|trans" data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.miscellaneous.position', {'invoiceId': invoice.id, 'id': position.id}) }}"/>
+                        {# Edit mode: a tap on the row edits the position (row-link); this link stays for keyboards #}
+                        <a href="#" class="visually-hidden-focusable" data-row-link-target="link"
+                           data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.miscellaneous.position', {'invoiceId': invoice.id, 'id': position.id}) }}">{{ 'button.edit'|trans }}</a>
                         <twig:IconButton icon="trash-alt" :label="'button.delete'|trans" class="text-danger" data-action="click->invoices#removeMiscPositionEditAction" data-url="{{ path('invoices.delete.miscellaneous.invoice.position') }}" data-index="{{ position.id }}"/>
                     </td>
                 </tr>
@@ -242,22 +257,25 @@
             </div>
         </div>
         {% endif %}
-        <div class="row g-3 mt-1">
+        <div class="row gx-4 gy-3 mt-1">
+            {# Payment means and remark share one dialog #}
             <div class="col-12 col-sm">
-                <div class="d-flex align-items-center gap-1 mb-1">
-                    <h2 class="small text-uppercase fw-semibold text-body-secondary mb-0">{{ 'invoice.paymentmeans.label'|trans }}</h2>
-                    <twig:IconButton icon="pen" :label="'button.edit'|trans" class="invoice-edit-field d-none my-n2"
-                                     data-action="click->invoices#changeInvoiceRemarkAction" data-url="{{ path('invoices.edit.invoice.remark.show', {'id': invoice.id}) }}"/>
+                <div class="invoice-editable">
+                    <h2 class="small text-uppercase fw-semibold text-body-secondary mb-1">{{ 'invoice.paymentmeans.label'|trans }}</h2>
+                    <div>{% if invoice.paymentMeans %}{{ invoice.paymentMeans.name|trans }}{% else %}-{% endif %}</div>
+                    <a href="#" class="invoice-edit-field d-none stretched-link" title="{{ 'button.edit'|trans }}"
+                       aria-label="{{ 'button.edit'|trans }}: {{ 'invoice.paymentmeans.label'|trans }}"
+                       data-action="click->invoices#changeInvoiceRemarkAction" data-url="{{ path('invoices.edit.invoice.remark.show', {'id': invoice.id}) }}"></a>
                 </div>
-                <div>{% if invoice.paymentMeans %}{{ invoice.paymentMeans.name|trans }}{% else %}-{% endif%}</div>
             </div>
             <div class="col-12 col-sm">
-                <div class="d-flex align-items-center gap-1 mb-1">
-                    <h2 class="small text-uppercase fw-semibold text-body-secondary mb-0">{{ 'invoice.remark'|trans }}</h2>
-                    <twig:IconButton icon="pen" :label="'button.edit'|trans" class="invoice-edit-field d-none my-n2"
-                                     data-action="click->invoices#changeInvoiceRemarkAction" data-url="{{ path('invoices.edit.invoice.remark.show', {'id': invoice.id}) }}"/>
+                <div class="invoice-editable">
+                    <h2 class="small text-uppercase fw-semibold text-body-secondary mb-1">{{ 'invoice.remark'|trans }}</h2>
+                    <div class="text-body-secondary">{% if invoice.remark %}{{ invoice.remark|nl2br }}{% else %}-{% endif %}</div>
+                    <a href="#" class="invoice-edit-field d-none stretched-link" title="{{ 'button.edit'|trans }}"
+                       aria-label="{{ 'button.edit'|trans }}: {{ 'invoice.remark'|trans }}"
+                       data-action="click->invoices#changeInvoiceRemarkAction" data-url="{{ path('invoices.edit.invoice.remark.show', {'id': invoice.id}) }}"></a>
                 </div>
-                <div class="text-body-secondary">{% if invoice.remark %}{{ invoice.remark|nl2br }}{% else %}-{% endif%}</div>
             </div>
         </div>
 

@@ -30,7 +30,8 @@
                         <small class="text-muted ms-2">· {{ 'guest_category.flag.no_occupancy'|trans }}</small>
                     {% endif %}
                 </div>
-                <div class="input-group input-group-sm" style="width: 8rem">
+                {# flex-shrink-0: a category with a wrapping note keeps the same field width as the others #}
+                <div class="input-group input-group-sm flex-shrink-0" style="width: 8rem">
                     <button type="button" class="btn btn-link btn-sm"
                             data-action="click->guest-counts#decrement"
                             data-category-id="{{ category.id }}"

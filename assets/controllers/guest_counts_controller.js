@@ -18,6 +18,10 @@ import { Controller } from '@hotwired/stimulus';
  *   - overrideContainer: wrapper around warning + toggle (hidden when adult >= 1)
  *   - overWarning:    transient warning shown when occupancy max is hit
  *
+ * Events:
+ *   - guest-counts:change  after every change by the user (not on connect), once the hidden
+ *                          fields hold it; a form that saves by itself listens for it
+ *
  * Values:
  *   - max: hard cap for the sum of categories flagged isCountedInOccupancy
  *          (typically the apartment's bedsMax). 0 / unset = no cap.
@@ -48,6 +52,7 @@ export default class extends Controller {
             }
         }
         this.recompute();
+        this.dispatch('change');
     }
 
     increment(event) {
@@ -64,6 +69,7 @@ export default class extends Controller {
         }
         input.value = (parseInt(input.value, 10) || 0) + 1;
         this.recompute();
+        this.dispatch('change');
     }
 
     decrement(event) {
@@ -72,12 +78,17 @@ export default class extends Controller {
         if (!input) {
             return;
         }
+        const before = input.value;
         input.value = Math.max(0, (parseInt(input.value, 10) || 0) - 1);
         this.recompute();
+        if (input.value !== before) {
+            this.dispatch('change');
+        }
     }
 
     overrideAction() {
         this.recompute();
+        this.dispatch('change');
     }
 
     recompute() {

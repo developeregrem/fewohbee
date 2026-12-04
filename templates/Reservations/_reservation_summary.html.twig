@@ -37,7 +37,34 @@
                 <div class="text-body-secondary">{{ 'reservation.import.booker.missing'|trans }}</div>
             {% endif %}
         </div>
-        <twig:StatusBadge :status="status" pill/>
+        {% if canEdit and reservationStatuses is defined %}
+            {# The status is changed right here: picked from the badge, saved at once
+               (reservation-dialog#changeStatus); looks like the payment status picker #}
+            <div class="dropdown flex-shrink-0"
+                 data-status-url="{{ path('reservations.update.status', {id: reservation.id}) }}"
+                 data-status-token="{{ csrf_token('reservation-status-update') }}">
+                <button type="button" class="reservation-status-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                        title="{{ 'reservation.status'|trans }}" aria-label="{{ 'reservation.status'|trans }}: {{ status|display_name }}">
+                    <twig:StatusBadge :status="status" pill/>
+                    <i class="fas fa-chevron-down small" aria-hidden="true"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    {% for option in reservationStatuses %}
+                        <li>
+                            <button type="button" class="dropdown-item reservation-status-option{{ option.id == status.id ? ' active' }}"
+                                    aria-current="{{ option.id == status.id ? 'true' : 'false' }}"
+                                    data-action="reservation-dialog#changeStatus" data-reservation-dialog-status-param="{{ option.id }}">
+                                <twig:ColorDot :color="option.color"/>
+                                <span>{{ option|display_name }}</span>
+                                <i class="fas fa-check reservation-status-option-check" aria-hidden="true"></i>
+                            </button>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% else %}
+            <twig:StatusBadge :status="status" pill/>
+        {% endif %}
     </div>
     <div class="mt-2">{{ reservation.appartment.number }} · {{ reservation.appartment.description }}</div>
     <div class="text-body-secondary">

@@ -1,17 +1,18 @@
-{# Number, invoice date and due date as label-value lines, shared by the invoice view and the new-invoice preview. #}
-<table class="text-nowrap">
-    <tr>
-        <th class="text-end pe-3">{{ 'invoice.number'|trans }}</th>
-        <td class="text-end">{{ invoice.number }}</td>
-    </tr>
-    <tr>
-        <th class="text-end pe-3">{{ 'invoice.date'|trans }}</th>
-        <td class="text-end">{{ invoice.date|date('d.m.Y') }}</td>
-    </tr>
+{# Number, invoice date and due date of an invoice, each value below a small label and side by side
+   (they wrap when the line is too short); shared by the invoice view and the new-invoice preview. #}
+<dl class="d-flex flex-wrap column-gap-4 row-gap-2 mb-0 text-nowrap">
+    <div>
+        <dt class="small fw-normal text-body-secondary">{{ 'invoice.number'|trans }}</dt>
+        <dd class="mb-0">{{ invoice.number }}</dd>
+    </div>
+    <div>
+        <dt class="small fw-normal text-body-secondary">{{ 'invoice.date'|trans }}</dt>
+        <dd class="mb-0">{{ invoice.date|date('d.m.Y') }}</dd>
+    </div>
     {% if invoice.paymentDueDate %}
-        <tr>
-            <th class="text-end pe-3">{{ 'invoice.payment_due.date'|trans }}</th>
-            <td class="text-end">{{ invoice.paymentDueDate|date('d.m.Y') }}</td>
-        </tr>
+        <div>
+            <dt class="small fw-normal text-body-secondary">{{ 'invoice.payment_due.date'|trans }}</dt>
+            <dd class="mb-0">{{ invoice.paymentDueDate|date('d.m.Y') }}</dd>
+        </div>
     {% endif %}
-</table>
+</dl>

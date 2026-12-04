@@ -67,3 +67,39 @@ details.einvoice-readiness > summary::-webkit-details-marker {
     margin-left: auto;
     font-weight: var(--feb-font-weight-strong);
 }
+
+/* A block of the invoice view that opens its dialog on a tap in edit mode (customer, number and
+   dates, payment means, remark). Its stretched link is an invoice-edit-field, shown in edit mode
+   only; while it shows, the block frames itself like a field. The negative margin keeps the text
+   where it stands outside edit mode, the frame reaches into the space around it - less far up and
+   down, so two blocks stacked in a g-3 row keep a gap between their frames. */
+.invoice-editable {
+    position: relative;
+    margin: -.25rem -.5rem;
+    padding: .25rem .5rem;
+    border: 1px dashed transparent;
+    border-radius: var(--feb-radius);
+}
+
+.invoice-editable:has(> .stretched-link:not(.d-none)) {
+    border-color: var(--feb-border-strong);
+    background-color: var(--feb-surface-2);
+}
+
+.invoice-editable:has(> .stretched-link:not(.d-none)):hover {
+    background-color: var(--feb-surface-3);
+}
+
+.invoice-editable > .stretched-link:focus-visible {
+    outline: 0;
+}
+
+.invoice-editable:has(> .stretched-link:focus-visible) {
+    box-shadow: 0 0 0 .2rem var(--feb-focus-ring);
+}
+
+/* In edit mode a position opens on a tap anywhere in its row (row-link); its link sits hidden in
+   the edit cell, which is only shown in edit mode */
+.invoice-positions > tbody > tr:has(> .invoice-edit-field:not(.d-none) [data-row-link-target~="link"]) {
+    cursor: pointer;
+}

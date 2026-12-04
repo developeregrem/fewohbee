@@ -15,16 +15,29 @@
 
 {% use 'Reservations/_resevation_popover.html.twig' %}
 
-{# Width of the apartment column, in characters of its longest label - the
-   header counts too, since it has to fit. CSS cannot work this out on its
-   own: on a table, min-width/max-width on cells are undefined per spec and
-   ignored, and width is only a suggestion, so a table stretched to 100% hands
-   the leftover space to every column including this one. See #reservation-table
-   in styles/views/reservations.css, which turns these two values into a fixed layout. #}
-{% set nameColumnChars = ('reservation.appartment.name'|trans)|length %}
+{# Width of the apartment column, in characters of its longest line - the
+   header counts too, since it has to fit. A room is its number and at the right
+   edge its extras: an event space's icon and, where the operator set one, its
+   category's acronym as a small tag (set smaller, its characters count for less,
+   plus the tag's padding and the gap). The extras of all rooms share one column
+   (extrasChars), the numbers are centred in the space left of it, so they stand
+   on one axis. CSS cannot work this out on its own: on a table,
+   min-width/max-width on cells are undefined per spec and ignored, and width is
+   only a suggestion, so a table stretched to 100% hands the leftover space to
+   every column including this one. See #reservation-table in
+   styles/views/reservations.css, which turns these values into a fixed layout.
+   Phones show the number only: nameColumnCharsNarrow is the width without extras. #}
+{% set numberChars = 0 %}
+{% set extrasChars = 0 %}
 {% for row in grid.rows %}
-    {% set nameColumnChars = max(nameColumnChars, row.apartmentLabel|length) %}
+    {% set acronym = row.apartment.roomCategory.acronym ?? '' %}
+    {% set iconChars = row.apartment.eventSpace ? 2.75 : 0 %}
+    {% set numberChars = max(numberChars, row.apartment.number|length) %}
+    {% set extrasChars = max(extrasChars, iconChars + (acronym is not empty ? acronym|length * 0.75 + 2.5 : 0)) %}
 {% endfor %}
+{% set headerChars = ('reservation.appartment.name'|trans)|length %}
+{% set nameColumnChars = max(headerChars, (numberChars + extrasChars)|round(0, 'ceil')) %}
+{% set nameColumnCharsNarrow = max(headerChars, numberChars) %}
 
 {# Everything a day header shows besides the label - holidays, calendar
    entries, the "add entry" link - arrives resolved on col (see
@@ -85,7 +98,7 @@
     <table class="table table-hover table-bordered table-reservation m-0 table-sticky mb-2" id="reservation-table"
            data-calendar-week-label="{{ 'reservation.table.calendarweek'|trans }}"
            data-reservation-move-token="{{ csrf_token('reservation_move') }}"
-           style="--reservation-name-col: {{ nameColumnChars }}ch; --reservation-day-count: {{ grid.dayColumns|length }};">
+           style="--reservation-name-col: {{ nameColumnChars }}ch; --reservation-name-col-narrow: {{ nameColumnCharsNarrow }}ch; --reservation-extras-col: {{ extrasChars }}ch; --reservation-day-count: {{ grid.dayColumns|length }};">
         {# Explicit columns because the layout is fixed: without them the month
            row's colspans would decide the widths, and a month covering three
            days would claim as much room as one covering twenty-seven. The
@@ -127,7 +140,7 @@
 
         {# ── Day number headers ── #}
         <tr class="table-days">
-            <th class="text-center">{{ 'reservation.appartment.name'|trans }}</th>
+            <th class="room-column-head">{{ 'reservation.appartment.name'|trans }}</th>
             {% for col in grid.dayColumns %}
                 {{ calendarMacros.dayHeaderCell(col, '%02d'|format(col.dayOfMonth)) }}
             {% endfor %}
@@ -141,9 +154,9 @@
         {% for row in grid.rows %}
             {# Subsidiary group header #}
             {% if not row.isSubRow and grid.subsidiaryBreaks[row.apartment.id] is defined %}
-                <tr>
-                    <td colspan="{{ totalColumnCount }}" class="fw-semibold">
-                        {{ grid.subsidiaryBreaks[row.apartment.id] ?? '' }}
+                <tr class="room-group">
+                    <td colspan="{{ totalColumnCount }}">
+                        <span class="room-group-label">{{ grid.subsidiaryBreaks[row.apartment.id] ?? '' }}</span>
                     </td>
                 </tr>
             {% endif %}
@@ -163,18 +176,25 @@
                 {% if row.isSubRow %}
                     <td></td>
                 {% else %}
-                    <td class="text-center room-info"
+                    {% set roomCategory = row.apartment.roomCategory %}
+                    <td class="room-info"
                         data-bs-container="body" data-bs-toggle="popover" data-bs-placement="right"
                         data-bs-content="{{ roomInfo }}" data-bs-trigger="hover"
                     >
-                        <a href="{{ path('start.toggle.view', {
+                        <a class="room-label" href="{{ path('start.toggle.view', {
                             show: 'yearly',
                             apartmentId: row.apartment.id
                         }) }}" title="{{ 'reservation.table.view.yearly'|trans }}">
-                            {{ row.apartmentLabel }}
+                            <span class="room-label-name">{{ row.apartment.number }}</span>
+                            {% set hasTag = roomCategory and roomCategory.acronym is not empty %}
+                            {% if row.apartment.eventSpace or hasTag %}
+                                <span class="room-label-extras">
+                                    {# Event spaces are booked by the day: whole cells instead of arrival and departure halves #}
+                                    {% if row.apartment.eventSpace %}<i class="fa-solid fa-people-roof room-label-icon" aria-label="{{ 'category.kind.event_space'|trans }}"></i>{% endif %}
+                                    {% if hasTag %}<span class="room-label-category" aria-label="{{ roomCategory.name }}">{{ roomCategory.acronym }}</span>{% endif %}
+                                </span>
+                            {% endif %}
                         </a>
-                        {# Event spaces are booked by the day: whole cells instead of arrival and departure halves #}
-                        {% if row.apartment.eventSpace %}<i class="fa-solid fa-people-roof text-secondary small" aria-label="{{ 'category.kind.event_space'|trans }}"></i>{% endif %}
                     </td>
                 {% endif %}
 

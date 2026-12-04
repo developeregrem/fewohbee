@@ -12,14 +12,12 @@
 
     The menu only fills in the date; nothing of it is submitted.
 #}
-{# The outer block keeps it on its own line below a label; inline-flex keeps it only as wide as date and button. #}
-<div>
-<div class="input-group flex-nowrap d-inline-flex w-auto">
+{# As wide as its column, like every other field; the menu button is framed like the arrows of a DatePager. #}
+<div class="input-group flex-nowrap">
     {{ dateWidget|raw }}
     {% if invoiceDate %}
-        {# Styled like the copy buttons inside input groups elsewhere (e.g. Apartments/_sync_form). #}
         {# auto-close outside: typing into the own period must not close the menu. #}
-        <button type="button" class="btn btn-outline-secondary border-0 shadow-none px-2" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+        <button type="button" class="btn btn-secondary" data-bs-toggle="dropdown" data-bs-auto-close="outside"
                 aria-expanded="false" aria-label="{{ 'invoice.payment_due.choose'|trans }}" title="{{ 'invoice.payment_due.choose'|trans }}">
             <i class="fas fa-chevron-down" aria-hidden="true"></i>
         </button>
@@ -59,5 +57,4 @@
             {% endif %}
         </ul>
     {% endif %}
-</div>
 </div>

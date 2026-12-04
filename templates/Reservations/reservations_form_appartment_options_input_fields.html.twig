@@ -1,3 +1,6 @@
+{# A room's guests, in the steps of a new reservation and when a reservation is changed. Its status
+   is not set here: a new booking gets it in the preview, for all its rooms; a reservation at the
+   badge of its details. #}
 <div class="col-12 col-lg-8">
     {% include 'GuestCategory/_guest_counts_table.html.twig' with {
         categories: guestCategories|default([]),
@@ -7,21 +10,4 @@
         maxOccupancy: appartment.bedsmax|default(null),
         fieldNames: {counts: 'guestCounts', persons: 'persons', override: 'adultRuleOverride'},
     } only %}
-</div>
-<div class="col-12 col-lg-4">
-    <label for="status" class="form-label">{{ 'reservation.status'|trans }}</label>
-    <select id="status" name="status" class="form-select">
-        {# Determine the default status ID for new reservations is no system status #}
-        {% set defaultStatusId = null %}
-        {% if reservation is not defined or reservation is null %}
-            {% for status in reservationStatus %}
-                {% if defaultStatusId is null and status.code is null %}
-                    {% set defaultStatusId = status.id %}
-                {% endif %}
-            {% endfor %}
-        {% endif %}
-        {% for status in reservationStatus %}
-        <option value="{{ status.id }}"{% if reservation is defined and reservation is not null and reservation.reservationStatus.id == status.id %} selected{% elseif (reservation is not defined or reservation is null) and defaultStatusId == status.id %} selected{% endif %}>{{ status|display_name }}</option>
-        {% endfor %}
-    </select>
 </div>

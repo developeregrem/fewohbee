@@ -8,20 +8,20 @@
     <!-- Nav tabs -->
     <ul class="nav nav-underline flex-nowrap overflow-x-auto text-nowrap border-bottom modal-tabs">
         <li class="nav-item">
-            <a class="nav-link{% if tab is defined and tab == 'booker' %} active{% endif %}" href="#reservation" data-bs-toggle="tab">{{ 'reservation.tab.details'|trans }}</a>
+            <a class="nav-link{% if tab is defined and tab == 'booker' %} active{% endif %}" href="#reservation" data-bs-toggle="tab" data-tab="booker">{{ 'reservation.tab.details'|trans }}</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link{% if tab is defined and tab == 'guest' %} active{% endif %}" href="#guests" data-bs-toggle="tab" title="{{ 'reservation.preview.customer.inroom'|trans }}">{{ 'reservation.tab.guests'|trans }}</a>
+            <a class="nav-link{% if tab is defined and tab == 'guest' %} active{% endif %}" href="#guests" data-bs-toggle="tab" data-tab="guest" title="{{ 'reservation.preview.customer.inroom'|trans }}">{{ 'reservation.tab.guests'|trans }}</a>
         </li>
         <li class="nav-item">
             {% if booker is defined and booker is not null %}
-                <a class="nav-link{% if tab is defined and tab == 'correspondence' %} active{% endif %}" href="#correspondence" data-bs-toggle="tab">{{ 'reservation.correspondences'|trans }}</a>
+                <a class="nav-link{% if tab is defined and tab == 'correspondence' %} active{% endif %}" href="#correspondence" data-bs-toggle="tab" data-tab="correspondence">{{ 'reservation.correspondences'|trans }}</a>
             {% else %}
                 <span class="nav-link disabled text-muted" aria-disabled="true">{{ 'reservation.correspondences'|trans }}</span>
             {% endif %}
         </li>
         <li class="nav-item">
-            <a class="nav-link{% if tab is defined and tab == 'prices' %} active{% endif %}" href="#prices" data-bs-toggle="tab">
+            <a class="nav-link{% if tab is defined and tab == 'prices' %} active{% endif %}" href="#prices" data-bs-toggle="tab" data-tab="prices">
                 {{ 'reservation.prices.title'|trans }}
                 {# Invoices are usually created without opening this tab, so a changed price list must show from outside. #}
                 {% if priceListChange is defined and priceListChange is not null %}<span class="badge rounded-pill text-bg-info ms-1" title="{{ 'reservation.price.list_changed.title'|trans }}">!</span>{% endif %}
@@ -29,7 +29,7 @@
         </li>
         {% if guestCheckIn is defined and guestCheckIn %}
         <li class="nav-item">
-            <a class="nav-link{% if tab is defined and tab == 'checkin' %} active{% endif %}" href="#guest-checkin" data-bs-toggle="tab">
+            <a class="nav-link{% if tab is defined and tab == 'checkin' %} active{% endif %}" href="#guest-checkin" data-bs-toggle="tab" data-tab="checkin">
                 {{ 'guest_checkin.tab.label'|trans }}
                 {# A submission waiting for review is easy to miss behind the tab. #}
                 {% if guestCheckIn.status.value == 'submitted' %}<span class="badge rounded-pill text-bg-primary ms-1" title="{{ 'guest_checkin.status.submitted'|trans }}">1</span>{% endif %}
@@ -84,7 +84,6 @@
                                 · {{ reservationMacros.length(reservation) }}
                                 · {{ 'reservation.summary.persons'|trans({'%count%': reservation.persons}) }}
                                 {{ reservationMacros.guest_counts(reservation, guestCategoriesById|default({})) }}
-                                · {{ reservation.reservationStatus|display_name }}
                             </div>
                         </li>
                     {% endfor %}
@@ -96,17 +95,26 @@
                     <h2 class="small text-uppercase fw-semibold text-body-secondary me-auto mb-0">{{ 'reservation.details.stay'|trans }}</h2>
                 </div>
                 <div class="row g-3">
-                    <div class="col-6 col-lg-4">
+                    <div class="col-6 col-lg-3">
                         <label for="reservation-arrivalTime" class="form-label">{{ 'reservation.arrivalTime'|trans }}</label>
                         <input type="time" id="reservation-arrivalTime" name="arrivalTime" class="form-control"
                                value="{{ first.arrivalTime ? first.arrivalTime|date('H:i') }}">
                     </div>
-                    <div class="col-6 col-lg-4">
+                    <div class="col-6 col-lg-3">
                         <label for="reservation-departureTime" class="form-label">{{ 'reservation.departureTime'|trans }}</label>
                         <input type="time" id="reservation-departureTime" name="departureTime" class="form-control"
                                value="{{ first.departureTime ? first.departureTime|date('H:i') }}">
                     </div>
-                    <div class="col-12 col-lg-4">
+                    {# Status and origin hold for every room of the booking #}
+                    <div class="col-6 col-lg-3">
+                        <label for="reservation-status" class="form-label">{{ 'reservation.status'|trans }}</label>
+                        <select id="reservation-status" name="reservation-status" class="form-select">
+                            {% for status in reservationStatuses %}
+                                <option value="{{ status.id }}"{% if first.reservationStatus and status.id == first.reservationStatus.id %} selected{% endif %}>{{ status|display_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-lg-3">
                         <label for="reservation-origin" class="form-label">{{ 'reservation.origin'|trans }}</label>
                         <select id="reservation-origin" name="reservation-origin" class="form-select">
                             {% for origin in origins %}

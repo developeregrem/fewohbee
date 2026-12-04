@@ -489,6 +489,7 @@ class ReservationServiceController extends AbstractController
         HttpKernelInterface $kernel,
         RequestStack $requestStack,
         ReservationPeriodService $periodService,
+        ReservationService $rs,
         Request $request,
     ): Response {
         $newReservationsInformationArray = $requestStack->getSession()->get('reservationInCreation');
@@ -505,7 +506,8 @@ class ReservationServiceController extends AbstractController
                 $request->request->get('appartmentid'),
                 $period->start->format('Y-m-d'),
                 $period->end->format('Y-m-d'),
-                $request->request->get('status'),
+                // The status of the whole booking is chosen in the preview
+                $request->request->get('status', $rs->getDefaultSelectableReservationStatusId()),
                 (int) $request->request->get('persons', 0)
             );
             $guestCountsRaw = $request->request->get('guestCounts', '{}');
@@ -657,7 +659,6 @@ class ReservationServiceController extends AbstractController
                 : (int) $request->request->get('persons', 0));
             $newReservationInformation->setAdultRuleOverride((bool) $request->request->get('adultRuleOverride', false));
             $newReservationInformation->setKurtaxeWaived((bool) $request->request->get('kurtaxeWaived', false));
-            $newReservationInformation->setReservationStatus($request->request->get('status'));
 
             $requestStack->getSession()->set('reservationInCreation', $newReservationsInformationArray);
         } else {
@@ -883,6 +884,7 @@ class ReservationServiceController extends AbstractController
                 : false,
             'guestCategoriesById' => $guestCategoriesById,
             'nightRates' => array_merge(...array_map(static fn (Reservation $reservation): array => $ps->getNightRates($reservation), $reservations)),
+            'reservationStatuses' => $em->getRepository(ReservationStatus::class)->findAll(),
         ]);
     }
 
@@ -911,6 +913,11 @@ class ReservationServiceController extends AbstractController
                 return $this->render('feedback.html.twig', ['error' => true]);
             }
 
+            // Picked in the preview for the whole booking; without one each room keeps the default
+            // status it was added with
+            $statusId = $request->request->getInt('reservation-status');
+            $status = $statusId > 0 ? $em->getRepository(ReservationStatus::class)->find($statusId) : null;
+
             $newReservationsInformationArray = $requestStack->getSession()->get('reservationInCreation');
 
             $booker = $em->getRepository(Customer::class)->find($requestStack->getSession()->get('booker'));
@@ -927,6 +934,9 @@ class ReservationServiceController extends AbstractController
                 $reservation->setArrivalTime($arrivalTime ? clone $arrivalTime : null);
                 $reservation->setDepartureTime($departureTime ? clone $departureTime : null);
                 $reservation->setReservationOrigin($origin);
+                if ($status instanceof ReservationStatus) {
+                    $reservation->setReservationStatus($status);
+                }
                 $reservation->setUuid(Uuid::v4());
                 $reservation->setBookingGroupUuid($groupUuid);
 
@@ -1022,6 +1032,7 @@ class ReservationServiceController extends AbstractController
             'miscTotal' => $miscTotal,
             'hasActiveTouristTax' => $touristTaxService->hasActiveTaxForSubsidiary($reservation->getAppartment()?->getObject()),
             'guestCategoriesById' => $guestCategoriesById,
+            'reservationStatuses' => $em->getRepository(ReservationStatus::class)->findAll(),
             'guestCheckIn' => $guestCheckInReview->buildTab($reservation, $this->isGranted('ROLE_CUSTOMERS')),
             'priceListChange' => $this->priceListChange($pricePromises, $reservation),
             'nightRates' => $ps->getNightRates($reservation),
@@ -1748,6 +1759,26 @@ class ReservationServiceController extends AbstractController
     /**
      * @param int|string $reservationId Reservation ID, or 'new' during reservation creation
      */
+    /**
+     * The status picked at the badge of a reservation's details, saved at once; the dialog shows
+     * the details again and tells the plan, whose bar takes the status's colour.
+     */
+    #[Route('/{id}/status', name: 'reservations.update.status', requirements: ['id' => '\\d+'], methods: ['POST'])]
+    #[IsGranted('ROLE_RESERVATIONS')]
+    public function updateStatusAction(ManagerRegistry $doctrine, ReservationService $rs, Request $request, Reservation $reservation): Response
+    {
+        if (!$this->isCsrfTokenValid('reservation-status-update', $request->request->getString('_token'))) {
+            return new Response('', Response::HTTP_FORBIDDEN);
+        }
+        $status = $doctrine->getManager()->getRepository(ReservationStatus::class)->find($request->request->getInt('status'));
+        if (!$status instanceof ReservationStatus) {
+            return new Response('', Response::HTTP_BAD_REQUEST);
+        }
+        $rs->changeStatus($reservation, $status);
+
+        return new Response('', Response::HTTP_NO_CONTENT);
+    }
+
     #[Route(path: '/{reservationId}/edit/kurtaxe-waived/toggle', name: 'reservations.update.kurtaxe.waived', methods: ['POST'])]
     public function toggleKurtaxeWaivedForReservation($reservationId, ManagerRegistry $doctrine, RequestStack $requestStack, Request $request): Response
     {

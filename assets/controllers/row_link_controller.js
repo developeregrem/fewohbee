@@ -9,7 +9,8 @@ import { Controller } from '@hotwired/stimulus';
  *
  * Clicks on other controls (links, buttons, form fields, the actions cell) keep their own
  * meaning, and a click that ends a text selection does nothing, so a number can still be copied.
- * The name stays the real link for keyboards and screen readers.
+ * The name stays the real link for keyboards and screen readers. A link that is not shown (in a
+ * hidden cell, e.g. the edit controls of an invoice outside edit mode) opens nothing.
  *
  *   <table data-controller="row-link" data-action="click->row-link#open">
  *       … <a href="…" class="data-table-link" data-row-link-target="link">Name</a> …
@@ -29,6 +30,6 @@ export default class extends Controller {
         if (window.getSelection()?.toString()) {
             return;
         }
-        this.linkTargets.find((link) => row.contains(link))?.click();
+        this.linkTargets.find((link) => row.contains(link) && link.getClientRects().length > 0)?.click();
     }
 }

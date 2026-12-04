@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
 import { closeDialog, confirmDeletePopover, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
 import { germanDate, markFreeBlock, openPlan, reservationIds } from './support/plan.mjs';
-import { backToDetails, deleteGuest, deleteReservation } from './support/reservation.mjs';
+import { backToDetails, deleteGuest, deleteReservation, openReservation } from './support/reservation.mjs';
 
 let browserPage;
 before(async () => {
@@ -75,11 +75,24 @@ uiTest('days selected in the plan become a reservation for a guest found by name
     assert.ok(shown.includes(guest), `the preview does not name ${guest}`);
     assert.ok(shown.includes(germanDate(free.from)), `the preview does not show ${free.from}`);
 
+    // The status of the booking is picked in the preview, next to its origin. The last other one:
+    // the sample data lists the system status "Storniert / No-Show" first, and the plan does not
+    // show a stay with a status that blocks nothing.
+    const status = await page.evaluate(() => {
+        const select = document.getElementById('reservation-status');
+        const option = [...select.options].findLast((candidate) => !candidate.selected);
+        select.value = option.value;
+        return option.textContent.trim();
+    });
+
     const id = await create(page, free.rooms[0], before);
+    await openReservation(page, id);
+    assert.equal((await page.text('#modal-content-ajax .reservation-status-toggle .status-badge')).trim(), status, 'the reservation does not have the status picked');
+    await closeDialog(page);
     await deleteReservation(page, id);
 });
 
-uiTest('"add reservation" lists the free rooms of a period; rooms are added with a status and removed again', page, async (page) => {
+uiTest('"add reservation" lists the free rooms of a period; rooms are added, show their guests, and are removed again', page, async (page) => {
     await openPlan(page);
     await page.click('.fab-add-inline');
     await waitForDialog(page);
@@ -100,20 +113,23 @@ uiTest('"add reservation" lists the free rooms of a period; rooms are added with
     const freeRooms = await page.count('#available-appartments .list-group-item');
     assert.ok(freeRooms >= 2, `only ${freeRooms} free rooms`);
 
-    // A room opens its guests and status; a status other than the first one is taken over
+    // A room opens its guests, no status (that is the booking's, picked in the preview)
     await page.click('#available-appartments .list-group-item:nth-child(1) > a');
     await page.waitFor('#available-appartments .appartment-options:not(.d-none)');
-    const status = await page.evaluate(() => {
-        const select = document.querySelector('#available-appartments .appartment-options:not(.d-none) select[name="status"]');
-        const option = [...select.options].find((candidate) => !candidate.selected);
-        select.value = option.value;
-        return option.textContent.trim();
-    });
+    assert.equal(await page.count('#modal-content-ajax select[name="status"]'), 0, 'a room still asks for a status');
     await page.click('#available-appartments .appartment-options:not(.d-none) .btn-primary');
     await page.waitFor(selectedRooms);
     assert.equal(await page.count(selectedRooms), 1);
-    assert.ok((await page.text(selectedRooms)).includes(status), `the room does not show the status ${status}`);
     assert.equal(await page.evaluate(() => document.getElementById('from').value), from, 'the period is not kept');
+
+    // Added, it shows its guests at once; a guest more is saved by itself and counted in its summary
+    const firstRoom = `${selectedRooms}:nth-child(1)`;
+    assert.equal(await page.count(`${firstRoom} [data-room-options]:not(.d-none)`), 1, 'the room added does not show its guests');
+    const summary = await page.text(`${firstRoom} [data-room-summary]`);
+    await page.click(`${firstRoom} [data-action="click->guest-counts#increment"]`);
+    await page.waitFor(`() => document.querySelector(${JSON.stringify(`${firstRoom} [data-room-summary]`)}).textContent !== ${JSON.stringify(summary)}`,
+        { message: 'the summary does not count the guest added' });
+    const counted = await page.text(`${firstRoom} [data-room-summary]`);
 
     // A second room; one room's options close when another's open
     await listRooms();
@@ -122,6 +138,11 @@ uiTest('"add reservation" lists the free rooms of a period; rooms are added with
     assert.equal(await page.count('#available-appartments .appartment-options:not(.d-none)'), 1);
     await page.click('#available-appartments .appartment-options:not(.d-none) .btn-primary');
     await page.waitFor(`() => document.querySelectorAll(${JSON.stringify(selectedRooms)}).length === 2`);
+
+    // The step shown again: the guest saved before is kept, only the room added last is open
+    assert.equal(await page.text(`${firstRoom} [data-room-summary]`), counted, 'the guest added to the first room is lost');
+    assert.equal(await page.count(`${firstRoom} [data-room-options]:not(.d-none)`), 0, 'the first room is still open');
+    assert.equal(await page.count(`${selectedRooms}:nth-child(2) [data-room-options]:not(.d-none)`), 1, 'the room added last is not open');
 
     // Removed one by one; without rooms the guest step is refused
     await page.click(`${selectedRooms}:nth-child(2) .btn-icon.text-danger`);
@@ -135,7 +156,7 @@ uiTest('"add reservation" lists the free rooms of a period; rooms are added with
     await closeDialog(page);
 });
 
-uiTest('a free room opens and adds its own guests and status, whichever rooms are selected already', page, async (page) => {
+uiTest('a free room opens and adds its own guests, whichever rooms are selected already', page, async (page) => {
     await openPlan(page);
     await page.click('.fab-add-inline');
     await waitForDialog(page);
@@ -167,15 +188,11 @@ uiTest('a free room opens and adds its own guests and status, whichever rooms ar
     await page.click(`${room(1)} > a`);
     await page.waitFor(`${room(1)} .appartment-options:not(.d-none)`, { message: 'the free room did not open its options' });
     assert.equal(await page.count('#selectedAppartments [data-room-options]:not(.d-none)'), 0, 'a selected room opened instead');
-    const status = await page.evaluate((sel) => {
-        const select = document.querySelector(`${sel} select[name="status"]`);
-        const option = [...select.options].find((candidate) => !candidate.selected);
-        select.value = option.value;
-        return option.textContent.trim();
-    }, room(1));
+    await page.click(`${room(1)} [data-action="click->guest-counts#increment"]`);
     await page.click(`${room(1)} .appartment-options .btn-primary`);
     await page.waitFor(`() => document.querySelectorAll(${JSON.stringify(selectedRooms)}).length === 3`);
-    assert.ok((await page.text(`${selectedRooms}:nth-child(3)`)).includes(status), `the room added does not show the status ${status}`);
+    assert.equal(await page.attribute(`${selectedRooms}:nth-child(3) input[name="persons"]`, 'value'), '1', 'the room added does not have its guest');
+    assert.equal(await page.attribute(`${selectedRooms}:nth-child(1) input[name="persons"]`, 'value'), '0', 'the guest went to another room');
     await closeDialog(page);
 });
 

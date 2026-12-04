@@ -9,10 +9,11 @@ import { iniStartOrEndDate } from '../js/utils.js';
  * rooms and period, the guest, and the preview that creates it. The server keeps the rooms picked
  * so far in the session; every step answers with the dialog's next content.
  *
- * Each room of the lists carries its guests and status in a form of its own ([data-room-options]
- * inside the room's list item); a room is found from the button pressed, never by an id, because
- * the rooms picked are numbered in the session and the free rooms by their ids, and the two lists
- * share the dialog.
+ * Each room of the lists carries its guests in a form of its own ([data-room-options] inside the
+ * room's list item); a room is found from the button pressed, never by an id, because the rooms
+ * picked are numbered in the session and the free rooms by their ids, and the two lists share the
+ * dialog. The guests of a room picked are saved as they change; the status of the booking is
+ * chosen in the preview and holds for all its rooms.
  *
  * The plan opens the first step (reservations_controller: "add reservation", days selected in the
  * plan); the preview's guests and prices belong to the reservations controller, which the
@@ -21,8 +22,16 @@ import { iniStartOrEndDate } from '../js/utils.js';
 export default class extends Controller {
     static values = { previewUrl: String };
 
+    connect() {
+        /** Picked rooms whose guests wait to be saved, with their timers */
+        this.pendingRooms = new Map();
+        /** Saves under way, so moving on waits for them */
+        this.savingRooms = new Set();
+    }
+
     disconnect() {
         clearTimeout(this.searchTimer);
+        this.pendingRooms.forEach((timer) => clearTimeout(timer));
     }
 
     get dialogContent() {
@@ -57,7 +66,7 @@ export default class extends Controller {
         });
     }
 
-    /** Opens a room's guests and status; another room's close */
+    /** Opens a room's guests; another room's close */
     toggleRoom(event) {
         event.preventDefault();
         const options = roomOptions(event.currentTarget);
@@ -67,9 +76,12 @@ export default class extends Controller {
         const opening = options.classList.contains('d-none');
         this.element.querySelectorAll('[data-room-options]').forEach((other) => other.classList.add('d-none'));
         options.classList.toggle('d-none', !opening);
+        this.element.querySelectorAll('.room-options-toggle').forEach((toggle) => {
+            toggle.setAttribute('aria-expanded', String(!roomOptions(toggle)?.classList.contains('d-none')));
+        });
     }
 
-    /** Adds a free room with its guests and status for the period */
+    /** Adds a free room with its guests for the period */
     addRoom(event) {
         event.preventDefault();
         const form = this.element.querySelector('#reservation-period');
@@ -82,16 +94,58 @@ export default class extends Controller {
         ]);
     }
 
-    /** Saves a picked room's guests and status */
-    saveRoom(event) {
-        event.preventDefault();
+    /** A picked room's guests changed (guest-counts:change): saved once the tapping pauses */
+    saveRoomSoon(event) {
+        const room = event.target.closest('[data-selected-room]');
+        if (!room) {
+            return;
+        }
+        clearTimeout(this.pendingRooms.get(room));
+        this.pendingRooms.set(room, setTimeout(() => this.saveRoom(room), 400));
+    }
+
+    /**
+     * Saves a picked room's guests in the background. The server answers with the whole step; only
+     * the room's summary is taken from it, so the open counters keep their place and focus.
+     */
+    saveRoom(room) {
+        clearTimeout(this.pendingRooms.get(room));
+        this.pendingRooms.delete(room);
         const form = this.element.querySelector('#reservation-period');
-        this.load(form.dataset.modifyAppartmentOptionsUrl, [
-            serializeSelectors(['#from', '#end']),
-            serializeForm(roomOptions(event.currentTarget)?.querySelector('form')),
-            `appartmentid=${encodeURIComponent(event.currentTarget.dataset.appartmentId)}`,
-            'createNewReservation=false',
-        ]);
+        const key = room.dataset.selectedRoom;
+        const saved = new Promise((resolve) => {
+            request({
+                url: form.dataset.modifyAppartmentOptionsUrl,
+                method: 'POST',
+                loader: false,
+                data: [
+                    serializeSelectors(['#from', '#end']),
+                    serializeForm(room.querySelector('[data-room-options] form')),
+                    `appartmentid=${encodeURIComponent(key)}`,
+                    'createNewReservation=false',
+                ].join('&'),
+                onSuccess: (html) => {
+                    const answer = new DOMParser().parseFromString(html, 'text/html');
+                    const summary = [...answer.querySelectorAll('[data-selected-room]')]
+                        .find((item) => item.dataset.selectedRoom === key)?.querySelector('[data-room-summary]');
+                    if (summary) {
+                        room.querySelector('[data-room-summary]')?.replaceChildren(...summary.childNodes);
+                    }
+                },
+                onError: (message, status) => this.showAlert(message, status !== null && status >= 500 ? 'danger' : 'warning'),
+                onComplete: resolve,
+            });
+        });
+        this.savingRooms.add(saved);
+        saved.then(() => this.savingRooms.delete(saved));
+
+        return saved;
+    }
+
+    /** Saves what still waits and resolves once every save is done */
+    async roomsSaved() {
+        [...this.pendingRooms.keys()].forEach((room) => this.saveRoom(room));
+        await Promise.all([...this.savingRooms]);
     }
 
     removeRoom(event) {
@@ -107,14 +161,17 @@ export default class extends Controller {
     /**
      * On to the guest: from the rooms, which need one picked at least, and back from the preview.
      */
-    toGuest(event) {
+    async toGuest(event) {
         event.preventDefault();
+        const url = event.currentTarget.dataset.url;
         const form = this.element.querySelector('#reservation-period');
         if (form && !this.element.querySelector('#selectedAppartments [data-selected-room]')) {
             this.showAlert(form.dataset.noRooms, 'danger');
             return;
         }
-        this.load(event.currentTarget.dataset.url || form?.dataset.selectCustomerUrl, [serializeForm(form)]);
+        // Guests changed a moment ago go along
+        await this.roomsSaved();
+        this.load(url || form?.dataset.selectCustomerUrl, [serializeForm(form)]);
     }
 
     // ----- the guest -----
@@ -205,7 +262,7 @@ export default class extends Controller {
         request({
             url: button.dataset.url,
             method: 'POST',
-            data: serializeSelectors(['#_csrf_token', '#reservation-remark', '#reservation-origin', '#reservation-arrivalTime', '#reservation-departureTime']),
+            data: serializeSelectors(['#_csrf_token', '#reservation-remark', '#reservation-status', '#reservation-origin', '#reservation-arrivalTime', '#reservation-departureTime']),
             target: this.dialogContent,
             onSuccess: (data) => {
                 if (data && data.trim().length > 0) {
@@ -260,7 +317,7 @@ export default class extends Controller {
     }
 }
 
-/** The guests and status of the room whose list item holds `element` */
+/** The guests of the room whose list item holds `element` */
 function roomOptions(element) {
     return element.closest('.list-group-item')?.querySelector('[data-room-options]') ?? null;
 }

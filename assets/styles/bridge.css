@@ -560,3 +560,21 @@ a:not([class]):hover {
 .table-info { --bs-table-bg: var(--bs-info-bg-subtle); }
 .table-warning { --bs-table-bg: var(--bs-warning-bg-subtle); }
 .table-danger { --bs-table-bg: var(--bs-danger-bg-subtle); }
+
+/* ------------------------------------------------------------------ Utilities */
+
+/* Negative margins are switched off in the compiled Bootstrap ($enable-negative-margins). An icon
+   button beside a heading, a badge or a card header reaches into the space around it with them,
+   so it does not make its line taller. Same names and steps as Bootstrap's. */
+.mt-n1 { margin-top: -.25rem !important; }
+.mt-n2 { margin-top: -.5rem !important; }
+.mb-n1 { margin-bottom: -.25rem !important; }
+.mb-n2 { margin-bottom: -.5rem !important; }
+.ms-n1 { margin-left: -.25rem !important; }
+.ms-n2 { margin-left: -.5rem !important; }
+.me-n1 { margin-right: -.25rem !important; }
+.me-n2 { margin-right: -.5rem !important; }
+.my-n1 { margin-top: -.25rem !important; margin-bottom: -.25rem !important; }
+.my-n2 { margin-top: -.5rem !important; margin-bottom: -.5rem !important; }
+.mx-n1 { margin-left: -.25rem !important; margin-right: -.25rem !important; }
+.mx-n2 { margin-left: -.5rem !important; margin-right: -.5rem !important; }

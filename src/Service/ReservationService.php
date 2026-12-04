@@ -438,10 +438,11 @@ class ReservationService
         $kurtaxeWaived = (bool) $request->request->get('kurtaxeWaived', $reservation->isKurtaxeWaived());
 
         $apartment = $this->em->getRepository(Appartment::class)->find($apartmentId);
-        $reservationStatus = $this->em->getRepository(ReservationStatus::class)->find($status);
+        // The dialog no longer sends a status (it is changed at the details' badge); keep the one set
+        $reservationStatus = null !== $status && '' !== $status
+            ? $this->em->getRepository(ReservationStatus::class)->find($status)
+            : null;
         if (!$reservationStatus instanceof ReservationStatus) {
-            // Moving a room must not clear the required status when a dynamic
-            // options form does not submit a status value.
             $reservationStatus = $reservation->getReservationStatus();
         }
 

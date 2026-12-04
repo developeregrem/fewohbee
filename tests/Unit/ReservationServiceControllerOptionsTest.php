@@ -47,7 +47,8 @@ final class ReservationServiceControllerOptionsTest extends TestCase
 
         self::assertSame([7 => 1], $reservationObject->getGuestCounts());
         self::assertSame(1, $reservationObject->getPersons());
-        self::assertSame('3', $reservationObject->getReservationStatus());
+        // The status is the booking's, picked in the preview: a room's options leave it alone
+        self::assertSame(1, $reservationObject->getReservationStatus());
     }
 
     public function testModifyOptionsHandlesMissingSessionSelection(): void

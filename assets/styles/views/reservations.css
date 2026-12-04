@@ -199,6 +199,14 @@
     width: calc(var(--reservation-name-col, 8ch) + 1.5rem);
 }
 
+/* Phones show the room without its category tag (see .room-label-category), so the days of the
+   week view keep their width; a long name stops at 7rem and ends in an ellipsis */
+@media (max-width: 575.98px) {
+    #reservation-table > colgroup > col.reservation-name-col {
+        width: min(calc(var(--reservation-name-col-narrow, 8ch) + 1.5rem), 7rem);
+    }
+}
+
 /* Week view (assets/js/reservations/week_view.js):
    the table is squeezed to the screen width, so a horizontal swipe never
    competes with scrolling the table sideways. */
@@ -466,18 +474,20 @@ body.reservations-week-fit #flash-message-container {
         margin-top: .25rem !important;
     }
 
-    /* Header rows of the normal view: less padding; the weekday and date rows keep
-       6px at the top for two rows of calendar accent bars (3px each) */
+    /* Header rows of the normal view: a little less padding than with a mouse, but enough that
+       month and week do not look squeezed; the weekday and date rows keep 6px at the top for two
+       rows of calendar accent bars (3px each) and as much below, so the number sits centred */
     /* !important: the month and week cells carry Bootstrap's p-1 */
     #reservation-table thead tr:not(.table-days-compact) > * {
-        padding-top: .125rem !important;
-        padding-bottom: .125rem !important;
-        line-height: 1.2;
+        padding-top: .25rem !important;
+        padding-bottom: .25rem !important;
+        line-height: 1.25;
     }
 
     #reservation-table thead tr.table-weekdays > *,
     #reservation-table thead tr.table-days > * {
         padding-top: 6px !important;
+        padding-bottom: 6px !important;
     }
 }
 
@@ -682,11 +692,93 @@ body.reservations-week-pointer .reservations-week-controls > .btn {
     background-image: none !important;
 }
 
+/* Room column: one line per room, left-aligned like a name in any list, so the rows stay as
+   low as the bars need. The category's acronym sits as a small tag at the right edge: the tags
+   form a column of their own, which keeps short and long names from looking ragged. The whole
+   label links to the room's year; it stays in the text colour and takes the link colour only on
+   hover, so the column reads as row heads, not as a list of links. A name too long for the
+   column ends in an ellipsis, the tag never shrinks. */
+#reservation-table .room-column-head {
+    padding-inline: .75rem;
+    text-align: start;
+    color: var(--feb-text-muted);
+    font-size: var(--feb-font-size-sm);
+    font-weight: var(--feb-font-weight-strong);
+}
+
 #reservation-table .room-info {
-    white-space: nowrap;
+    padding: .25rem .75rem;
     vertical-align: middle;
+}
+
+#reservation-table .room-label {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+    color: var(--feb-text);
+    text-decoration: none;
+}
+
+#reservation-table .room-label-name {
+    min-width: 0;
     overflow: hidden;
+    white-space: nowrap;
     text-overflow: ellipsis;
+    font-weight: var(--feb-font-weight-medium);
+}
+
+#reservation-table .room-label-icon,
+#reservation-table .room-label-category {
+    flex: none;
+    margin-left: auto;
+}
+
+#reservation-table .room-label-icon + .room-label-category {
+    margin-left: 0;
+}
+
+#reservation-table .room-label-icon {
+    color: var(--feb-text-muted);
+    font-size: .75rem;
+}
+
+#reservation-table .room-label-category {
+    padding: .0625rem .375rem;
+    border-radius: var(--feb-radius-sm);
+    background-color: var(--feb-surface-3);
+    color: var(--feb-text-muted);
+    font-size: .6875rem;
+    font-weight: var(--feb-font-weight-strong);
+    letter-spacing: .02em;
+    line-height: 1.4;
+}
+
+@media (max-width: 575.98px) {
+    #reservation-table .room-label-category {
+        display: none;
+    }
+}
+
+#reservation-table .room-label:hover .room-label-name {
+    color: var(--feb-primary-text);
+}
+
+/* A property's rooms are headed by its name on a quiet band; the name stays at the left edge
+   while the table scrolls sideways */
+#reservation-table tr.room-group > td {
+    padding: .375rem 0;
+    background-color: var(--feb-surface-2);
+}
+
+#reservation-table .room-group-label {
+    position: sticky;
+    left: 0;
+    padding-inline: .75rem;
+    color: var(--feb-text-muted);
+    font-size: var(--feb-font-size-sm);
+    font-weight: var(--feb-font-weight-strong);
+    text-transform: uppercase;
+    letter-spacing: .02em;
 }
 
 /* yearly reservation overview */
@@ -824,4 +916,13 @@ div .reservation-yearly-day {
    the tabs can stick within the whole body (reservation_form_show_fields.html.twig) */
 .reservation-head {
     display: contents;
+}
+
+/* New reservation: the chevron of an open room points up (reservation_form_select_period_and_appartment) */
+.room-options-toggle > .fa-chevron-down {
+    transition: transform .15s ease;
+}
+
+.room-options-toggle[aria-expanded="true"] > .fa-chevron-down {
+    transform: rotate(180deg);
 }

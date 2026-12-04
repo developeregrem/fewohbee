@@ -82,6 +82,34 @@ uiTest('the remark, an extra price and the period of a reservation change in its
     });
 });
 
+uiTest('the status of a reservation changes at its badge, and the plan shows it again', page, async (page) => {
+    await withReservation(page, {}, async ({ id }) => {
+        await openReservation(page, id);
+        const badge = '#modal-content-ajax .reservation-status-toggle .status-badge';
+        const before = (await page.text(badge)).trim();
+
+        // The badge opens the statuses, the current one marked; another is saved at once
+        await page.click('#modal-content-ajax .reservation-status-toggle');
+        await page.waitFor('#modal-content-ajax .reservation-status-option');
+        assert.equal(await page.text('#modal-content-ajax .reservation-status-option[aria-current="true"]').then((text) => text.trim()), before);
+        const next = await page.evaluate(() => [...document.querySelectorAll('#modal-content-ajax .reservation-status-option[aria-current="false"]')]
+            .find((option) => option.getClientRects().length)?.textContent.trim());
+        assert.ok(next, 'no other status to pick');
+        const table = await nextTable(page);
+        await page.click('#modal-content-ajax .reservation-status-option[aria-current="false"]');
+        await page.waitFor(`() => document.querySelector(${JSON.stringify(badge)})?.textContent.trim() === ${JSON.stringify(next)}`,
+            { message: `the badge does not show ${next}` });
+        await table();
+        assert.ok(await page.count(details) > 0, 'the details are gone');
+
+        // The change of period and room asks for no status any more
+        await openChange(page, id);
+        assert.equal(await page.count('#modal-content-ajax select[name="status"]'), 0, 'the change still asks for a status');
+        await page.click(backToDetails);
+        await page.waitFor(details);
+    });
+});
+
 uiTest('a reservation moves to another room from its dialog', page, async (page) => {
     await withReservation(page, { days: 2 }, async ({ id, free }) => {
         await openReservation(page, id);

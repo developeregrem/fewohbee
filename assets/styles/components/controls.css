@@ -318,7 +318,10 @@ details[open] > summary > .fhb-details-chevron {
     gap: .25rem;
 }
 
-.invoice-status-toggle {
+/* The toggle and options are shared by the status of a reservation, picked at its badge in the
+   details (Reservations/_reservation_summary.html.twig) */
+.invoice-status-toggle,
+.reservation-status-toggle {
     display: inline-flex;
     align-items: center;
     gap: .125rem;
@@ -329,11 +332,13 @@ details[open] > summary > .fhb-details-chevron {
     border-radius: var(--bs-border-radius-sm);
 }
 
-.invoice-status-toggle:hover {
+.invoice-status-toggle:hover,
+.reservation-status-toggle:hover {
     background-color: var(--bs-tertiary-bg);
 }
 
-.invoice-status-toggle:focus-visible {
+.invoice-status-toggle:focus-visible,
+.reservation-status-toggle:focus-visible {
     outline: 0;
     box-shadow: 0 0 0 var(--bs-focus-ring-width) var(--bs-focus-ring-color);
 }
@@ -342,26 +347,31 @@ details[open] > summary > .fhb-details-chevron {
     margin-right: .25rem;
 }
 
-.invoice-status-option {
+.invoice-status-option,
+.reservation-status-option {
     display: flex;
     align-items: center;
     gap: .5rem;
 }
 
 .invoice-status-option.active,
-.invoice-status-option:active {
+.invoice-status-option:active,
+.reservation-status-option.active,
+.reservation-status-option:active {
     background-color: var(--bs-dropdown-link-hover-bg);
     color: var(--bs-dropdown-link-hover-color);
 }
 
-.invoice-status-option-check {
+.invoice-status-option-check,
+.reservation-status-option-check {
     visibility: hidden;
     margin-left: auto;
     padding-left: 1rem;
     color: var(--feb-text-muted);
 }
 
-.invoice-status-option.active > .invoice-status-option-check {
+.invoice-status-option.active > .invoice-status-option-check,
+.reservation-status-option.active > .reservation-status-option-check {
     visibility: visible;
 }
 

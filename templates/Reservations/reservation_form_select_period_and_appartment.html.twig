@@ -9,40 +9,38 @@
         </div>
     {% set lastStartDate, lastEndDate = "", "" %}
     {% if reservations|length > 0 %}
-        {# Rooms picked so far, numbered by their position in the session; each room's guests and
-           status are found from its own list item (reservation_new_controller.js) #}
+        {# Rooms picked so far, numbered by their position in the session. Each shows its guests
+           right away, the room added last open, the others behind their summary (a tap opens
+           them); a change of the guests is saved by itself (reservation_new_controller.js). The
+           status of the booking is chosen in the preview. #}
         <h2 class="small text-uppercase fw-semibold text-body-secondary mb-2">{{ 'reservation.new.reservation.appartments.selected.heading'|trans }}</h2>
         <div id="selectedAppartments" class="list-group mb-4">
             {% for key, reservation in reservations %}
-                <div class="list-group-item" data-selected-room>
+                <div class="list-group-item" data-selected-room="{{ key }}">
                     <div class="d-flex align-items-center gap-2">
                         <a href="#" class="me-auto text-reset text-decoration-none"
                            data-action="click->reservation-new#toggleRoom">
                             <span class="d-block fw-semibold">{{ reservation.appartment.number }} · {{ reservation.appartment.description }}</span>
-                            <span class="d-block small text-body-secondary">
+                            <span class="d-block small text-body-secondary" data-room-summary>
                                 {{ reservationMacros.dates(reservation) }}
                                 · {{ reservationMacros.length(reservation) }}
                                 · {{ 'reservation.summary.persons'|trans({'%count%': reservation.persons}) }}
                                 {{ reservationMacros.guest_counts(reservation, guestCategoriesById|default({})) }}
-                                · {{ reservation.reservationStatus|display_name }}
                             </span>
                         </a>
-                        <a href="#" class="btn btn-icon"
+                        <a href="#" class="btn btn-icon room-options-toggle"
                            data-action="click->reservation-new#toggleRoom"
-                           title="{{ 'button.edit'|trans }}" aria-label="{{ 'button.edit'|trans }}"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                           title="{{ 'reservation.new.room.guests'|trans }}" aria-label="{{ 'reservation.new.room.guests'|trans }}"
+                           aria-expanded="{{ loop.last ? 'true' : 'false' }}"><i class="fas fa-chevron-down" aria-hidden="true"></i></a>
                         <a href="#" class="btn btn-icon text-danger"
                            data-action="click->reservation-new#removeRoom" data-appartment-id="{{ key }}"
                            title="{{ 'button.delete'|trans }}" aria-label="{{ 'button.delete'|trans }}"><i class="fas fa-trash-alt" aria-hidden="true"></i></a>
                     </div>
-                    <div class="d-none mt-3" data-room-options>
+                    <div class="{{ loop.last ? '' : 'd-none ' }}mt-3" data-room-options
+                         data-action="guest-counts:change->reservation-new#saveRoomSoon">
                         <form>
                             <div class="row g-3">
                                 {% include 'Reservations/reservations_form_appartment_options_input_fields.html.twig' with {'appartment': reservation.appartment} %}
-                            </div>
-                            <div class="text-end mt-3">
-                                <button class="btn btn-primary" type="button"
-                                        data-action="click->reservation-new#saveRoom"
-                                        data-appartment-id="{{ key }}">{{ 'button.save'|trans }}</button>
                             </div>
                         </form>
                     </div>
