@@ -6,7 +6,7 @@ import { closeDialog, signedInPage, uiTest, waitForDialog } from './support/app.
 import { openCorrespondence } from './support/correspondence.mjs';
 import { openPlan } from './support/plan.mjs';
 import { barOf, detailsReady } from './support/reservation.mjs';
-import { addAnother, pickByGuest, selectedDays, selectionOf } from './support/selection.mjs';
+import { addAnother, pickByGuest, removeButton, selectedDays, selectionOf } from './support/selection.mjs';
 
 let browserPage;
 before(async () => {
@@ -37,9 +37,10 @@ uiTest('a document takes a further reservation found by guest and lets go of it,
     await selectionOf(page, 2);
 
     // The other one goes again
-    const other = await page.evaluate((own) => [...document.querySelectorAll('#modal-content-ajax li:has([data-reservation-key])')]
-        .findIndex((li) => !li.textContent.includes(own)), own);
-    await page.tap(`#modal-content-ajax li:has([data-reservation-key]):nth-of-type(${other + 1}) [data-reservation-key]`);
+    const item = `#modal-content-ajax li:has(${removeButton})`;
+    const other = await page.evaluate((item, own) => [...document.querySelectorAll(item)]
+        .findIndex((li) => !li.textContent.includes(own)), item, own);
+    await page.tap(`${item}:nth-of-type(${other + 1}) ${removeButton}`);
     await selectionOf(page, 1);
     assert.deepEqual(await selectedDays(page), [own]);
     await closeDialog(page);

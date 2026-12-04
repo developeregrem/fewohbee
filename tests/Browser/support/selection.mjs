@@ -5,22 +5,27 @@ import { germanDate } from './plan.mjs';
 
 const pressWith = (page, tap) => (selector) => (tap ? page.tap(selector) : page.click(selector));
 
-/** The content of the dialog is there with its controllers */
+/** A reservation's button in the selection, which takes it out */
+export const removeButton = '[name="reservationkey"]';
+/** The search's hit for `id`, a button that picks it */
+const hitOf = (id) => `#container-filter-reservations-result [name="reservationid"][value="${id}"]`;
+
+/** The content of the dialog is there with its controllers (its root, within the frame if any) */
 export async function contentReady(page) {
     await waitForDialog(page);
-    await controllersOf(page, '#modal-content-ajax > [data-controller]');
+    await controllersOf(page, '#modal-content-ajax [data-controller]');
 }
 
 /** The selection shows `count` reservations */
 export async function selectionOf(page, count) {
-    await page.waitFor(`() => document.querySelectorAll('#modal-content-ajax [data-reservation-key]').length === ${count}`,
+    await page.waitFor(`() => document.querySelectorAll('#modal-content-ajax ${removeButton}').length === ${count}`,
         { message: `the selection does not show ${count} reservations` });
     await contentReady(page);
 }
 
 /** The reservations selected, by the day they start (in the order listed) */
 export function selectedDays(page) {
-    return page.evaluate(() => [...document.querySelectorAll('#modal-content-ajax li:has([data-reservation-key])')]
+    return page.evaluate(() => [...document.querySelectorAll('#modal-content-ajax li:has([name="reservationkey"])')]
         .map((li) => li.textContent.match(/\d{2}\.\d{2}\.\d{4}/)[0]));
 }
 
@@ -35,7 +40,7 @@ export async function addAnother(page, path, { tap = false } = {}) {
 export async function pickByPeriod(page, reservation, { tap = false } = {}) {
     await page.fill('#modal-content-ajax #from', reservation.free.from);
     await page.fill('#modal-content-ajax #end', reservation.free.to);
-    await pressWith(page, tap)(`#container-filter-reservations-result [data-reservation-id="${reservation.id}"]`);
+    await pressWith(page, tap)(hitOf(reservation.id));
 }
 
 /**
@@ -49,10 +54,10 @@ export async function pickByGuest(page, { id = null, except = null, tap = false 
     await page.fill('#modal-content-ajax #lastname', 'Mustermann');
     await press('#modal-content-ajax #filter-reservations-customer-name [type="submit"]');
     const hit = id !== null
-        ? `#container-filter-reservations-result [data-reservation-id="${id}"]`
-        : `#container-filter-reservations-result [data-reservation-id]:not([data-reservation-id="${except}"])`;
+        ? hitOf(id)
+        : `#container-filter-reservations-result [name="reservationid"]:not([value="${except}"])`;
     await page.waitFor(hit);
-    const picked = await page.attribute(hit, 'data-reservation-id');
+    const picked = await page.attribute(hit, 'value');
     await press(hit);
 
     return picked;
@@ -60,6 +65,6 @@ export async function pickByGuest(page, { id = null, except = null, tap = false 
 
 /** Takes the reservation starting on `day` out of the selection */
 export async function remove(page, day, { tap = false } = {}) {
-    const item = await byText(page, '#modal-content-ajax li:has([data-reservation-key])', germanDate(day));
-    await pressWith(page, tap)(`${item} [data-reservation-key]`);
+    const item = await byText(page, `#modal-content-ajax li:has(${removeButton})`, germanDate(day));
+    await pressWith(page, tap)(`${item} ${removeButton}`);
 }

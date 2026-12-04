@@ -1,4 +1,6 @@
-{# The reservations picked for a document or an invoice, each removable (shared by both flows) #}
+{# The reservations picked for a document or an invoice (shared by both flows), within the flow's
+   frame reservation-selection: a reservation's button sends its place in the selection to the
+   flow's removeUrl, and the server shows what is left in the frame again #}
 {% import 'Reservations/_macros.html.twig' as reservationMacros %}
 <div class="modal-body">
     <div class="px-lg-5">
@@ -7,24 +9,26 @@
             </div>
         </div>
         <h2 class="small text-uppercase fw-semibold text-body-secondary mb-2">{{ 'reservation.selected.reservations'|trans }}</h2>
-        <ul class="list-group">
-            {% for key, reservation in reservations %}
-                <li class="list-group-item d-flex align-items-center gap-2">
-                    <div class="me-auto text-break">
-                        <div class="fw-semibold">{{ reservation.appartment.number }} · {{ reservation.appartment.description }}</div>
-                        <div class="small text-body-secondary">
-                            {% if reservation.booker %}
-                                {{ reservation.booker.firstname }} {{ reservation.booker.lastname }}
-                            {% else %}
-                                {{ 'reservation.booker.missing.short'|trans }}
-                            {% endif %}
-                            · {{ reservationMacros.dates(reservation) }}
+        <form method="post" action="{{ removeUrl }}">
+            <ul class="list-group">
+                {% for key, reservation in reservations %}
+                    <li class="list-group-item d-flex align-items-center gap-2">
+                        <div class="me-auto text-break">
+                            <div class="fw-semibold">{{ reservation.appartment.number }} · {{ reservation.appartment.description }}</div>
+                            <div class="small text-body-secondary">
+                                {% if reservation.booker %}
+                                    {{ reservation.booker.firstname }} {{ reservation.booker.lastname }}
+                                {% else %}
+                                    {{ 'reservation.booker.missing.short'|trans }}
+                                {% endif %}
+                                · {{ reservationMacros.dates(reservation) }}
+                            </div>
                         </div>
-                    </div>
-                    <twig:IconButton icon="trash-alt" :label="'button.delete'|trans" class="text-danger"
-                                     data-action="reservation-selection#remove" data-reservation-key="{{ key }}"/>
-                </li>
-            {% endfor %}
-        </ul>
+                        <twig:IconButton type="submit" icon="trash-alt" :label="'button.delete'|trans" class="text-danger"
+                                         name="reservationkey" value="{{ key }}"/>
+                    </li>
+                {% endfor %}
+            </ul>
+        </form>
     </div>
 </div>

@@ -1,6 +1,21 @@
 /* Dialogs (#modalCenter and the other modals). */
 
 /*
+ * Turbo frames in dialog content: a block like the wrappers around them (Turbo leaves them
+ * inline); on phones the rule below takes them out of the layout all the same. While a frame
+ * loads, what it shows fades, as the spinner of request() in http.js would show.
+ */
+turbo-frame {
+    display: block;
+}
+
+turbo-frame[busy] .modal-body,
+turbo-frame[busy] > .list-group {
+    opacity: .5;
+    transition: opacity .15s ease-in-out .1s;
+}
+
+/*
  * Dialogs on phones and tablets
  * Below the xl breakpoint a dialog with .modal-fullscreen-xl-down covers the screen like a page
  * (Bootstrap): header and footer stay put, the body scrolls between them. Ajax content wraps

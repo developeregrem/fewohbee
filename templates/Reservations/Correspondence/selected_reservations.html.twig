@@ -1,7 +1,8 @@
-{# reservation-selection: the reservations picked (shared with invoices); correspondence: on to the templates #}
-<div data-controller="reservation-selection correspondence"
-     data-reservation-selection-remove-url-value="{{ path('correspondence.remove.reservation.from.selection') }}">
-{% include 'Reservations/reservation_form_selected_reservations_fields.html.twig' %}
+{# The reservations picked (shared with invoices), in the frame of the selection; correspondence:
+   on to the templates #}
+<turbo-frame id="reservation-selection">
+<div data-controller="correspondence">
+{% include 'Reservations/reservation_form_selected_reservations_fields.html.twig' with { removeUrl: path('correspondence.remove.reservation.from.selection') } %}
 <div class="modal-footer">
     <a href="#" class="btn btn-link px-0 me-auto text-decoration-none"
        data-action="click->remote-dialog#open"
@@ -16,3 +17,4 @@
     {% endif %}
 </div>
 </div>
+</turbo-frame>

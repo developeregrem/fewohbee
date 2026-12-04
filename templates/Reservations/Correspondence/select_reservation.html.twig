@@ -1,7 +1,10 @@
-<div data-controller="reservation-selection" data-reservation-selection-select-url-value="{{ path('correspondence.select.reservation') }}">
-{% include 'Reservations/reservation_form_select_reservation_fields.html.twig' %}
+{# The search for further reservations of a document, in the frame of the selection; "continue"
+   goes back to the selection without one #}
+<turbo-frame id="reservation-selection">
+<div data-controller="reservation-selection">
+{% include 'Reservations/reservation_form_select_reservation_fields.html.twig' with { selectUrl: path('correspondence.select.reservation') } %}
 <div class="modal-footer {% if objectContainsReservations == "false" %} d-none {% endif %}">
-    <button type="button" class="btn btn-primary ms-auto"
-            data-action="reservation-selection#select">{{ 'button.continue'|trans }} &rarr;</button>
+    <button type="submit" form="reservation-pick" class="btn btn-primary ms-auto">{{ 'button.continue'|trans }} &rarr;</button>
 </div>
 </div>
+</turbo-frame>

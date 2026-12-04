@@ -1,16 +1,16 @@
 {#
  # A button that shows only an icon; the label becomes its tooltip and its accessible name.
- # With href it is a link.
+ # With href it is a link; type="submit" sends the form around it (with name and value).
  #
  #   <twig:IconButton icon="pen" :label="'button.edit'|trans" data-action="…"/>
  #}
-{% props icon, label, href = null %}
+{% props icon, label, href = null, type = 'button' %}
 {% if href %}
     <a href="{{ href }}" {{ attributes.defaults({class: 'btn btn-icon'}) }} title="{{ label }}" aria-label="{{ label }}">
         <i class="fas fa-{{ icon }}" aria-hidden="true"></i>
     </a>
 {% else %}
-    <button type="button" {{ attributes.defaults({class: 'btn btn-icon'}) }} title="{{ label }}" aria-label="{{ label }}">
+    <button type="{{ type }}" {{ attributes.defaults({class: 'btn btn-icon'}) }} title="{{ label }}" aria-label="{{ label }}">
         <i class="fas fa-{{ icon }}" aria-hidden="true"></i>
     </button>
 {% endif %}

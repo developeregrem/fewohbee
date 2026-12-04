@@ -1,18 +1,21 @@
-{# Search hits; tapping one adds it to the selection #}
+{# Search hits, for the search's frame; each is a button of the form around the frame
+   (reservationid), which puts the reservation into the selection #}
 {% import 'Reservations/_macros.html.twig' as reservationMacros %}
+<turbo-frame id="container-filter-reservations-result">
 <div class="list-group">
     {% for reservation in reservations %}
-        <a href="#" class="list-group-item list-group-item-action"
-           data-action="reservation-selection#select" data-reservation-id="{{ reservation.id }}">
-            <div class="fw-semibold">
+        <button type="submit" name="reservationid" value="{{ reservation.id }}"
+                class="list-group-item list-group-item-action">
+            <span class="d-block fw-semibold">
                 {{ reservation.appartment.number }} ·
                 {% if reservation.booker %}
                     {{ reservation.booker.firstname }} {{ reservation.booker.lastname }}
                 {% else %}
                     <span class="text-body-secondary">{{ 'reservation.booker.missing.short'|trans }}</span>
                 {% endif %}
-            </div>
-            <div class="small text-body-secondary">{{ reservationMacros.dates(reservation) }}</div>
-        </a>
+            </span>
+            <span class="d-block small text-body-secondary">{{ reservationMacros.dates(reservation) }}</span>
+        </button>
     {% endfor %}
 </div>
+</turbo-frame>

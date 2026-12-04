@@ -35,8 +35,9 @@ async function blockFromSelection(page, { days, rooms, reason }) {
 
     // The form takes the rooms and the period of the selection
     await page.click('#modal-content-ajax [data-url*="fromSelection"], #modalCenter .modal-footer [data-url*="fromSelection"]');
-    await page.waitFor(picker);
-    assert.equal(await page.text(`${picker} [data-block-selected-count]`), String(rooms));
+    // The picker counts the rooms once its controller has loaded
+    await page.waitFor(`() => document.querySelector(${JSON.stringify(`${picker} [data-block-selected-count]`)})?.textContent.trim() === ${JSON.stringify(String(rooms))}`,
+        { message: `the picker does not count ${rooms} rooms` });
     assert.equal(await page.evaluate(() => document.getElementById('block-from').value), free.from);
     await page.fill('#block-reason', reason);
 
