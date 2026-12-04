@@ -34,21 +34,13 @@
      data-reservations-start-url="{{ path('start') }}"
      data-reservations-translations-value="{{
         {
-            'templates.select.reservations': 'templates.select.reservations'|trans,
             'nav.reservation.add': 'nav.reservation.add'|trans,
             'reservation.details': 'reservation.details'|trans,
-            'templates.select.template': 'templates.select.template'|trans,
-            'templates.edit': 'templates.edit'|trans,
-            'templates.preview': 'templates.preview'|trans,
-            'reservation.conflict.title': 'reservation.conflict.title'|trans,
             'reservation.flash.update.conflict': 'reservation.flash.update.conflict'|trans,
             'reservation.move.success': 'reservation.move.success'|trans,
             'reservation.move.error': 'reservation.move.error'|trans,
             'reservation.move.capacity': 'reservation.move.capacity'|trans,
-            'reservation.calendar_reminder.title': 'reservation.calendar_reminder.title'|trans,
             'calendar_entry.modal.title': 'calendar_entry.modal.title'|trans,
-            'templates.editor.toolbar.font_family': 'templates.editor.toolbar.font_family'|trans,
-            'templates.editor.toolbar.font_size': 'templates.editor.toolbar.font_size'|trans,
         }|json_encode|e('html_attr')
      }}">
     <form id="table-filter" role="form"
@@ -72,9 +64,9 @@
                     {% set alertBadge = hasConflicts ? 'text-bg-danger' : 'text-bg-warning' %}
                     {% set alertIcon = hasConflicts ? 'fa-exclamation-triangle' : 'fa-triangle-exclamation' %}
                     <a href="#" class="btn {{ alertClass }}"
-                       data-action="click->reservations#openConflictsAction"
+                       data-action="click->remote-dialog#open"
                        data-url="{{ path('reservations.conflicts') }}"
-                       data-bs-toggle="modal" data-bs-target="#modalCenter"
+                       data-title="{{ 'reservation.conflict.title'|trans }}"
                        title="{{ 'reservation.conflict.button'|trans }}"
                        data-conflict-button>
                         <i class="fas {{ alertIcon }}"></i>

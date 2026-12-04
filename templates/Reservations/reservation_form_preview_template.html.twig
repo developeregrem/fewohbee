@@ -1,4 +1,10 @@
-<div data-controller="reservations" data-preview-template-url="{{ path('reservations.select.template.preview', {'id': '0'}) }}">
+{# An e-mail or a PDF written from a template (correspondence controller): sent or saved, the
+   dialog shows the documents of the first reservation picked; a PDF written as attachment shows
+   the e-mail again (draftUrl) #}
+<div data-controller="correspondence"
+     data-correspondence-details-url-value="{{ path('reservations.get.reservation', {'id': attribute(reservations, 0).id, 'tab': 'correspondence'}) }}"
+     data-correspondence-draft-url-value="{{ path('reservations.select.template.preview', {'id': '0'}) }}"
+     data-correspondence-draft-title-value="{{ 'templates.edit'|trans }}">
 <div class="modal-body">
     <div class="px-lg-5">
         <div class="row">
@@ -24,8 +30,9 @@
 {# The form's own buttons sit here, outside it, so they stay in reach in the footer #}
 <div class="modal-footer">
     <a href="#" class="btn btn-link px-0 me-auto text-decoration-none"
-       data-action="click->reservations#selectTemplateForReservationsAction"
-       data-url="{{ path('reservations.select.template') }}">&larr; {{ 'button.back'|trans }}</a>
+       data-action="click->correspondence#chooseTemplate"
+       data-url="{{ path('reservations.select.template') }}"
+       data-title="{{ 'templates.select.template'|trans }}">&larr; {{ 'button.back'|trans }}</a>
     <button type="button" class="btn btn-secondary d-none d-lg-inline-block" data-bs-dismiss="modal">{{ 'button.cancel'|trans }}</button>
     <button type="submit" form="template-form" class="btn btn-primary">
         {{ (template.templateType.name == 'TEMPLATE_RESERVATION_EMAIL' ? 'templates.send' : 'button.save')|trans }}

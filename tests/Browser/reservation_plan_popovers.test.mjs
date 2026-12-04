@@ -55,15 +55,28 @@ uiTest('hovering a reservation shows its summary, which stays while the mouse is
     await noPopover(page);
 });
 
-uiTest('a holiday shows its name on hover', page, async (page) => {
+uiTest('a holiday shows its name on hover, or on a click where calendars offer new entries', page, async (page) => {
     await openPlan(page);
-    const name = await page.attribute('.table-reservation thead tr.table-days .holiday-info', 'data-bs-content');
-    assert.ok(name, 'no holiday in the period shown');
+    const holiday = '.table-reservation thead tr.table-days .holiday-info';
+    const content = await page.attribute(holiday, 'data-bs-content');
+    assert.ok(content, 'no holiday in the period shown');
+    // The name, before the link for a new calendar entry
+    const name = content.split('<hr')[0];
 
-    await hover(page, '.table-reservation thead tr.table-days .holiday-info');
-    await page.waitFor('.popover');
-    assert.equal(await page.text('.popover .popover-body'), name);
-    await moveAway(page);
+    // With a calendar the popover has a link, so it stays until a click elsewhere
+    if (await page.attribute(holiday, 'data-bs-trigger') === 'click') {
+        await page.click(holiday);
+        await page.waitFor('.popover');
+        assert.ok((await page.text('.popover .popover-body')).startsWith(name), 'the popover does not name the holiday');
+        const { x, y } = await neutralPoint(page);
+        await page.mouse('mousePressed', x, y);
+        await page.mouse('mouseReleased', x, y);
+    } else {
+        await hover(page, holiday);
+        await page.waitFor('.popover');
+        assert.equal(await page.text('.popover .popover-body'), name);
+        await moveAway(page);
+    }
     await noPopover(page);
 });
 

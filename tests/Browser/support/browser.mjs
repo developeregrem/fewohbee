@@ -202,7 +202,8 @@ export class Page {
         return this.evaluate((sel) => {
             const element = [...document.querySelectorAll(sel)].find((el) => el.getClientRects().length > 0);
             element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-            const rect = element.getBoundingClientRect();
+            // A link wrapped onto two lines: its box's centre is between them, on what surrounds it
+            const rect = element.getClientRects()[0];
 
             return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
         }, selector);

@@ -1,7 +1,7 @@
 // Reservations for tests of their dialog: made through the steps of a new reservation, opened from
 // the plan, and deleted again; and a guest made on the way, deleted from the list of guests.
 import assert from 'node:assert/strict';
-import { baseUrl, closeDialog, confirmDeletePopover, dialogClosed, waitForDialog } from './app.mjs';
+import { baseUrl, closeDialog, confirmDeletePopover, controllersLoaded, dialogClosed, waitForDialog } from './app.mjs';
 import { markFreeBlock, nextTable, openPlan, reservationIds } from './plan.mjs';
 
 /**
@@ -43,12 +43,12 @@ export async function openReservation(page, id) {
 }
 
 /**
- * The details of a reservation are in the dialog with their controller (reservation_dialog,
- * loaded on first use; before, their buttons do nothing): it gave the delete button its handler.
+ * The details of a reservation are in the dialog with their controllers (reservation-dialog and
+ * correspondence, loaded on first use; before, their buttons do nothing).
  */
-export function detailsReady(page) {
-    return page.waitFor(() => typeof document.querySelector('#modal-content-ajax [data-reservation-delete]')?._deletePopoverOnSuccess === 'function',
-        { message: 'the details of the reservation have no controller' });
+export async function detailsReady(page) {
+    await page.waitFor('#modal-content-ajax [data-reservation-delete]');
+    await controllersLoaded(page, 'reservation-dialog', 'correspondence');
 }
 
 /** The link of a page of the dialog back to the details */

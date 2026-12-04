@@ -1,6 +1,5 @@
 <form id="template-form" role="form"
-      data-controller="reservations"
-      data-action="submit->reservations#saveTemplateFileAction"
+      data-action="submit->correspondence#saveFile"
       data-url="{{ path('correspondence.file.save') }}">
     <fieldset id="template-form-fieldset-primary-">
         <div class="row g-3">
@@ -10,7 +9,9 @@
                        value="{{ template.name }}" required>
             </div>
             <div class="col-12">
-                <textarea name="msg" id="editor1" rows="10" cols="70">{{ templateOutput|raw }}</textarea>
+                <textarea name="msg" id="editor1" rows="10" cols="70" data-correspondence-target="editor"
+                          data-font-family-label="{{ 'templates.editor.toolbar.font_family'|trans }}"
+                          data-font-size-label="{{ 'templates.editor.toolbar.font_size'|trans }}">{{ templateOutput|raw }}</textarea>
             </div>
         </div>
     </fieldset>

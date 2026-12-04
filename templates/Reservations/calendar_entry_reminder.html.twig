@@ -1,4 +1,5 @@
-<div class="modal-body" data-controller="reservations">
+<div class="modal-body" data-controller="calendar-entry"
+     data-calendar-entry-url-value="{{ path('reservations.calendar_reminder') }}">
     <div id="flash-message-overlay"></div>
     <h2 class="small text-uppercase fw-semibold text-body-secondary mb-1">{{ 'reservation.calendar_reminder.section.title'|trans }}</h2>
     <p class="small text-body-secondary">{{ 'reservation.calendar_reminder.hint'|trans }}</p>
@@ -24,7 +25,7 @@
                     {# Confirming is a write - read-only staff see the pending reminders but get no button. #}
                     {% if is_granted('ROLE_RESERVATIONS') %}
                         <button type="button" class="btn btn-sm btn-primary text-nowrap"
-                                data-action="click->reservations#confirmCalendarReminderAction"
+                                data-action="click->calendar-entry#confirm"
                                 data-url="{{ path('reservations.calendar_reminder.confirm', {'id': reminder.id}) }}"
                                 data-token="{{ csrf_token('confirmcalendarentry' ~ reminder.id) }}"
                                 title="{{ 'reservation.calendar_reminder.action.confirm.title'|trans }}">

@@ -6,12 +6,26 @@ import { request as httpRequest } from '../js/http.js';
  * The navbar notification bell.
  *
  * The badge is rendered server-side on every page, so it is always current after
- * a Turbo navigation without any polling. Only the list is fetched, and only
- * when the dropdown is actually opened.
+ * a Turbo navigation without any polling. Only the list is fetched: when the
+ * dropdown is opened, and when a dialog changed what it lists (changedBy), so the
+ * badge follows without a navigation.
  */
 export default class extends Controller {
     static targets = ['panel'];
     static values = { url: String };
+
+    // What the bell lists that a dialog on the page can change: conflicts resolved or ignored
+    // (reservation_conflicts_controller), reminders confirmed (calendar_entry_controller)
+    static changedBy = ['reservation-conflicts:changed', 'calendar-entry:changed'];
+
+    connect() {
+        this.boundRefresh = () => this.loadPanelAction();
+        this.constructor.changedBy.forEach((name) => document.addEventListener(name, this.boundRefresh));
+    }
+
+    disconnect() {
+        this.constructor.changedBy.forEach((name) => document.removeEventListener(name, this.boundRefresh));
+    }
 
     loadPanelAction() {
         if (!this.hasPanelTarget || !this.hasUrlValue) {

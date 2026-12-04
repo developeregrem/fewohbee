@@ -87,3 +87,11 @@ export function openDialog({ url, title = '', size = null, method = 'GET', data 
         });
     });
 }
+
+/** Closes the dialog; its content stays until the next opening replaces it */
+export function closeDialog() {
+    const parts = dialogParts();
+    if (parts) {
+        Modal.getOrCreateInstance(parts.modal).hide();
+    }
+}

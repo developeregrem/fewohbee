@@ -1,7 +1,7 @@
 {% form_theme form 'bootstrap_5_layout.html.twig' %}
 {% use "common/delete_popover.html.twig" %}
 
-<div class="modal-body" data-controller="reservations">
+<div class="modal-body" data-controller="calendar-entry">
     <div id="flash-message-overlay"></div>
     <h6 class="mb-3">{{ isNew ? 'calendar_entry.title_new'|trans : 'calendar_entry.title_edit'|trans }}</h6>
 
@@ -27,7 +27,7 @@
     {% endif %}
 
     {% set formAction = isNew ? path('reservations.calendar_entry.new') : path('reservations.calendar_entry.edit', {'id': calendarEntry.id}) %}
-    {{ form_start(form, {'attr': {'data-action': 'submit->reservations#saveCalendarEntryAction'}, 'action': formAction}) }}
+    {{ form_start(form, {'attr': {'data-action': 'submit->calendar-entry#save'}, 'action': formAction}) }}
         {# A new entry almost always belongs to the day whose header was
            clicked, so the form asks only for calendar, title and time, and the
            date fields stay behind a link unless they already carry a range or
@@ -75,7 +75,7 @@
                    collide with. #}
                 <button type="button"
                         class="btn btn-secondary me-2"
-                        data-action="click->reservations#unconfirmCalendarEntryAction"
+                        data-action="click->calendar-entry#unconfirm"
                         data-url="{{ path('reservations.calendar_reminder.unconfirm', {'id': calendarEntry.id}) }}"
                         data-token="{{ csrf_token('unconfirmcalendarentry' ~ calendarEntry.id) }}">
                     {{ 'calendar_entry.unconfirm'|trans }}

@@ -13,7 +13,6 @@ import {
     setModalTitle,
     enableDeletePopover,
 } from '../js/utils.js';
-import { createSimpleHtmlEditor } from '../js/simple-html-editor.js';
 import { attachCellSelection } from '../js/reservations/cell_selection.js';
 import { attachReservationMove } from '../js/reservations/reservation_move.js';
 import { TablePopovers } from '../js/reservations/table_popovers.js';
@@ -86,8 +85,6 @@ export default class extends Controller {
             reloadTable: () => this.getNewTable(),
         });
         this.popovers.attach();
-        window.lastClickedReservationId = window.lastClickedReservationId || 0;
-        window.lastClickedReservationUrl = window.lastClickedReservationUrl || null;
 
         this.setupTableFilterListeners();
         this.applyStoredTableSettings();
@@ -99,9 +96,11 @@ export default class extends Controller {
         this.modalElement?.addEventListener('show.bs.modal', this.boundPauseTablePopovers);
         this.modalElement?.addEventListener('hidden.bs.modal', this.boundResumeTablePopovers);
         // Changed in a dialog opened from the plan: a payment status (invoices controller, the
-        // summary's menu), room blocks (room_blocks_controller) or a reservation
-        // (reservation_dialog_controller), which may also be deleted
+        // summary's menu), room blocks (room_blocks_controller), a reservation
+        // (reservation_dialog_controller), which may also be deleted, conflicts
+        // (reservation_conflicts_controller) or a calendar entry (calendar_entry_controller)
         this.boundReloadTable = () => this.getNewTable();
+        this.boundShowConflictCount = (event) => this.showConflictCount(event);
         this.boundReservationDeleted = ({ detail }) => {
             if (detail.message) {
                 this.showTableAlert(detail.message, detail.type);
@@ -112,6 +111,9 @@ export default class extends Controller {
         document.addEventListener('room-blocks:changed', this.boundReloadTable);
         document.addEventListener('reservation-dialog:changed', this.boundReloadTable);
         document.addEventListener('reservation-dialog:deleted', this.boundReservationDeleted);
+        document.addEventListener('reservation-conflicts:changed', this.boundReloadTable);
+        document.addEventListener('reservation-conflicts:listed', this.boundShowConflictCount);
+        document.addEventListener('calendar-entry:changed', this.boundReloadTable);
         this.boundResize = this.handleResize.bind(this);
         window.addEventListener('load', this.boundResize);
         window.addEventListener('resize', this.boundResize);
@@ -145,11 +147,9 @@ export default class extends Controller {
             document.removeEventListener('room-blocks:changed', this.boundReloadTable);
             document.removeEventListener('reservation-dialog:changed', this.boundReloadTable);
             document.removeEventListener('reservation-dialog:deleted', this.boundReservationDeleted);
-        }
-
-        if (this.simpleEditor) {
-            this.simpleEditor.destroy();
-            this.simpleEditor = null;
+            document.removeEventListener('reservation-conflicts:changed', this.boundReloadTable);
+            document.removeEventListener('reservation-conflicts:listed', this.boundShowConflictCount);
+            document.removeEventListener('calendar-entry:changed', this.boundReloadTable);
         }
     }
 
@@ -210,38 +210,6 @@ export default class extends Controller {
         }
     }
 
-    /** Deleting a document of the conversations tab: once confirmed, reload the tab. */
-    enableCorrespondenceDeletePopovers() {
-        this.modalContent?.querySelectorAll('[data-correspondence-delete]').forEach((trigger) => {
-            enableDeletePopover({
-                root: trigger,
-                onSuccess: (_trigger, data) => {
-                    if (!this.showFeedback(data)) {
-                        this.getReservation(window.lastClickedReservationUrl, 'correspondence');
-                    }
-                },
-            });
-        });
-    }
-
-    /**
-     * Re-arms the calendar-entry delete popover inside the modal with a
-     * handler that closes the modal and reloads just the table - the plain
-     * enableDeletePopover() above leaves it at its default, a full page
-     * reload.
-     */
-    enableCalendarEntryDeleteInModal() {
-        this.modalContent?.querySelectorAll('.js-calendar-entry-delete').forEach((trigger) => {
-            enableDeletePopover({
-                root: trigger,
-                onSuccess: () => {
-                    modalCenter().hide();
-                    this.getNewTable();
-                },
-            });
-        });
-    }
-
     applyStoredTableSettings() {
         if (!this.tableFilter || !this.tableSettingsUrl) {
             return;
@@ -274,12 +242,8 @@ export default class extends Controller {
             return;
         }
         this.isHandlingModalChange = true;
-        this.initHtmlEditor();
         this.attachPaginationLinks();
-        this.updateConflictBadgeFromModal();
         enableDeletePopover();
-        this.enableCorrespondenceDeletePopovers();
-        this.enableCalendarEntryDeleteInModal();
         window.setTimeout(() => {
             this.isHandlingModalChange = false;
         }, 0);
@@ -292,120 +256,6 @@ export default class extends Controller {
         }
         const url = event?.currentTarget?.dataset.url || event?.currentTarget?.dataset.reservationsTableUrl || this.tableUrl;
         this.getNewTable(url);
-    }
-
-    openConflictsAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (!url) return;
-        this.conflictsUrl = url;
-        if (this.modalContent) {
-            this.modalContent.dataset.conflictsUrl = url;
-        }
-        setModalTitle(this.translate('reservation.conflict.title'));
-        this.loadConflictsModal();
-    }
-
-    resolveConflictAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (!url) return;
-        httpRequest({
-            url,
-            method: 'POST',
-            target: this.modalContent,
-            loader: false,
-            onSuccess: (data) => {
-                if (this.showFeedback(data)) {
-                    return;
-                }
-                this.loadConflictsModal();
-                this.getNewTable();
-            }
-        });
-    }
-
-    openCalendarReminderAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (!url) return;
-        this.calendarReminderUrl = url;
-        if (this.modalContent) {
-            this.modalContent.dataset.calendarReminderUrl = url;
-        }
-        setModalTitle(this.translate('reservation.calendar_reminder.title'));
-        this.loadCalendarReminderModal();
-    }
-
-    confirmCalendarReminderAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (!url) return;
-        httpRequest({
-            url,
-            method: 'POST',
-            data: { _token: event.currentTarget.dataset.token || '' },
-            target: this.modalContent,
-            loader: false,
-            onSuccess: (data) => {
-                if (this.showFeedback(data)) {
-                    return;
-                }
-                this.loadCalendarReminderModal();
-                this.getNewTable();
-            }
-        });
-    }
-
-    /** Reopens a confirmed reminder, from the calendar-entry edit modal. */
-    unconfirmCalendarEntryAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        if (!url) return;
-        httpRequest({
-            url,
-            method: 'POST',
-            data: { _token: event.currentTarget.dataset.token || '' },
-            onSuccess: () => {
-                modalCenter().hide();
-                this.getNewTable();
-            },
-        });
-    }
-
-    paginateImportReviewAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.getAttribute('href');
-        if (!url) return;
-        this.conflictsUrl = url;
-        if (this.modalContent) {
-            this.modalContent.dataset.conflictsUrl = url;
-        }
-        this.loadConflictsModal();
-    }
-
-    // Save/delete a calendar entry from the modal opened via initCalendarEntryModal().
-    // The delete button overrides the form's action via formaction, so use
-    // whichever button actually triggered the submit rather than form.action.
-    saveCalendarEntryAction(event) {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const submitter = event.submitter;
-        const url = (submitter && submitter.getAttribute('formaction')) || form.action;
-        httpRequest({
-            url,
-            method: 'POST',
-            data: httpSerializeForm(form),
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (data && data.trim().length > 0) {
-                    this.modalContent.innerHTML = data;
-                    return;
-                }
-                modalCenter().hide();
-                this.getNewTable();
-            }
-        });
     }
 
     selectAppartmentAction(event) {
@@ -437,7 +287,6 @@ export default class extends Controller {
         }
         const tab = event.currentTarget.dataset.tab || null;
         const url = event.currentTarget.dataset.url;
-        window.lastClickedReservationUrl = url;
         if (url) {
             this.getReservation(url, tab);
         }
@@ -560,52 +409,6 @@ export default class extends Controller {
         this.selectReservatioForInvoice(reservationId, url);
     }
 
-    sendEmailAction(event) {
-        event.preventDefault();
-        const form = event.target.closest('form');
-        this.sendEmail(form);
-    }
-
-    saveTemplateFileAction(event) {
-        event.preventDefault();
-        const form = event.target.closest('form');
-        this.saveTemplateFile(form);
-    }
-
-    exportPDFCorrespondenceAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        const id = event.currentTarget.dataset.attachmentId || event.currentTarget.dataset.id;
-        this.exportPDFCorrespondence(id, url);
-    }
-
-    deleteAttachmentAction(event) {
-        event.preventDefault();
-        const id = event.currentTarget.dataset.attachmentId;
-        const url = event.currentTarget.dataset.url;
-        const form = event.currentTarget.closest('form');
-        this.deleteAttachment(id, url, form);
-    }
-
-    addAttachmentAction(event) {
-        event.preventDefault();
-        const id = event.currentTarget.dataset.attachmentId;
-        const isInvoice = event.currentTarget.dataset.isInvoice === 'true';
-        const url = event.currentTarget.dataset.url;
-        if (url && this.modalContent) {
-            this.modalContent.dataset.addAttachmentUrl = url;
-        }
-        this.addAsAttachment(id, isInvoice);
-    }
-
-    previewTemplateForReservationAction(event) {
-        event.preventDefault();
-        const id = event.currentTarget.dataset.templateId;
-        const url = event.currentTarget.dataset.url;
-        const inProcess = event.currentTarget.dataset.inprocess || false;
-        this.previewTemplateForReservation(id, inProcess, url);
-    }
-
     saveEditCustomerAction(event) {
         event.preventDefault();
         const form = event.target.closest('form');
@@ -613,14 +416,6 @@ export default class extends Controller {
             return;
         }
         this.saveEditCustomer(null, form);
-    }
-
-    showMailCorrespondenceAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        const reservationId = event.currentTarget.dataset.reservationId;
-        const correspondenceId = event.currentTarget.dataset.correspondenceId || reservationId;
-        this.showMailCorrespondence(correspondenceId, reservationId, url);
     }
 
     // ----- table helpers -----
@@ -1036,21 +831,6 @@ export default class extends Controller {
         return false;
     }
 
-    selectReservationForTemplateAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        const id = event.currentTarget.dataset.reservationId;
-        const createNew = event.currentTarget.dataset.createNew === 'true';
-        if (!url) return;
-        window.lastClickedReservationId = id;
-        httpRequest({
-            url,
-            method: 'POST',
-            data: id ? { reservationid: id, createNew: createNew } : { createNew: createNew },
-            target: this.modalContent
-        });
-    }
-
     selectAppartment(createNewReservation, url = null) {
         const targetUrl = url || this.element.dataset.reservationsSelectAppartmentUrl || this.tableFilter?.dataset.reservationsSelectAppartmentUrl;
         if (!targetUrl) {
@@ -1067,61 +847,15 @@ export default class extends Controller {
         return false;
     }
 
-    // ----- conflict helpers -----
-
-    loadConflictsModal() {
-        const targetUrl = this.conflictsUrl || this.modalContent?.dataset?.conflictsUrl;
-        if (!targetUrl) {
-            return;
-        }
-        httpRequest({
-            url: targetUrl,
-            method: 'GET',
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (this.modalContent) {
-                    this.modalContent.innerHTML = data;
-                }
-                this.updateConflictBadgeFromModal();
-                enableDeletePopover();
-            }
-        });
-    }
-
-    updateConflictBadgeFromModal() {
-        const badge = document.querySelector('[data-conflict-count-badge]');
+    /** The plan's conflict button shows the count of the conflicts dialog's list, gone at 0 */
+    showConflictCount({ detail }) {
         const button = document.querySelector('[data-conflict-button]');
-        const countSource = this.modalContent?.querySelector('[data-conflict-count]');
-        if (!badge || !button) {
+        const badge = button?.querySelector('[data-conflict-count-badge]');
+        if (!badge) {
             return;
         }
-        if (!countSource || !countSource.dataset || typeof countSource.dataset.conflictCount === 'undefined') {
-            return;
-        }
-        const value = parseInt(countSource.dataset.conflictCount || '0', 10);
-        badge.textContent = Number.isNaN(value) ? '0' : String(value);
-        if (value > 0) {
-            button.classList.remove('d-none');
-        } else {
-            button.classList.add('d-none');
-        }
-    }
-
-    loadCalendarReminderModal() {
-        const targetUrl = this.calendarReminderUrl || this.modalContent?.dataset?.calendarReminderUrl;
-        if (!targetUrl) {
-            return;
-        }
-        httpRequest({
-            url: targetUrl,
-            method: 'GET',
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (this.modalContent) {
-                    this.modalContent.innerHTML = data;
-                }
-            }
-        });
+        badge.textContent = String(detail.count);
+        button.classList.toggle('d-none', detail.count < 1);
     }
 
     updateReservationStatusAction(event) {
@@ -1141,19 +875,6 @@ export default class extends Controller {
                 select.disabled = false;
             }
         });
-    }
-
-    showFeedback(data, target = null) {
-        if (!data || typeof data !== 'string' || data.trim().length === 0) {
-            return false;
-        }
-        const base = target || this.modalContent || document;
-        const overlay = base?.querySelector ? base.querySelector('#flash-message-overlay') : null;
-        if (!overlay) {
-            return false;
-        }
-        overlay.innerHTML = data;
-        return true;
     }
 
     selectableAddAppartmentToSelection(id, start, end, url = null) {
@@ -1266,231 +987,9 @@ export default class extends Controller {
         return false;
     }
 
-    selectTemplateForReservationsAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        const templateId = event.currentTarget.dataset.templateId || null;
-        const inProcess = event.currentTarget.dataset.inprocess === 'true';
-        let data = { templateId, inProcess };
-        if (inProcess) {
-            const form = document.querySelector('#template-form');
-            const editor = form ? form.querySelector('#editor1') : null;
-            if (editor && this.simpleEditor) {
-                editor.value = this.simpleEditor.getHTML();
-            }
-            if (form) {
-                data = new FormData(form);
-                data.set('templateId', templateId || '');
-                data.set('inProcess', 'true');
-            }
-        }
-        setModalTitle(event.currentTarget.dataset.title || '');
-        httpRequest({
-            url,
-            method: 'POST',
-            data,
-            target: this.modalContent
-        });
-        return false;
-    }
-
-    previewTemplateForReservation(id, inProcess = false, url = null) {
-        let targetUrl = url;
-        if (!targetUrl) {
-            const template = this.getContextValue('previewTemplateUrl');
-            targetUrl = template && id !== undefined ? template.replace('placeholder', id) : null;
-        }
-        if (!targetUrl) {
-            return false;
-        }
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data: { inProcess },
-            target: this.modalContent,
-            onSuccess: (data) => {
-                setModalTitle(this.translate('templates.edit'));
-                const modalBody = document.getElementById('modal-content-ajax');
-                if (modalBody) {
-                    modalBody.innerHTML = data;
-                }
-            }
-        });
-        return false;
-    }
-
-    sendEmail(form) {
-        const formEl = typeof form === 'string' ? document.querySelector(form) : form;
-        const url = formEl?.dataset.url || formEl?.action || this.getContextValue('sendEmailUrl');
-        const editor = formEl ? formEl.querySelector('#editor1') : null;
-        const refreshUrl = formEl?.dataset.refreshUrl || this.currentReservationUrl;
-        if (!formEl || !url) {
-            return false;
-        }
-        if (editor && this.simpleEditor) {
-            editor.value = this.simpleEditor.getHTML();
-        }
-        httpRequest({
-            url,
-            method: 'POST',
-            data: httpSerializeForm(formEl),
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (this.showFeedback(data)) {
-                    return;
-                }
-                this.getReservation(refreshUrl || window.lastClickedReservationUrl, 'correspondence');
-            }
-        });
-        return false;
-    }
-
-    saveTemplateFile(form) {
-        const formEl = typeof form === 'string' ? document.querySelector(form) : form;
-        const url = formEl?.dataset.url || formEl?.action || this.getContextValue('saveTemplateFileUrl');
-        const editor = formEl ? formEl.querySelector('#editor1') : null;
-        const refreshUrl = formEl?.dataset.refreshUrl || this.currentReservationUrl;
-        if (!formEl || !url) {
-            return false;
-        }
-        if (editor && this.simpleEditor) {
-            editor.value = this.simpleEditor.getHTML();
-        }
-        httpRequest({
-            url,
-            method: 'POST',
-            data: httpSerializeForm(formEl),
-            loader: false,
-            onSuccess: (data) => {
-                const doc = new DOMParser().parseFromString(data, 'text/html');
-                const isAttachment = !!doc.querySelector('[data-is-attachment]');
-                if (this.showFeedback(data)) {
-                    if (isAttachment) {
-                        this.previewTemplateForReservation(0, 'false');
-                    }
-                    return;
-                }
-                this.getReservation(refreshUrl || window.lastClickedReservationUrl, 'correspondence');
-            }
-        });
-        return false;
-    }
-
-    exportPDFCorrespondence(id, url = null) {
-        let targetUrl = url;
-        if (!targetUrl) {
-            const template = this.getContextValue('exportCorrespondencePdfUrlTemplate');
-            targetUrl = template && id ? template.replace('placeholder', id) : null;
-        }
-        if (targetUrl) {
-            window.location.href = targetUrl;
-        }
-        return false;
-    }
-
-    showMailCorrespondence(id, reservationId, url = null) {
-        let targetUrl = url;
-        if (!targetUrl) {
-            const template = this.getContextValue('showCorrespondenceUrlTemplate');
-            targetUrl = template && id ? template.replace('placeholder', id) : null;
-        }
-        if (!targetUrl) {
-            return false;
-        }
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data: { reservationId },
-            target: this.modalContent,
-            onSuccess: (data) => {
-                setModalTitle(this.translate('templates.preview'));
-                const modalBody = document.getElementById('modal-content-ajax');
-                if (modalBody) {
-                    modalBody.innerHTML = data;
-                }
-            }
-        });
-        return false;
-    }
-
     
 
-    addAsAttachment(id, isInvoice) {
-        const url = this.getContextValue('addAttachmentUrl');
-        if (!url) {
-            return false;
-        }
-        httpRequest({
-            url,
-            method: 'POST',
-            data: { id, isInvoice },
-            loader: false,
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (this.showFeedback(data)) {
-                    return;
-                }
-                this.previewTemplateForReservation(0, 'false');
-            }
-        });
-        return false;
-    }
-
-    deleteAttachment(id, url = null, form = null) {
-        const targetUrl = url || this.getContextValue('deleteAttachmentUrl');
-        if (!targetUrl) {
-            return false;
-        }
-        const token = form?.querySelector("input[name='_csrf_token']").value;
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data: { id, _csrf_token: token },
-            loader: false,
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (this.showFeedback(data)) {
-                    return;
-                }
-                const row = document.getElementById('aid-' + id);
-                if (row) {
-                    row.remove();
-                }
-            }
-        });
-        return false;
-    }
-
     // ----- utility helpers -----
-
-    initHtmlEditor() {
-        const textarea = document.getElementById('editor1');
-        if (!textarea || textarea.dataset.editorInitialized === 'true') {
-            return;
-        }
-
-        // Destroy previous instance if modal content was replaced
-        if (this.simpleEditor) {
-            this.simpleEditor.destroy();
-            this.simpleEditor = null;
-        }
-
-        textarea.dataset.editorInitialized = 'true';
-        textarea.style.display = 'none';
-
-        const editorContainer = document.createElement('div');
-        editorContainer.className = 'simple-html-editor-content border rounded p-2';
-        editorContainer.style.minHeight = '200px';
-        textarea.parentNode.insertBefore(editorContainer, textarea.nextSibling);
-
-        this.simpleEditor = createSimpleHtmlEditor(editorContainer, textarea.value, {
-            onUpdate: (html) => { textarea.value = html; },
-            labels: {
-                fontFamily: this.translate('templates.editor.toolbar.font_family'),
-                fontSize: this.translate('templates.editor.toolbar.font_size'),
-            },
-        });
-    }
 
     attachPaginationLinks() {
         document.querySelectorAll('[data-reservations-pagination]').forEach((wrapper) => {

@@ -59,6 +59,53 @@ export async function waitForDialog(page) {
         && document.querySelector('#modal-content-ajax').children.length > 0);
 }
 
+/**
+ * Lazy Stimulus controllers (stimulusFetch: 'lazy') are loaded, by identifier: until then the
+ * actions of content that just arrived do nothing. Stimulus connects a controller as it registers
+ * it, so registered means connected.
+ */
+export function controllersLoaded(page, ...identifiers) {
+    return page.waitFor(`() => ${JSON.stringify(identifiers)}.every((id) => window.Stimulus?.router.modulesByIdentifier.has(id))`,
+        { message: `controllers not loaded: ${identifiers.join(', ')}` });
+}
+
+/**
+ * Marks the element of `selector` whose text has `text` (waiting for it) and resolves with a
+ * selector for that element.
+ */
+export async function byText(page, selector, text) {
+    await page.waitFor(`() => [...document.querySelectorAll(${JSON.stringify(selector)})].some((el) => el.textContent.includes(${JSON.stringify(text)}))`,
+        { message: `no ${selector} with ${text}` });
+    const mark = `m${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+    await page.evaluate((selector, text, mark) => {
+        [...document.querySelectorAll(selector)].find((el) => el.textContent.includes(text)).dataset.browserTest = mark;
+    }, selector, text, mark);
+
+    return `[data-browser-test="${mark}"]`;
+}
+
+/** The element of `selector` is there, and so are the controllers its data-controller names */
+export async function controllersOf(page, selector) {
+    await page.waitFor(selector);
+    const names = await page.evaluate((selector) => document.querySelector(selector).dataset.controller || '', selector);
+    await controllersLoaded(page, ...names.split(/\s+/).filter(Boolean));
+}
+
+/** Opens the dialog of the bell's item whose link ends in `path` */
+export async function openFromBell(page, path, { tap = false } = {}) {
+    const press = (selector) => (tap ? page.tap(selector) : page.click(selector));
+    await press('#navbarNotifications');
+    await press(`.notification-panel [data-url$="${path}"]`);
+    await waitForDialog(page);
+    await controllersOf(page, '#modal-content-ajax .modal-body');
+}
+
+/** The number on the bell, 0 without it; runs in the page */
+export function bellCount() {
+    return document.querySelector('[data-notifications-badge]').classList.contains('d-none')
+        ? 0 : Number(document.querySelector('[data-notifications-count]').textContent);
+}
+
 /** Closes the dialog and waits until it is gone (dialogClosed) */
 export async function closeDialog(page) {
     await page.click('#modalCenter.show .btn-close');
@@ -76,13 +123,17 @@ export async function dialogClosed(page) {
 
 /**
  * Adds an entry to a list of the settings through its dialog: `field` is the name of the field
- * that takes `value`. Resolves once the reloaded list shows it.
+ * that takes `value`, `check` names checkboxes to tick. Resolves once the reloaded list shows it.
  */
-export async function addListEntry(page, { list, field, value }) {
+export async function addListEntry(page, { list, field, value, check = [] }) {
     await page.goto(`${baseUrl}${list}`);
-    await page.click('.fab-add-inline');
+    // The button in the header with a mouse, the round one on touch screens (AddButton)
+    await page.click(await page.evaluate(() => (document.querySelector('.fab-add')?.getClientRects().length ? '.fab-add' : '.fab-add-inline')));
     await waitForDialog(page);
     await page.fill(`#modal-content-ajax [name="${field}"]`, value);
+    for (const name of check) {
+        await page.click(`#modal-content-ajax [name="${name}"]`);
+    }
     const reloaded = page.waitForEvent('Page.lifecycleEvent', ({ name }) => name === 'networkIdle', 30000);
     await page.click('#modal-content-ajax [type="submit"]');
     await reloaded;

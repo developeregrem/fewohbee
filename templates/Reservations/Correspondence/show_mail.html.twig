@@ -1,4 +1,5 @@
-<div data-controller="reservations">
+<div data-controller="correspondence"
+     data-correspondence-details-url-value="{{ path('reservations.get.reservation', {'id': reservationId, 'tab': 'correspondence'}) }}">
 <div class="modal-body">
     <div class="px-lg-5">
         <div id="flash-message-overlay"></div>
@@ -16,9 +17,7 @@
                     <li class="list-group-item d-flex align-items-center gap-2" id="aid-{{ attachment.id }}">
                         <i class="fas {{ attachment.template.templateType.icon }} fa-fw text-body-secondary" aria-hidden="true" title="{{ attachment.template.templateType.name|trans }}"></i>
                         <span class="me-auto text-break">{{ attachment.name }}</span>
-                        <a href="#" class="btn btn-icon"
-                           data-action="click->reservations#exportPDFCorrespondenceAction"
-                           data-url="{{ path('correspondence.export.pdf', {'id': attachment.id}) }}"
+                        <a href="{{ path('correspondence.export.pdf', {'id': attachment.id}) }}" class="btn btn-icon" data-turbo="false"
                            title="{{ 'button.download'|trans }}" aria-label="{{ 'button.download'|trans }}"><i class="fas fa-download" aria-hidden="true"></i></a>
                     </li>
                 {% endfor %}
@@ -28,9 +27,6 @@
 </div>
 <div class="modal-footer">
     <a href="#" class="btn btn-link px-0 me-auto text-decoration-none"
-       data-action="click->reservations#openReservationAction"
-       data-url="{{ path('reservations.get.reservation', {'id': reservationId, 'tab': 'correspondence'}) }}"
-       data-reservation-id="{{ reservationId }}"
-       data-tab="correspondence">&larr; {{ 'button.back'|trans }}</a>
+       data-action="click->correspondence#back">&larr; {{ 'button.back'|trans }}</a>
 </div>
 </div>

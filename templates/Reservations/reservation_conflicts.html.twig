@@ -1,7 +1,9 @@
 {% use "common/delete_popover.html.twig" %}
 {% import 'Reservations/_macros.html.twig' as reservationMacros %}
 
-<div class="modal-body" data-conflict-count="{{ conflicts|length + reviewTotal }}" data-controller="reservations">
+<div class="modal-body" data-controller="reservation-conflicts"
+     data-reservation-conflicts-url-value="{{ path('reservations.conflicts', {'page': reviewPage}) }}"
+     data-reservation-conflicts-count-value="{{ conflicts|length + reviewTotal }}">
     <div id="flash-message-overlay"></div>
     <h2 class="small text-uppercase fw-semibold text-body-secondary mb-1">{{ 'reservation.conflict.section.title'|trans }}</h2>
     <p class="small text-body-secondary">{{ 'reservation.conflict.hint'|trans }}</p>
@@ -22,14 +24,13 @@
                     <button type="button" class="btn btn-sm btn-secondary"
                             data-popover="delete"
                             data-bs-content='{{ block('deletePopoverContent') }}'
-                            data-delete-target="#modal-content-ajax"
                             data-title="{{ 'reservation.conflict.action.ignore.title'|trans }}"
                             title="{{ 'reservation.conflict.action.ignore.title'|trans }}"
                             aria-label="{{ 'reservation.conflict.action.ignore.title'|trans }}">
                         <i class="fas fa-ban"></i>
                     </button>
                     <button type="button" class="btn btn-sm btn-primary"
-                            data-action="click->reservations#resolveConflictAction"
+                            data-action="click->reservation-conflicts#resolve"
                             data-url="{{ path('reservations.conflicts.resolve', {'id': reservation.id}) }}"
                             title="{{ 'reservation.conflict.action.resolve.title'|trans }}"
                             aria-label="{{ 'reservation.conflict.action.resolve.title'|trans }}">
@@ -56,9 +57,9 @@
                         </div>
                     </div>
                     <button type="button" class="btn btn-sm btn-secondary"
-                            data-action="click->reservations#openReservationAction"
+                            data-action="click->remote-dialog#open"
                             data-url="{{ path('reservations.get.reservation', {'id': reservation.id}) }}"
-                            data-reservation-id="{{ reservation.id }}"
+                            data-title="{{ 'reservation.details'|trans }}"
                             title="{{ 'button.edit'|trans }}" aria-label="{{ 'button.edit'|trans }}">
                         <i class="fas fa-edit"></i>
                     </button>
@@ -70,7 +71,7 @@
             'page': reviewPage,
             'pages': reviewPages,
             'search': '',
-            'pagination_action': 'click->reservations#paginateImportReviewAction'
+            'pagination_action': 'click->reservation-conflicts#page'
         } %}
     {% endif %}
 </div>

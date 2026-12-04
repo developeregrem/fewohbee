@@ -196,12 +196,14 @@
         {% endfor %}
     </div>
     
-    <div class="tab-pane{% if tab is defined and tab == 'correspondence' %} active{% endif %}" id="correspondence" role="tabpanel" aria-labelledby="correspondence-tab">
+    {# The documents of the reservation (correspondence controller); a new reservation has none yet #}
+    <div class="tab-pane{% if tab is defined and tab == 'correspondence' %} active{% endif %}" id="correspondence" role="tabpanel" aria-labelledby="correspondence-tab"
+         {%- if mode is defined and mode == 'edit' %} data-controller="correspondence" data-correspondence-details-url-value="{{ path('reservations.get.reservation', {'id': reservationId, 'tab': 'correspondence'}) }}"{% endif %}>
         <div class="d-flex align-items-center mb-2">
             <h2 class="small text-uppercase fw-semibold text-body-secondary mb-0 me-auto">{{ 'reservation.correspondences.reservation'|trans }}</h2>
             {% if mode is defined and mode == 'edit' and is_granted('ROLE_RESERVATIONS') %}
                 <a href="#" class="btn btn-sm btn-secondary text-nowrap"
-                   data-action="click->reservations#selectReservationForTemplateAction"
+                   data-action="click->correspondence#start"
                    data-url="{{ path('correspondence.select.reservation') }}"
                    data-reservation-id="{{ reservationId }}"
                    data-create-new="true">
@@ -224,21 +226,18 @@
                             <div class="small text-body-secondary">{{ correspondence.created|date('d.m.Y H:i') }}</div>
                         </div>
                         {% if 'PDF' in correspondence.template.templateType.name %}
-                            <a href="#" class="btn btn-icon"
-                               data-action="click->reservations#exportPDFCorrespondenceAction"
-                               data-url="{{ path('correspondence.export.pdf', {'id': correspondence.id}) }}"
-                               data-attachment-id="{{ correspondence.id }}"
+                            <a href="{{ path('correspondence.export.pdf', {'id': correspondence.id}) }}" class="btn btn-icon" data-turbo="false"
                                title="{{ 'button.download'|trans }}" aria-label="{{ 'button.download'|trans }}"><i class="fas fa-download"></i></a>
                         {% elseif 'EMAIL' in correspondence.template.templateType.name %}
                             <a href="#" class="btn btn-icon"
-                               data-action="click->reservations#showMailCorrespondenceAction"
+                               data-action="click->correspondence#showMail"
                                data-url="{{ path('correspondence.show', {'id': correspondence.id}) }}"
                                data-reservation-id="{{ reservationId }}"
-                               data-correspondence-id="{{ correspondence.id }}"
+                               data-title="{{ 'templates.preview'|trans }}"
                                title="{{ 'button.details'|trans }}" aria-label="{{ 'button.details'|trans }}"><i class="fas fa-eye"></i></a>
                         {% endif %}
                         {% if is_granted('ROLE_RESERVATIONS') %}
-                            {# Confirmed in a popover; the reservations controller reloads this tab afterwards #}
+                            {# Confirmed in a popover; the correspondence controller shows this tab again afterwards #}
                             <a href="#" class="btn btn-icon text-danger"
                                data-correspondence-delete
                                data-popover="delete"
