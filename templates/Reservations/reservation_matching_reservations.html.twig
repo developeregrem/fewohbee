@@ -3,7 +3,7 @@
 <div class="list-group">
     {% for reservation in reservations %}
         <a href="#" class="list-group-item list-group-item-action"
-           data-action="click->reservations#selectReservationAction" data-reservation-id="{{ reservation.id }}">
+           data-action="reservation-selection#select" data-reservation-id="{{ reservation.id }}">
             <div class="fw-semibold">
                 {{ reservation.appartment.number }} ·
                 {% if reservation.booker %}

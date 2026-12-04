@@ -86,7 +86,8 @@ export async function byText(page, selector, text) {
 
 /** The element of `selector` is there, and so are the controllers its data-controller names */
 export async function controllersOf(page, selector) {
-    await page.waitFor(selector);
+    // There, not necessarily visible: on phones a dialog's wrapper has no box (display: contents)
+    await page.waitFor(`() => document.querySelector(${JSON.stringify(selector)}) !== null`, { message: `no ${selector}` });
     const names = await page.evaluate((selector) => document.querySelector(selector).dataset.controller || '', selector);
     await controllersLoaded(page, ...names.split(/\s+/).filter(Boolean));
 }

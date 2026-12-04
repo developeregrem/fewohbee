@@ -303,7 +303,7 @@ uiTest('in the annual calendar a stay opens on its arrival day too, whose free h
 
         await page.clickAt(day.stay);
         await waitForDialog(page);
-        assert.equal(await page.count('#modal-content-ajax [data-reservations-select-invoice-url]'), 1, 'not the reservation');
+        assert.equal(await page.count('#modal-content-ajax [data-reservation-delete]'), 1, 'not the reservation');
         await closeDialog(page);
 
         await page.clickAt(day.free);

@@ -1,10 +1,12 @@
-<div data-controller="invoices reservations" data-delete-url="{{ path('invoices.remove.reservation.from.selection') }}">
+{# reservation-selection: the reservations picked (shared with documents); invoices: on to the positions #}
+<div data-controller="invoices reservation-selection"
+     data-reservation-selection-remove-url-value="{{ path('invoices.remove.reservation.from.selection') }}">
 {% include 'Reservations/reservation_form_selected_reservations_fields.html.twig' %}
 <div class="modal-footer">
     <a href="#" class="btn btn-link px-0 me-auto text-decoration-none"
-       data-action="click->reservations#showAddReservationToSelectionAction"
+       data-action="click->remote-dialog#open"
        data-url="{{ path('invoices.new.invoice') }}"
-       data-create-new="false" data-title="{{ 'invoice.select.open.reservation'|trans }}">
+       data-title="{{ 'invoice.select.open.reservation'|trans }}">
         <i class="fas fa-plus me-1"></i><span class="d-none d-sm-inline">{{ 'invoice.add.another.reservation'|trans }}</span><span class="d-sm-none">{{ 'button.add'|trans }}</span></a>
     {% if arrayContainsReservations %}
         <button type="button" class="btn btn-primary"

@@ -39,10 +39,9 @@
             <tr{% if reservation.reservationStatus and reservation.reservationStatus.code == 'canceled_noshow' %} class="table-danger"{% endif %}>
                 <td class="text-center">
                     <a href="#" class="btn btn-icon"
-                       data-action="click->reservations#openReservationAction"
+                       data-action="remote-dialog#open"
                        data-url="{{ path('reservations.get.reservation', {'id': reservation.id}) }}"
-                       data-reservation-id="{{ reservation.id }}"
-                       data-bs-toggle="modal" data-bs-target="#modalCenter"
+                       data-title="{{ 'reservation.details'|trans }}"
                        title="{{ 'reservation.details'|trans }}">
                         <i class="fas fa-info-circle" aria-hidden="true"></i>
                         <span class="visually-hidden">{{ 'reservation.details'|trans }}</span>
@@ -72,7 +71,7 @@
                 </td>
                 <td class="text-center">
                     <select class="form-select form-select-sm"
-                            data-action="change->reservations#updateReservationStatusAction"
+                            data-action="frontdesk#updateStatus"
                             data-url="{{ path('operations.frontdesk.reservation.status', { id: reservation.id }) }}"
                             data-token="{{ csrf_token('reservation-status-update') }}">
                         {% for status in reservationStatuses %}
@@ -93,10 +92,9 @@
                         <twig:InvoiceStatusPicker :invoice="invoice">
                             <li>
                                 <button type="button" class="dropdown-item"
-                                        data-action="click->reservations#openModalContentAction"
+                                        data-action="remote-dialog#open"
                                         data-url="{{ path('invoices.get.invoice', {'id': invoice.id}) }}"
-                                        data-title="{{ 'reservation.invoice'|trans }} {{ invoice.number }}"
-                                        data-bs-toggle="modal" data-bs-target="#modalCenter">
+                                        data-title="{{ 'reservation.invoice'|trans }} {{ invoice.number }}">
                                     <i class="fas fa-file-invoice me-2" aria-hidden="true"></i>{{ 'reservation.invoice'|trans }} {{ invoice.number }}
                                 </button>
                             </li>
@@ -105,10 +103,11 @@
                         <a href="#" title="{{ 'reservation.button.create.invoice'|trans }}"
                            class="btn btn-icon{% if reservation.booker is null %} disabled{% endif %}"
                            {% if reservation.booker %}
-                           data-action="click->reservations#selectReservationForInvoiceAction"
+                           data-action="click->remote-dialog#open" data-method="post"
                            data-url="{{ path('invoices.select.reservation') }}"
-                           data-reservation-id="{{ reservation.id }}"
-                           data-bs-toggle="modal" data-bs-target="#modalCenter"
+                           data-remote-dialog-reservationid-param="{{ reservation.id }}"
+                           data-remote-dialog-create-new-invoice-param="true"
+                           data-title="{{ 'reservation.button.create.invoice'|trans }}"
                            {% else %}
                            aria-disabled="true"
                            {% endif %}>
@@ -131,10 +130,9 @@
                 <td class="text-center">
                     <a href="#" title="{{ 'operations.frontdesk.note.edit'|trans }}"
                        class="btn btn-icon"
-                       data-action="click->reservations#openModalContentAction"
+                       data-action="remote-dialog#open"
                        data-url="{{ path('reservations.edit.remark', {'id': reservation.id}) }}"
-                       data-title="{{ 'nav.reservation.edit'|trans }}"
-                       data-bs-toggle="modal" data-bs-target="#modalCenter">
+                       data-title="{{ 'nav.reservation.edit'|trans }}">
                         <i class="fas fa-pen"></i>
                         <span class="visually-hidden">{{ 'operations.frontdesk.note.edit'|trans }}</span>
                     </a>
@@ -185,10 +183,9 @@
                         {% endif %}
                     </div>
                     <a href="#" class="btn btn-icon mt-n2 me-n2"
-                       data-action="click->reservations#openReservationAction"
+                       data-action="remote-dialog#open"
                        data-url="{{ path('reservations.get.reservation', {'id': reservation.id}) }}"
-                       data-reservation-id="{{ reservation.id }}"
-                       data-bs-toggle="modal" data-bs-target="#modalCenter"
+                       data-title="{{ 'reservation.details'|trans }}"
                        title="{{ 'reservation.details'|trans }}" aria-label="{{ 'reservation.details'|trans }}">
                         <i class="fas fa-info-circle" aria-hidden="true"></i>
                     </a>
@@ -200,7 +197,7 @@
                 <div class="mb-3">
                     <label class="form-label small">{{ 'reservation.status'|trans }}</label>
                     <select class="form-select form-select-sm"
-                            data-action="change->reservations#updateReservationStatusAction"
+                            data-action="frontdesk#updateStatus"
                             data-url="{{ path('operations.frontdesk.reservation.status', { id: reservation.id }) }}"
                             data-token="{{ csrf_token('reservation-status-update') }}">
                         {% for status in reservationStatuses %}
@@ -223,10 +220,9 @@
                         <twig:InvoiceStatusPicker :invoice="invoice" button statusText>
                             <li>
                                 <button type="button" class="dropdown-item"
-                                        data-action="click->reservations#openModalContentAction"
+                                        data-action="remote-dialog#open"
                                         data-url="{{ path('invoices.get.invoice', {'id': invoice.id}) }}"
-                                        data-title="{{ 'reservation.invoice'|trans }} {{ invoice.number }}"
-                                        data-bs-toggle="modal" data-bs-target="#modalCenter">
+                                        data-title="{{ 'reservation.invoice'|trans }} {{ invoice.number }}">
                                     <i class="fas fa-file-invoice me-2" aria-hidden="true"></i>{{ 'reservation.invoice'|trans }} {{ invoice.number }}
                                 </button>
                             </li>
@@ -236,10 +232,11 @@
                            class="btn btn-secondary{% if reservation.booker is null %} disabled{% endif %}"
                            title="{{ 'reservation.button.create.invoice'|trans }}"
                            {% if reservation.booker %}
-                           data-action="click->reservations#selectReservationForInvoiceAction"
+                           data-action="click->remote-dialog#open" data-method="post"
                            data-url="{{ path('invoices.select.reservation') }}"
-                           data-reservation-id="{{ reservation.id }}"
-                           data-bs-toggle="modal" data-bs-target="#modalCenter"
+                           data-remote-dialog-reservationid-param="{{ reservation.id }}"
+                           data-remote-dialog-create-new-invoice-param="true"
+                           data-title="{{ 'reservation.button.create.invoice'|trans }}"
                            {% else %}
                            aria-disabled="true"
                            {% endif %}>
@@ -257,10 +254,9 @@
                         {{ 'operations.frontdesk.header.email'|trans }}
                     </a>
                     <a href="#" class="btn btn-secondary"
-                       data-action="click->reservations#openModalContentAction"
+                       data-action="remote-dialog#open"
                        data-url="{{ path('reservations.edit.remark', {'id': reservation.id}) }}"
                        data-title="{{ 'nav.reservation.edit'|trans }}"
-                       data-bs-toggle="modal" data-bs-target="#modalCenter"
                        title="{{ 'operations.frontdesk.note.edit'|trans }}">
                         <i class="fas fa-pen" aria-hidden="true"></i>
                         {{ 'operations.frontdesk.header.note'|trans }}

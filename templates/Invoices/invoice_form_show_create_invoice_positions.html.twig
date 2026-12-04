@@ -1,4 +1,4 @@
-<div data-controller="invoices reservations">
+<div data-controller="invoices">
 <div class="modal-body">
     <div class="px-lg-5">
         <div id="flash-message-overlay">{% include 'feedback.html.twig' %}</div>
@@ -108,7 +108,7 @@
 </div>
 <div class="modal-footer">
     <a href="#" class="btn btn-link px-0 me-auto text-decoration-none"
-       data-action="click->reservations#selectReservationAction"
+       data-action="click->remote-dialog#open" data-method="post"
        data-url="{{ path('invoices.select.reservation') }}">&larr; {{ 'button.back'|trans }}</a>
     {% if canContinue %}
         <button type="button" class="btn btn-primary"

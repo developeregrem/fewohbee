@@ -91,6 +91,8 @@ uiTest('from the notifications on another page conflicts are ignored and resolve
         await confirmDeletePopover(page);
         await page.waitForHidden(lineOf(first.id), { message: 'the ignored conflict is still listed' });
         await conflictsReady(page);
+        // The confirmation fades out over the new list; a click on it then goes nowhere
+        await page.waitFor(() => document.querySelector('.popover') === null, { message: 'the confirmation is still there' });
         await page.click(resolveOf(second.id));
         await page.waitForHidden(lineOf(second.id), { message: 'the resolved conflict is still listed' });
 

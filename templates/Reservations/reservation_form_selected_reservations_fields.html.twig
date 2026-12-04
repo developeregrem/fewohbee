@@ -22,7 +22,7 @@
                         </div>
                     </div>
                     <twig:IconButton icon="trash-alt" :label="'button.delete'|trans" class="text-danger"
-                                     data-action="click->reservations#deleteReservationFromSelectionAction" data-reservation-key="{{ key }}"/>
+                                     data-action="reservation-selection#remove" data-reservation-key="{{ key }}"/>
                 </li>
             {% endfor %}
         </ul>

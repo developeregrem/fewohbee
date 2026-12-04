@@ -40,10 +40,9 @@
             {% endif %}
             {% if is_granted('ROLE_RESERVATIONS_RO') %}
                 <li><a class="dropdown-item" href="#"
-                       data-action="click->reservations#openReservationAction"
-                       data-url="{{ path('reservations.get.reservation', {'id': reservation.id}) }}"
-                       data-tab="checkin" data-reservation-id="{{ reservation.id }}"
-                       data-bs-toggle="modal" data-bs-target="#modalCenter">
+                       data-action="remote-dialog#open"
+                       data-url="{{ path('reservations.get.reservation', {'id': reservation.id, 'tab': 'checkin'}) }}"
+                       data-title="{{ 'reservation.details'|trans }}">
                     <i class="fas fa-id-card me-2" aria-hidden="true"></i>{{ (state == 'submitted' ? 'guest_checkin.frontdesk.review' : 'guest_checkin.frontdesk.open_tab')|trans }}</a></li>
             {% endif %}
         </ul>

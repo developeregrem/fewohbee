@@ -9,7 +9,6 @@ import {
 import {
     setLocalStorageItemIfNotExists,
     getLocalStorageItem,
-    iniStartOrEndDate,
     setModalTitle,
     enableDeletePopover,
 } from '../js/utils.js';
@@ -295,118 +294,6 @@ export default class extends Controller {
     /** Touch: closes the summary a first tap on a reservation showed (for the week view). */
     hideTapPopover() {
         this.popovers?.hideTap();
-    }
-
-    showAddReservationToSelectionAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        const createNew = event.currentTarget.dataset.createNew === 'true';
-        const title = event.currentTarget.dataset.title || '';
-        if (!url) return;
-        setModalTitle(title);
-        httpRequest({
-            url: url,
-            method: 'GET',
-            target: this.modalContent,
-            data: { createNew: createNew },    
-        });
-    }
-
-    showTimeFilterAction(event) {
-        event.preventDefault();
-        this.showReservationFilter('period');
-    }
-
-    showCustomerFilterAction(event) {
-        event.preventDefault();
-        this.showReservationFilter('customer');
-    }
-
-    /* Finding reservations by period or by guest: the switch marks the one shown */
-    showReservationFilter(filter) {
-        const byPeriod = filter === 'period';
-        [['button-filter-time', byPeriod], ['button-filter-customer', !byPeriod]].forEach(([id, active]) => {
-            const button = document.getElementById(id);
-            button?.classList.toggle('active', active);
-            button?.setAttribute('aria-pressed', String(active));
-        });
-        document.getElementById('container-filter-reservations-period')?.classList.toggle('d-none', !byPeriod);
-        document.getElementById('container-filter-reservations-customer')?.classList.toggle('d-none', byPeriod);
-    }
-
-    getReservationsInPeriodAction(event) {
-        event.preventDefault();
-        iniStartOrEndDate('from', 'end', 1);
-        const url = event.currentTarget.dataset.url;
-        const form = document.getElementById('filter-reservations-period');
-        if (!url || !form) return;
-        httpRequest({
-            url,
-            method: 'POST',
-            data: httpSerializeForm(form),
-            target: document.getElementById('container-filter-reservations-result'),
-        });
-    }
-
-    getReservationsByCustomerNameAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        const form = document.getElementById('filter-reservations-customer-name');
-        if (!url || !form) return;
-        httpRequest({
-            url,
-            method: 'POST',
-            data: httpSerializeForm(form),
-            target: document.getElementById('container-filter-reservations-result'),
-        });
-    }
-
-    selectReservationAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url || event.target.closest('[data-select-url]')?.dataset.selectUrl;
-        const reservationId = event.currentTarget.dataset.reservationId || null;
-        if (url) {
-            httpRequest({
-                url,
-                method: 'POST',
-                data: { reservationid: reservationId },
-                target: this.modalContent
-            });
-        }
-    }
-
-    deleteReservationFromSelectionAction(event) {
-        event.preventDefault();
-        const url = event.target.closest('[data-delete-url]')?.dataset.deleteUrl;
-        const key = event.currentTarget.dataset.reservationKey;
-        if (!url) return;
-        httpRequest({ 
-            url, method: 'POST', 
-            data: { reservationkey: key }, 
-            target: this.modalContent 
-        });
-    }
-
-    openModalContentAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        const title = event.currentTarget.dataset.title || '';
-        if (!url) {
-            return;
-        }
-        setModalTitle(title);
-        httpRequest({
-            url,
-            method: 'GET',
-            target: this.modalContent
-        });
-    }
-
-    selectReservationForInvoiceAction(event) {
-        event.preventDefault();
-        const url = event.currentTarget.dataset.url;
-        const reservationId = event.currentTarget.dataset.reservationId;
-        this.selectReservatioForInvoice(reservationId, url);
     }
 
     saveEditCustomerAction(event) {
@@ -811,26 +698,6 @@ export default class extends Controller {
 
     // ----- modal helpers -----
 
-    selectReservatioForInvoice(id, url = null) {
-        const targetUrl = url || this.getContextValue('reservationsSelectInvoiceUrl');
-        if (!targetUrl) {
-            return false;
-        }
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data: { reservationid: id, createNewInvoice: 'true' },
-            target: this.modalContent,
-            onSuccess: (data) => {
-                if (this.modalContent) {
-                    this.modalContent.innerHTML = data;
-                }
-                this.toggleDisplayTableRows();
-            }
-        });
-        return false;
-    }
-
     selectAppartment(createNewReservation, url = null) {
         const targetUrl = url || this.element.dataset.reservationsSelectAppartmentUrl || this.tableFilter?.dataset.reservationsSelectAppartmentUrl;
         if (!targetUrl) {
@@ -856,25 +723,6 @@ export default class extends Controller {
         }
         badge.textContent = String(detail.count);
         button.classList.toggle('d-none', detail.count < 1);
-    }
-
-    updateReservationStatusAction(event) {
-        const select = event.currentTarget;
-        const url = select.dataset.url;
-        const token = select.dataset.token;
-        if (!url || !token) {
-            return;
-        }
-        select.disabled = true;
-        httpRequest({
-            url,
-            method: 'POST',
-            loader: false,
-            data: { status: select.value, _token: token },
-            onComplete: () => {
-                select.disabled = false;
-            }
-        });
     }
 
     selectableAddAppartmentToSelection(id, start, end, url = null) {
@@ -974,7 +822,7 @@ export default class extends Controller {
 
     saveEditCustomer(id, form) {
         const formEl = typeof form === 'string' ? document.querySelector(form) : form;
-        const url = formEl?.dataset.url || formEl?.action || this.getContextValue('saveEditCustomerUrl');
+        const url = formEl?.dataset.url || formEl?.action;
         if (!url) {
             return false;
         }
@@ -1059,21 +907,6 @@ export default class extends Controller {
             }
         }
         localStorage.setItem(settingName, value);
-    }
-
-    getContextValue(key) {
-        if (this.modalContent && this.modalContent.dataset && this.modalContent.dataset[key]) {
-            return this.modalContent.dataset[key];
-        }
-        // A word of the attribute: the preview of a new reservation has a second controller
-        const scoped = this.modalContent?.querySelector('[data-controller~="reservations"]');
-        if (scoped && scoped.dataset && scoped.dataset[key]) {
-            return scoped.dataset[key];
-        }
-        if (this.element && this.element.dataset && this.element.dataset[key]) {
-            return this.element.dataset[key];
-        }
-        return null;
     }
 
     translate(key) {

@@ -4,13 +4,7 @@
 
 {% block content %}
 <div class="container"
-     data-controller="reservations housekeeping swipe-nav"
-     data-reservations-translations-value="{{
-        {
-            'nav.reservation.add': 'nav.reservation.add'|trans,
-            'reservation.details': 'reservation.details'|trans
-        }|json_encode|e('html_attr')
-     }}">
+     data-controller="frontdesk housekeeping swipe-nav">
     <twig:PageHeader :title="'operations.frontdesk.title'|trans"/>
 
     <form method="get" action="{{ path('operations.frontdesk') }}" class="mb-3"

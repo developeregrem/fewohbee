@@ -1,9 +1,8 @@
 {% import 'Reservations/_macros.html.twig' as reservationMacros %}
-{# reservation-dialog: the reservation and its guests and prices; reservations: its invoices and
-   correspondence #}
-<div data-controller="reservations reservation-dialog"
-     {{ reservationMacros.dialog_values(attribute(reservations, 0).id, true) }}
-     data-reservations-select-invoice-url="{{ path('invoices.select.reservation') }}">
+{# reservation-dialog: the reservation and its guests and prices; the documents tab has its own
+   controller (correspondence), invoices open through remote-dialog #}
+<div data-controller="reservation-dialog"
+     {{ reservationMacros.dialog_values(attribute(reservations, 0).id, true) }}>
     <div class="modal-body">
         <div class="container-fluid px-0">
             <div id="flash-message-overlay">
@@ -40,9 +39,11 @@
                 {% endif %}
                 <a class="dropdown-item{% if not hasBooker %} disabled{% endif %}" href="#"
                    {% if hasBooker %}
-                   data-action="click->reservations#selectReservationForInvoiceAction"
+                   data-action="click->remote-dialog#open" data-method="post"
                    data-url="{{ path('invoices.select.reservation') }}"
-                   data-reservation-id="{{ reservation.id }}"
+                   data-remote-dialog-reservationid-param="{{ reservation.id }}"
+                   data-remote-dialog-create-new-invoice-param="true"
+                   data-title="{{ 'reservation.button.create.invoice'|trans }}"
                    {% else %}
                    aria-disabled="true"
                    {% endif %}>{{ 'reservation.button.create.invoice'|trans }}</a>
