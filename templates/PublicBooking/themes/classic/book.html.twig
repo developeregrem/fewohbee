@@ -90,11 +90,11 @@
                                 <div class="row g-2">
                                     <div class="col-6 col-md-3">
                                         <label class="form-label mb-1" for="dateFrom">{{ 'online_booking.public.arrival'|trans }}</label>
-                                        <input class="form-control" type="date" id="dateFrom" name="dateFrom" min="{{ minArrivalDate }}" value="{{ search.dateFrom }}">
+                                        <input class="form-control" type="date" id="dateFrom" name="dateFrom" min="{{ minArrivalDate }}"{% if maxDepartureDate %} max="{{ maxDepartureDate|date_modify('-1 day')|date('Y-m-d') }}"{% endif %} value="{{ search.dateFrom }}">
                                     </div>
                                     <div class="col-6 col-md-3">
                                         <label class="form-label mb-1" for="dateTo">{{ 'online_booking.public.departure'|trans }}</label>
-                                        <input class="form-control" type="date" id="dateTo" name="dateTo" min="{{ minArrivalDate|date_modify('+1 day')|date('Y-m-d') }}" value="{{ search.dateTo }}">
+                                        <input class="form-control" type="date" id="dateTo" name="dateTo" min="{{ minArrivalDate|date_modify('+1 day')|date('Y-m-d') }}"{% if maxDepartureDate %} max="{{ maxDepartureDate }}"{% endif %} value="{{ search.dateTo }}">
                                     </div>
                                     <div class="col-6 col-md-3">
                                         <label class="form-label mb-1" for="roomsCount">{{ 'online_booking.public.rooms'|trans }}</label>
