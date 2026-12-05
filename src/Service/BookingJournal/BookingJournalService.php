@@ -86,6 +86,30 @@ class BookingJournalService
     }
 
     /**
+     * The balance of the cash or the bank account after each entry of the month, starting from
+     * the balance at the start of the month. Computed over all entries of the book, so a page or
+     * a search shows the same balance for an entry as the whole month does.
+     *
+     * @param 'cashbook'|'bankbook' $book
+     *
+     * @return array<int, float> entry id => balance after the entry
+     */
+    public function getRunningBalances(BookingBatch $batch, string $book): array
+    {
+        $running = 'cashbook' === $book
+            ? $this->entryRepo->getCashOpeningBalance($batch)
+            : $this->entryRepo->getBankOpeningBalance($batch);
+
+        $balances = [];
+        foreach ($this->entryRepo->getBookDeltasByEntry($batch, $book) as $id => $delta) {
+            $running += $delta;
+            $balances[$id] = round($running, 2);
+        }
+
+        return $balances;
+    }
+
+    /**
      * Populate transient cashStart/cashEnd on all batches of a year using two bulk queries.
      *
      * @param BookingBatch[] $batches batches of the given year (any order)

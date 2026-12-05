@@ -175,6 +175,8 @@ accounting.journal.cashbook.counter_account: Counter Acc.
 # Journal - Cashbook balance
 accounting.journal.cashbook.start: Cash Start Balance
 accounting.journal.cashbook.end: Cash End Balance
+accounting.journal.cashbook.balance: Balance
+accounting.journal.cashbook.balance_negative: Cash balance below zero
 accounting.journal.cashbook.start_help: "Cash balance at the beginning of the month (only relevant for the cash book view)."
 
 # Journal - Bank columns
@@ -183,6 +185,8 @@ accounting.journal.bankbook.expenses: Outgoing
 accounting.journal.bankbook.counter_account: Counter Acc.
 accounting.journal.bankbook.start: Opening Balance Bank
 accounting.journal.bankbook.end: Closing Balance Bank
+accounting.journal.bankbook.balance: Balance
+accounting.journal.bankbook.balance_negative: Account balance below zero
 
 # Journal - Cashbook form
 accounting.journal.cashbook.direction: Type

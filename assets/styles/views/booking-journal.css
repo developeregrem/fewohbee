@@ -18,7 +18,8 @@
     padding-inline: .625rem;
 }
 
-.journal-entries .journal-amount {
+.journal-entries .journal-amount,
+.journal-entries .journal-balance {
     font-variant-numeric: tabular-nums;
 }
 
@@ -89,6 +90,34 @@
     .journal-entries > tbody > tr > .journal-amount {
         order: -1;
         font-weight: var(--feb-font-weight-strong);
+    }
+
+    /* The bank or cash book: the balance after the entry at the bottom right of the tile, beneath
+       the actions, in their cell (the column of the table is left out). Actions and balance can be
+       taller than the lines on the left; the last row is flexible and takes what is left over, so
+       the spare room falls below the last line and not between the lines. The bare figure, as the
+       opening and closing balance above the list say what it is; muted, so the amount leads; a
+       negative balance turns red through text-danger. The actions keep to the right edge, so a
+       wider balance does not move them. */
+    .journal-entries > tbody > tr:has(> .journal-balance) {
+        grid-template-rows: repeat(4, auto) 1fr;
+    }
+
+    .journal-entries > tbody > tr > .journal-balance {
+        display: none;
+    }
+
+    .journal-entries > tbody > tr:has(> .journal-balance) > .cell-actions {
+        grid-row: 1 / -1;
+        align-self: stretch;
+        align-items: flex-end;
+    }
+
+    .journal-entries .journal-balance-narrow {
+        margin-top: auto;
+        color: var(--feb-text-muted);
+        font-size: var(--feb-font-size-sm);
+        font-variant-numeric: tabular-nums;
     }
 
     .journal-entries .journal-doc {

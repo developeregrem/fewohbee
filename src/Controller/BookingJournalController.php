@@ -183,6 +183,8 @@ class BookingJournalController extends AbstractController
             $bankOpeningBalance = $entryRepo->getBankOpeningBalance($batch);
             $bankClosingBalance = $bankOpeningBalance + $entryRepo->getBankBatchDelta($batch);
         }
+        // The balance after each entry, so it shows at every row whether the book goes negative
+        $runningBalances = 'all' === $filter ? [] : $journalService->getRunningBalances($batch, $filter);
 
         $batchDate = new \DateTimeImmutable(sprintf('%04d-%02d-01', $batch->getYear(), $batch->getMonth()));
         $previousBatchDate = $batchDate->modify('-1 month');
@@ -203,6 +205,7 @@ class BookingJournalController extends AbstractController
             'entries' => $entries,
             'bankOpeningBalance' => $bankOpeningBalance,
             'bankClosingBalance' => $bankClosingBalance,
+            'runningBalances' => $runningBalances,
             'page' => $page,
             'pages' => $pages,
             'search' => $search,
