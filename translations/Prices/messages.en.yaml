@@ -87,10 +87,10 @@ price.bookableonline: Available for online booking and check-in
 price.brokered: Include in portal fees
 price.brokered.hint: Determines whether the portal charges commission or a payment fee for this service. Switch off for services added on site, such as a breakfast ordered at reception.
 price.mandatoryonline: Mandatory in online booking
-price.mandatoryonline.hint: The guest cannot deselect this item.
+price.mandatoryonline.hint: 'The guest cannot deselect this item. If they book several rooms, it applies to every room it is valid for.'
 price.visibility.label: Visibility & availability
 price.calculation_type.label: Calculation type
-price.calculation_type.flat: Flat price (per booking)
+price.calculation_type.flat: Flat price
 price.calculation_type.per_person: Per night, per person
 price.calculation_type.per_person.day: 'Per day, per person'
 price.calculation_type.per_room: Per night, per room
@@ -98,8 +98,8 @@ price.calculation_type.per_room.day: 'Per day, per room'
 price.calculation_type.per_person.help: 'Every guest pays this price. Guest category adjustments (e.g. for children) apply here.'
 price.calculation_type.per_room.help: 'The room costs this price, however many guests stay in it. Optionally with a surcharge per additional person.'
 price.calculation_type.per_room.help.day: 'The room costs this price per day, no matter how many persons use it. Optionally with a surcharge per additional person.'
-price.calculation_type.flat.help: 'A fixed amount per booking, regardless of nights and guests.'
-price.calculation_type.flat.help.day: 'A fixed amount per booking, regardless of days and persons.'
+price.calculation_type.flat.help: 'A fixed amount per room, regardless of nights and guests.'
+price.calculation_type.flat.help.day: 'A fixed amount per room, regardless of days and persons.'
 price.minstay: Price applies from … nights
 price.minstay.day: 'Price valid from … days'
 price.miscellaneous: Other price

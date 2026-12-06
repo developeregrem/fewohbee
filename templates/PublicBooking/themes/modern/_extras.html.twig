@@ -4,9 +4,8 @@
         <div class="fhb-extras">
             {% for extra in extras %}
                 {% set extraFieldName = 'extra_' ~ extra.id %}
-                {% set isMandatoryExtra = extra.isMandatory|default(false) %}
                 {% set isAutoQuantity = extra.autoQuantity|default(false) %}
-                {% set selectedQtyVal = selectedExtras[extra.id]|default(isMandatoryExtra ? 1 : 0) %}
+                {% set selectedQtyVal = selectedExtras[extra.id]|default(0) %}
                 {% set needsQuantity = not isAutoQuantity and extra.calculationType != 'per_person_night' and extra.maxQuantity > 1 %}
                 <div class="fhb-extra-row">
                     <div class="fhb-extra-info">
@@ -30,20 +29,12 @@
                             {% endif %}
                         </div>
                     </div>
-                    {% if isMandatoryExtra %}
-                        {# Hidden input carries the value even though the visible control is disabled. #}
-                        <input type="hidden" name="{{ extraFieldName }}" value="{{ needsQuantity ? selectedQtyVal : 1 }}">
-                    {% endif %}
                     {% if needsQuantity %}
                         <div class="fhb-qty">
-                            <select class="form-select"
-                                    {% if not isMandatoryExtra %}name="{{ extraFieldName }}"{% endif %}
-                                    {% if isMandatoryExtra %}disabled{% endif %}
+                            <select class="form-select" name="{{ extraFieldName }}"
                                     aria-label="{{ extra.description }}"
                                     onwheel="this.blur()">
-                                {% if not isMandatoryExtra %}
-                                    <option value="0" {% if selectedQtyVal == 0 %}selected{% endif %}>–</option>
-                                {% endif %}
+                                <option value="0" {% if selectedQtyVal == 0 %}selected{% endif %}>–</option>
                                 {% for q in 1..extra.maxQuantity %}
                                     <option value="{{ q }}" {% if selectedQtyVal == q %}selected{% endif %}>{{ q }}</option>
                                 {% endfor %}
@@ -53,11 +44,10 @@
                         <div class="form-check form-switch mb-0">
                             <input class="form-check-input" type="checkbox" role="switch"
                                    id="{{ extraFieldName }}"
-                                   {% if not isMandatoryExtra %}name="{{ extraFieldName }}"{% endif %}
+                                   name="{{ extraFieldName }}"
                                    value="1"
                                    aria-label="{{ extra.description }}"
-                                   {% if selectedQtyVal > 0 or isMandatoryExtra %}checked{% endif %}
-                                   {% if isMandatoryExtra %}disabled{% endif %}>
+                                   {% if selectedQtyVal > 0 %}checked{% endif %}>
                         </div>
                     {% endif %}
                 </div>

@@ -179,6 +179,14 @@ online_booking:
     room_total: "Room total"
     room_total_hint: "Room prices only (no extra prices included)."
     extras_title: "Extras"
+    mandatory_extras:
+        included: "Includes %extras%"
+        room_price: "Room price"
+        room_once: "Once per room"
+        persons: "{1}%count% guest|]1,Inf[%count% guests"
+        nights: "{1}%count% night|]1,Inf[%count% nights"
+        persons_nights_rate: "%persons% × %nights% × %rate%"
+        nights_rate: "%nights% × %rate%"
     guest_adjustments_title: "Reductions and surcharges"
     price_adjustment:
         reduction: "A reduced rate applies to %categories%. The deduction appears in the summary in the next step, once it is clear who stays in which room."

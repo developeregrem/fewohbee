@@ -1,0 +1,37 @@
+{% if option.mandatoryExtras|default([]) is not empty %}
+    <details class="fhb-price-details small" data-fhb-price-details="{{ option.persons }}">
+        {# Names what the price includes, so the guest sees why it is higher without opening it. #}
+        <summary class="text-body-secondary">{{ 'online_booking.public.mandatory_extras.included'|trans({'%extras%': option.mandatoryExtras|map(extra => extra.description)|join(', ')}) }}</summary>
+        <dl class="d-grid gap-2 border-top pt-2 mb-0">
+            <div class="d-flex justify-content-between align-items-baseline gap-2">
+                <dt class="fw-normal">{{ 'online_booking.public.mandatory_extras.room_price'|trans }}</dt>
+                <dd class="text-nowrap mb-0">{{ option.totalPriceFormatted }}&nbsp;{{ currency_symbol }}</dd>
+            </div>
+            {% for extra in option.mandatoryExtras %}
+                <div class="d-flex justify-content-between align-items-baseline gap-2">
+                    <dt class="fw-normal text-break">
+                        {{ extra.description }}
+                        <small class="d-block text-body-secondary">
+                            {% if extra.calculationType == 'flat' %}
+                                {{ 'online_booking.public.mandatory_extras.room_once'|trans }}
+                            {% else %}
+                                {% set nights = 'online_booking.public.mandatory_extras.nights'|trans({'%count%': extra.validNights}) %}
+                                {% set rate = extra.unitPriceFormatted ~ ' ' ~ currency_symbol %}
+                                {% if extra.calculationType == 'per_person_night' %}
+                                    {{ 'online_booking.public.mandatory_extras.persons_nights_rate'|trans({
+                                        '%persons%': 'online_booking.public.mandatory_extras.persons'|trans({'%count%': option.persons}),
+                                        '%nights%': nights,
+                                        '%rate%': rate,
+                                    }) }}
+                                {% else %}
+                                    {{ 'online_booking.public.mandatory_extras.nights_rate'|trans({'%nights%': nights, '%rate%': rate}) }}
+                                {% endif %}
+                            {% endif %}
+                        </small>
+                    </dt>
+                    <dd class="text-nowrap mb-0">{{ extra.totalFormatted }}&nbsp;{{ currency_symbol }}</dd>
+                </div>
+            {% endfor %}
+        </dl>
+    </details>
+{% endif %}

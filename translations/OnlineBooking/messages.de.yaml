@@ -179,6 +179,14 @@ online_booking:
     room_total: "Zimmerpreis gesamt"
     room_total_hint: "Nur Zimmerpreise (ohne Zusatzpreise)."
     extras_title: "Zusatzleistungen"
+    mandatory_extras:
+        included: "Inkl. %extras%"
+        room_price: "Zimmerpreis"
+        room_once: "Einmal pro Zimmer"
+        persons: "{1}%count% Person|]1,Inf[%count% Personen"
+        nights: "{1}%count% Nacht|]1,Inf[%count% Nächte"
+        persons_nights_rate: "%persons% × %nights% × %rate%"
+        nights_rate: "%nights% × %rate%"
     guest_adjustments_title: "Ermäßigungen und Aufschläge"
     price_adjustment:
         reduction: "Für %categories% gilt ein ermäßigter Preis. Der Abzug erscheint in der Übersicht im nächsten Schritt, sobald feststeht, wer welches Zimmer bewohnt."

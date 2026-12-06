@@ -83,12 +83,13 @@
                             {% set bookedOption = row.occupancyOptions|filter(o => o.persons == mixOccupancyTotal|default(0))|first %}
                             {% if bookedOption %}
                                 <div class="fhb-occupancy">
-                                    <div class="fhb-occupancy-row">
+                                    <div class="fhb-occupancy-row{{ bookedOption.mandatoryExtras|default([]) is not empty ? ' flex-wrap' }}">
                                         <span class="fhb-occupancy-icons"
                                               title="{{ bookedOption.persons }} {{ bookedOption.persons == 1 ? ('online_booking.public.guest_singular'|trans) : ('online_booking.public.guest_plural'|trans) }}">
                                             {% for i in 1..bookedOption.persons %}<i class="fa-solid fa-user fhb-occupancy-icon"></i>{% endfor %}
                                         </span>
-                                        <span class="fhb-occupancy-price">{{ bookedOption.totalPriceFormatted }}&nbsp;{{ currency_symbol }}</span>
+                                        <span class="fhb-occupancy-price" data-fhb-room-price>{{ bookedOption.totalWithMandatoryExtrasFormatted|default(bookedOption.totalPriceFormatted) }}&nbsp;{{ currency_symbol }}</span>
+                                        {{ include('PublicBooking/_mandatory_room_extras.html.twig', {option: bookedOption}) }}
                                     </div>
                                 </div>
                             {% else %}
@@ -102,12 +103,12 @@
                                     {% set fieldName = 'occ_' ~ row.typeKey ~ '_p' ~ option.persons %}
                                     {% set selectedVal = selectedQty[row.typeKey][option.persons]|default(0) %}
                                     {% set inputId = 'fhb-occ-' ~ row.typeKey|replace({':': '-'}) ~ '-p' ~ option.persons %}
-                                    <div class="fhb-occupancy-row">
+                                    <div class="fhb-occupancy-row{{ option.mandatoryExtras|default([]) is not empty ? ' flex-wrap' }}">
                                         <span class="fhb-occupancy-icons"
                                               title="{{ option.persons }} {{ option.persons == 1 ? ('online_booking.public.guest_singular'|trans) : ('online_booking.public.guest_plural'|trans) }}">
                                             {% for i in 1..option.persons %}<i class="fa-solid fa-user fhb-occupancy-icon"></i>{% endfor %}
                                         </span>
-                                        <span class="fhb-occupancy-price">{{ option.totalPriceFormatted }}&nbsp;{{ currency_symbol }}</span>
+                                        <span class="fhb-occupancy-price" data-fhb-room-price>{{ option.totalWithMandatoryExtrasFormatted|default(option.totalPriceFormatted) }}&nbsp;{{ currency_symbol }}</span>
                                         {# Mobile browsers show no spin buttons on number inputs, so without
                                            the stepper a 0 reads like a fixed value rather than a choice. #}
                                         <div class="fhb-stepper fhb-qty-stepper">
@@ -122,6 +123,7 @@
                                             <button class="fhb-stepper-btn fhb-stepper-btn-add" type="button" data-fhb-step-btn="{{ inputId }}" data-fhb-step-delta="1"
                                                     aria-label="{{ 'online_booking.public.increase'|trans }}">+</button>
                                         </div>
+                                        {{ include('PublicBooking/_mandatory_room_extras.html.twig') }}
                                     </div>
                                 {% endfor %}
                             </div>

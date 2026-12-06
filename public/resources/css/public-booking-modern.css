@@ -806,6 +806,19 @@
     padding-bottom: 0;
 }
 
+/* "Includes mandatory extras": a line of its own below price and stepper, with a
+   summary tall enough to tap. */
+.fhb-price-details {
+    flex: 0 0 100%;
+    min-width: 0;
+}
+
+.fhb-price-details summary {
+    cursor: pointer;
+    min-height: 44px;
+    padding-block: 0.625rem;
+}
+
 .fhb-occupancy-icons {
     /* Without this the flex default (stretch) pulls the guest icons to the top
        while the nested "+ infant" group centres its own — the two icon rows

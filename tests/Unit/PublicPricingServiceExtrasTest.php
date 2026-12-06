@@ -135,6 +135,41 @@ final class PublicPricingServiceExtrasTest extends TestCase
 
     // ───────────────────────── catalogExtras ─────────────────────────
 
+    public function testMandatoryRoomPricesMatchTheExtrasForMixedRoomCategories(): void
+    {
+        $service = $this->buildService([
+            $this->createPrice(10, 'Breakfast', 8.00, mandatory: true),
+            $this->createPrice(11, 'Cleaning', 40.00, isFlatPrice: true, categories: $this->double, mandatory: true),
+            $this->createPrice(12, 'Heating', 3.00, isPerRoom: true, categories: $this->single, mandatory: true),
+            $this->createPrice(13, 'Service', 2.00, isPerRoom: true, mandatory: true),
+        ], validDays: 4);
+        $catalog = $service->catalogExtras($this->samplesForBothCategories(), $this->dateFrom, $this->dateTo, 3, 2);
+        $offers = $service->addMandatoryRoomPrices([
+            ['typeKey' => 'category:1', 'occupancyOptions' => [
+                1 => ['persons' => 1, 'totalPrice' => 210.0, 'totalPriceFormatted' => '210,00'],
+            ]],
+            ['typeKey' => 'category:2', 'occupancyOptions' => [
+                2 => ['persons' => 2, 'totalPrice' => 350.0, 'totalPriceFormatted' => '350,00'],
+            ]],
+        ], $catalog);
+
+        $single = $offers[0]['occupancyOptions'][1];
+        $double = $offers[1]['occupancyOptions'][2];
+        self::assertSame(['Breakfast', 'Service', 'Heating'], array_column($single['mandatoryExtras'], 'description'));
+        self::assertSame(['Breakfast', 'Service', 'Cleaning'], array_column($double['mandatoryExtras'], 'description'));
+        self::assertSame([4, 4, 4], array_column($single['mandatoryExtras'], 'validNights'));
+        self::assertSame('262,00', $single['totalWithMandatoryExtrasFormatted']);
+        self::assertSame('462,00', $double['totalWithMandatoryExtrasFormatted']);
+        self::assertSame(350.0, $double['totalPrice']);
+
+        $resolved = $service->resolveExtras([
+            [...$this->samplesForBothCategories()[0], 'roomCount' => 1, 'persons' => 1],
+            [...$this->samplesForBothCategories()[1], 'roomCount' => 1, 'persons' => 2],
+        ], $this->dateFrom, $this->dateTo, 3, 2, []);
+        // What the room cards add on top is exactly what the booking charges.
+        self::assertSame(164.0, array_sum(array_column($resolved, 'lineTotal')));
+    }
+
     public function testCatalogReturnsGlobalExtraOncePerBooking(): void
     {
         $breakfast = $this->createPrice(10, 'Breakfast', 14.00); // global, per_person
@@ -409,6 +444,32 @@ final class PublicPricingServiceExtrasTest extends TestCase
         self::assertFalse($resolved[0]['autoQuantity']);
         self::assertSame(2, $resolved[0]['quantity']);
         self::assertSame(90.0, $resolved[0]['lineTotal']);
+    }
+
+    public function testResolveGlobalMandatoryFlatChargesEveryBookedRoom(): void
+    {
+        $cleaning = $this->createPrice(10, 'Endreinigung', 40.00, isFlatPrice: true, mandatory: true);
+        $service = $this->buildService([$cleaning]);
+        $buckets = $this->mixedBuckets();
+        $buckets[1]['roomCount'] = 4;
+        $buckets[1]['persons'] = 8;
+
+        $resolved = $service->resolveExtras($buckets, $this->dateFrom, $this->dateTo, 9, 5, [10 => 1]);
+
+        self::assertCount(1, $resolved);
+        self::assertSame(5, $resolved[0]['quantity']);
+        self::assertSame(200.0, $resolved[0]['lineTotal']);
+    }
+
+    public function testResolveGlobalMandatoryPerRoomChargesEveryBookedRoom(): void
+    {
+        $service = $this->buildService([$this->createPrice(10, 'Service', 2.00, isPerRoom: true, mandatory: true)], 7);
+
+        $resolved = $service->resolveExtras($this->mixedBuckets(), $this->dateFrom, $this->dateTo, 5, 3, []);
+
+        self::assertCount(1, $resolved);
+        self::assertSame(3, $resolved[0]['quantity']);
+        self::assertSame(42.0, $resolved[0]['lineTotal']);
     }
 
     public function testResolveCategoryBoundOnlyAppliesWhenCategoryBooked(): void
