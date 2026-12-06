@@ -217,8 +217,8 @@ accounting.journal.entry.debit: Soll
 accounting.journal.entry.credit: Haben
 accounting.journal.entry.tax_rate: Steuersatz
 accounting.journal.entry.invoice: Rechnungs-Nr.
-accounting.journal.entry.requires_document: Beleg wird nachgereicht
-accounting.journal.entry.requires_document_help: Die Buchung wartet auf eine Belegnummer. Solange sie fehlt, lässt sich der Monat nicht abschließen.
+accounting.journal.entry.requires_document: Beleg erforderlich
+accounting.journal.entry.requires_document_help: Ohne Rechnungsnummer gilt die Buchung als „Beleg fehlt“, und der Monat lässt sich nicht abschließen. Nach dem Nachtragen bleibt das Häkchen gesetzt.
 accounting.journal.entry.remark: Bemerkung
 accounting.journal.entry.empty: Keine Buchungen vorhanden.
 accounting.journal.entry.delete_ask: Diese Buchung wirklich löschen?
@@ -228,9 +228,9 @@ accounting.journal.back: Zurück zum Journal
 # Journal - Flash Messages
 accounting.journal.flash.batch_created: Monat erfolgreich angelegt.
 accounting.journal.flash.batch_closed: Monat abgeschlossen.
-accounting.journal.flash.batch_missing_document_numbers: 'Monat kann nicht abgeschlossen werden: %count% Buchung(en) warten noch auf eine Belegnummer.'
+accounting.journal.flash.batch_missing_document_numbers: 'Monat kann nicht abgeschlossen werden: %count% Buchung(en) warten noch auf eine Rechnungsnummer.'
 accounting.journal.entry.missing_document: Beleg fehlt
-accounting.journal.entry.missing_document_hint: Diese Buchung wurde vor dem zugehörigen Beleg erfasst. Der Monat lässt sich erst abschließen, wenn die Belegnummer nachgetragen ist.
+accounting.journal.entry.missing_document_hint: Diese Buchung wurde vor dem zugehörigen Beleg erfasst. Der Monat lässt sich erst abschließen, wenn die Rechnungsnummer nachgetragen ist.
 accounting.journal.flash.batch_reopened: Monat wieder geöffnet.
 accounting.journal.flash.entry_created: Buchung erfolgreich angelegt.
 accounting.journal.flash.entry_updated: Buchung erfolgreich aktualisiert.
