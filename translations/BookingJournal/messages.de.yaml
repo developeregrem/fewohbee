@@ -175,6 +175,8 @@ accounting.journal.cashbook.counter_account: Gegenkto.
 # Journal - Kassenbuch-Bestand
 accounting.journal.cashbook.start: Anfangsbestand Kasse
 accounting.journal.cashbook.end: Endbestand Kasse
+accounting.journal.cashbook.balance: Bestand
+accounting.journal.cashbook.balance_negative: Kassenbestand im Minus
 accounting.journal.cashbook.start_help: "Bargeldbestand zu Beginn des Monats (nur für die Kassenbuch-Ansicht relevant)."
 
 # Journal - Bank-Spalten
@@ -183,6 +185,7 @@ accounting.journal.bankbook.expenses: Abgang
 accounting.journal.bankbook.counter_account: Gegenkto.
 accounting.journal.bankbook.start: Anfangssaldo Bank
 accounting.journal.bankbook.end: Endsaldo Bank
+accounting.journal.bankbook.balance: Saldo
 
 # Journal - Kassenbuch-Formular
 accounting.journal.cashbook.direction: Art

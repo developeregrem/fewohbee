@@ -421,6 +421,103 @@ final class BookingJournalControllerTest extends WebTestCase
         self::assertStringContainsString('page=2', $previous);
     }
 
+    public function testCashBookShowsTheBalanceAfterEachEntryAndMarksANegativeOne(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createCashJournalUser());
+
+        $em = $this->getEntityManager();
+        $em->createQuery('DELETE FROM App\Entity\BookingEntry e WHERE e.bookingBatch IN (SELECT b.id FROM App\Entity\BookingBatch b WHERE b.year = 2095)')->execute();
+        $em->createQuery('DELETE FROM App\Entity\BookingBatch b WHERE b.year = 2095')->execute();
+
+        $cash = (new AccountingAccount())
+            ->setAccountNumber((string) random_int(600000, 699999))
+            ->setName('Saldo Testkasse')
+            ->setType(AccountingAccount::TYPE_ASSET)
+            ->setIsCashAccount(true);
+        $counter = (new AccountingAccount())
+            ->setAccountNumber((string) random_int(500000, 599999))
+            ->setName('Saldo Gegenkonto')
+            ->setType(AccountingAccount::TYPE_EXPENSE);
+        $em->persist($cash);
+        $em->persist($counter);
+        $em->flush();
+
+        // March leaves 30.00 in the cash box; April spends 50.00 (-20.00) and takes in 100.00 (80.00)
+        $this->createEntryIn(2095, 3, function (BookingEntry $e) use ($cash, $counter): void {
+            $e->setAmount('30.00')->setDebitAccount($cash)->setCreditAccount($counter);
+        });
+        $april = $this->createEntryIn(2095, 4, function (BookingEntry $e) use ($cash, $counter): void {
+            $e->setDate(new \DateTime('2095-04-10'));
+            $e->setAmount('50.00')->setDebitAccount($counter)->setCreditAccount($cash)->setRemark('Saldo-Ausgabe');
+        })->getBookingBatch();
+        $income = (new BookingEntry())
+            ->setBookingBatch($april)
+            ->setDate(new \DateTime('2095-04-20'))
+            ->setDocumentNumber(2)
+            ->setAmount('100.00')
+            ->setDebitAccount($cash)
+            ->setCreditAccount($counter)
+            ->setRemark('Saldo-Einnahme');
+        $em->persist($income);
+        $em->flush();
+
+        $crawler = $client->request('GET', '/journal/batch/'.$april->getId().'?filter=cashbook');
+        self::assertResponseIsSuccessful();
+        $balances = $crawler->filter('tbody td.journal-balance');
+        self::assertCount(2, $balances);
+        self::assertStringContainsString('-20,00', $balances->eq(0)->text());
+        self::assertStringContainsString('text-danger', (string) $balances->eq(0)->attr('class'));
+        self::assertStringContainsString('80,00', $balances->eq(1)->text());
+        self::assertStringNotContainsString('text-danger', (string) $balances->eq(1)->attr('class'));
+
+        // A search keeps the balance of the whole month
+        $crawler = $client->request('GET', '/journal/batch/'.$april->getId().'?filter=cashbook&search=Saldo-Einnahme');
+        $balances = $crawler->filter('tbody td.journal-balance');
+        self::assertCount(1, $balances);
+        self::assertStringContainsString('80,00', $balances->text());
+
+        // The view of all entries has no balance column
+        $crawler = $client->request('GET', '/journal/batch/'.$april->getId());
+        self::assertCount(0, $crawler->filter('td.journal-balance'));
+    }
+
+    public function testBankBookShowsANegativeBalanceWithoutWarning(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createCashJournalUser());
+
+        $em = $this->getEntityManager();
+        $em->createQuery('DELETE FROM App\Entity\BookingEntry e WHERE e.bookingBatch IN (SELECT b.id FROM App\Entity\BookingBatch b WHERE b.year = 2094)')->execute();
+        $em->createQuery('DELETE FROM App\Entity\BookingBatch b WHERE b.year = 2094')->execute();
+
+        $bank = (new AccountingAccount())
+            ->setAccountNumber((string) random_int(600000, 699999))
+            ->setName('Saldo Testbank')
+            ->setType(AccountingAccount::TYPE_ASSET)
+            ->setIsBankAccount(true);
+        $counter = (new AccountingAccount())
+            ->setAccountNumber((string) random_int(500000, 599999))
+            ->setName('Saldo Gegenkonto Bank')
+            ->setType(AccountingAccount::TYPE_EXPENSE);
+        $em->persist($bank);
+        $em->persist($counter);
+        $em->flush();
+
+        // A payment from the bank account takes it into the overdraft, which is ordinary for a bank
+        $batch = $this->createEntryIn(2094, 4, function (BookingEntry $e) use ($bank, $counter): void {
+            $e->setAmount('50.00')->setDebitAccount($counter)->setCreditAccount($bank);
+        })->getBookingBatch();
+
+        $crawler = $client->request('GET', '/journal/batch/'.$batch->getId().'?filter=bankbook');
+        self::assertResponseIsSuccessful();
+        $balance = $crawler->filter('tbody td.journal-balance');
+        self::assertCount(1, $balance);
+        self::assertStringContainsString('-50,00', $balance->text());
+        self::assertStringNotContainsString('text-danger', (string) $balance->attr('class'));
+        self::assertCount(0, $crawler->filter('tbody .fa-exclamation-triangle'));
+    }
+
     public function testYearViewIsForbiddenWithoutRole(): void
     {
         $client = static::createClient();
