@@ -186,7 +186,6 @@ accounting.journal.bankbook.counter_account: Gegenkto.
 accounting.journal.bankbook.start: Anfangssaldo Bank
 accounting.journal.bankbook.end: Endsaldo Bank
 accounting.journal.bankbook.balance: Saldo
-accounting.journal.bankbook.balance_negative: Kontostand im Minus
 
 # Journal - Kassenbuch-Formular
 accounting.journal.cashbook.direction: Art

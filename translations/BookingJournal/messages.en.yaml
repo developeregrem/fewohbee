@@ -186,7 +186,6 @@ accounting.journal.bankbook.counter_account: Counter Acc.
 accounting.journal.bankbook.start: Opening Balance Bank
 accounting.journal.bankbook.end: Closing Balance Bank
 accounting.journal.bankbook.balance: Balance
-accounting.journal.bankbook.balance_negative: Account balance below zero
 
 # Journal - Cashbook form
 accounting.journal.cashbook.direction: Type

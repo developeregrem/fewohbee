@@ -165,15 +165,17 @@
                             {% set isExpense = entry.creditAccount and attribute(entry.creditAccount, bookAccount) %}
                             <td class="text-end text-nowrap journal-amount">{% if isIncome %}<span class="cell-narrow">+ </span>{{ entry.amountFloat|abs|number_format(2, ',', '.') }}{% endif %}</td>
                             <td class="text-end text-nowrap journal-amount">{% if isExpense %}<span class="cell-narrow">− </span>{{ entry.amountFloat|abs|number_format(2, ',', '.') }}{% endif %}</td>
-                            {# The balance after this entry; below zero it stands out, as a cash book must never go negative.
+                            {# The balance after this entry; in the cash book a balance below zero stands out, as cash can never go negative.
                                Phones show it beneath the actions instead (see the actions cell). #}
                             {% set balance = runningBalances[entry.id] ?? null %}
-                            {% set balanceClass = balance is not null and balance < 0 ? ' text-danger fw-semibold' : '' %}
+                            {# Only the cash book warns: a bank account may go negative within its overdraft #}
+                            {% set balanceWarning = book == 'cashbook' and balance is not null and balance < 0 %}
+                            {% set balanceClass = balanceWarning ? ' text-danger fw-semibold' : '' %}
                             {% set balanceFigure -%}
                                 {%- if balance is not null -%}
                                     <span class="visually-hidden">{{ ('accounting.journal.' ~ book ~ '.balance')|trans }} </span>
                                     {{- balance|number_format(2, ',', '.') -}}
-                                    {%- if balance < 0 %}<i class="fas fa-exclamation-triangle ms-1" title="{{ ('accounting.journal.' ~ book ~ '.balance_negative')|trans }}" aria-hidden="true"></i><span class="visually-hidden"> {{ ('accounting.journal.' ~ book ~ '.balance_negative')|trans }}</span>{% endif -%}
+                                    {%- if balanceWarning %}<i class="fas fa-exclamation-triangle ms-1" title="{{ 'accounting.journal.cashbook.balance_negative'|trans }}" aria-hidden="true"></i><span class="visually-hidden"> {{ 'accounting.journal.cashbook.balance_negative'|trans }}</span>{% endif -%}
                                 {%- endif -%}
                             {%- endset %}
                             <td class="text-end text-nowrap journal-balance{{ balanceClass }}">{{ balanceFigure }}</td>

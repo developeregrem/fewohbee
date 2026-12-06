@@ -482,6 +482,42 @@ final class BookingJournalControllerTest extends WebTestCase
         self::assertCount(0, $crawler->filter('td.journal-balance'));
     }
 
+    public function testBankBookShowsANegativeBalanceWithoutWarning(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createCashJournalUser());
+
+        $em = $this->getEntityManager();
+        $em->createQuery('DELETE FROM App\Entity\BookingEntry e WHERE e.bookingBatch IN (SELECT b.id FROM App\Entity\BookingBatch b WHERE b.year = 2094)')->execute();
+        $em->createQuery('DELETE FROM App\Entity\BookingBatch b WHERE b.year = 2094')->execute();
+
+        $bank = (new AccountingAccount())
+            ->setAccountNumber((string) random_int(600000, 699999))
+            ->setName('Saldo Testbank')
+            ->setType(AccountingAccount::TYPE_ASSET)
+            ->setIsBankAccount(true);
+        $counter = (new AccountingAccount())
+            ->setAccountNumber((string) random_int(500000, 599999))
+            ->setName('Saldo Gegenkonto Bank')
+            ->setType(AccountingAccount::TYPE_EXPENSE);
+        $em->persist($bank);
+        $em->persist($counter);
+        $em->flush();
+
+        // A payment from the bank account takes it into the overdraft, which is ordinary for a bank
+        $batch = $this->createEntryIn(2094, 4, function (BookingEntry $e) use ($bank, $counter): void {
+            $e->setAmount('50.00')->setDebitAccount($counter)->setCreditAccount($bank);
+        })->getBookingBatch();
+
+        $crawler = $client->request('GET', '/journal/batch/'.$batch->getId().'?filter=bankbook');
+        self::assertResponseIsSuccessful();
+        $balance = $crawler->filter('tbody td.journal-balance');
+        self::assertCount(1, $balance);
+        self::assertStringContainsString('-50,00', $balance->text());
+        self::assertStringNotContainsString('text-danger', (string) $balance->attr('class'));
+        self::assertCount(0, $crawler->filter('tbody .fa-exclamation-triangle'));
+    }
+
     public function testYearViewIsForbiddenWithoutRole(): void
     {
         $client = static::createClient();
