@@ -30,6 +30,7 @@ use Symfony\Component\Translation\LocaleSwitcher;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
+/** @phpstan-import-type BookableExtra from PublicPricingService */
 class PublicBookingService
 {
     public function __construct(
@@ -57,7 +58,7 @@ class PublicBookingService
      * @param array<int, int>                $selectedExtras     Map of Price ID => quantity
      * @param array<int, int>                $guestCounts        Map of guest category ID => count
      *
-     * @return array{availability: array<int, array<string, mixed>>, selected: array<string,array<int,int>>, roomTotal: float, roomTotalFormatted: string, roomPriceBreakdown: array<int, array{label: string, quantity: int, total: float, totalFormatted: string}>, modifierTotal: float, modifierBreakdown: array<int, array{label: string, total: float, totalFormatted: string}>, roomReservations: Reservation[], touristTaxTotal: float, touristTaxTotalFormatted: string, touristTaxLines: array<int, array{label: string, total: float, totalFormatted: string}>, extras: array<int, array<string, mixed>>, selectedExtras: array<int,int>, extrasTotal: float, extrasTotalFormatted: string, extrasBreakdown: array<int, array{label: string, quantity: int, total: float, totalFormatted: string}>, grandTotal: float, grandTotalFormatted: string}
+     * @return array{availability: array<int, array<string, mixed>>, selected: array<string,array<int,int>>, roomTotal: float, roomTotalFormatted: string, roomPriceBreakdown: array<int, array{label: string, quantity: int, total: float, totalFormatted: string}>, modifierTotal: float, modifierBreakdown: array<int, array{label: string, total: float, totalFormatted: string}>, roomReservations: Reservation[], touristTaxTotal: float, touristTaxTotalFormatted: string, touristTaxLines: array<int, array{label: string, total: float, totalFormatted: string}>, extras: list<BookableExtra>, selectedExtras: array<int,int>, extrasTotal: float, extrasTotalFormatted: string, extrasBreakdown: array<int, array{label: string, quantity: int, total: float, totalFormatted: string}>, grandTotal: float, grandTotalFormatted: string}
      */
     public function buildSelectionPreview(
         \DateTimeImmutable $dateFrom,
@@ -85,8 +86,21 @@ class PublicBookingService
         $this->distributeGuestCounts($roomReservations, $guestCounts);
         $pricing = $this->calculateRoomTotal($roomReservations);
 
-        // Extras catalogue for the selection UI (spans every available category).
-        $extras = $this->loadBookableExtras($availability, $dateFrom, $dateTo, $persons, $roomsCount);
+        // Mandatory extras are charged per room, so they go into the room cards' prices;
+        // the guest only chooses among the optional ones.
+        $optionalExtras = [];
+        $mandatoryExtras = [];
+        foreach ($this->loadBookableExtras($availability, $dateFrom, $dateTo, $persons, $roomsCount) as $extra) {
+            if ($extra['isMandatory']) {
+                $mandatoryExtras[] = $extra;
+            } else {
+                $optionalExtras[] = $extra;
+            }
+        }
+        if ([] !== $mandatoryExtras) {
+            $availability = $this->pricingService->addMandatoryRoomPrices($availability, $mandatoryExtras);
+        }
+
         // Resolve concrete quantities/totals from the chosen rooms (empty until a room is selected).
         $composition = $this->buildExtrasComposition($assignedRoomsWithPersons);
         $resolvedExtras = $this->pricingService->resolveExtras(
@@ -115,7 +129,7 @@ class PublicBookingService
             'touristTaxTotal' => $pricing['touristTaxTotal'],
             'touristTaxTotalFormatted' => $pricing['touristTaxTotalFormatted'],
             'touristTaxLines' => $pricing['touristTaxLines'],
-            'extras' => $extras,
+            'extras' => $optionalExtras,
             'selectedExtras' => $selectedExtras,
             'extrasTotal' => $extrasResult['extrasTotal'],
             'extrasTotalFormatted' => $extrasResult['extrasTotalFormatted'],
@@ -1007,7 +1021,7 @@ class PublicBookingService
      *
      * @param array<int, array{typeKey: string, roomIds: int[]}> $availability
      *
-     * @return array<int, array<string, mixed>>
+     * @return list<BookableExtra>
      */
     private function loadBookableExtras(array $availability, \DateTimeImmutable $dateFrom, \DateTimeImmutable $dateTo, int $persons, int $roomsCount): array
     {

@@ -199,7 +199,7 @@
     width: calc(var(--reservation-name-col, 8ch) + 1.5rem);
 }
 
-/* Phones show the room without its category tag (see .room-label-category), so the days of the
+/* Phones show the room number only (see .room-label-extras), so the days of the
    week view keep their width; a long name stops at 7rem and ends in an ellipsis */
 @media (max-width: 575.98px) {
     #reservation-table > colgroup > col.reservation-name-col {
@@ -692,15 +692,17 @@ body.reservations-week-pointer .reservations-week-controls > .btn {
     background-image: none !important;
 }
 
-/* Room column: one line per room, left-aligned like a name in any list, so the rows stay as
-   low as the bars need. The category's acronym sits as a small tag at the right edge: the tags
-   form a column of their own, which keeps short and long names from looking ragged. The whole
+/* Room column: one line per room, so the rows stay as low as the bars need. The extras of a room
+   (event space icon, the category's acronym as a small tag) sit at the right edge in a column of
+   the same width in every row (--reservation-extras-col, reservation_table.html.twig); the
+   number is centred in the space left of it, so all numbers stand on one axis. Should the
+   estimate be short, the extras column grows to fit and that number moves a little. The whole
    label links to the room's year; it stays in the text colour and takes the link colour only on
-   hover, so the column reads as row heads, not as a list of links. A name too long for the
-   column ends in an ellipsis, the tag never shrinks. */
+   hover, so the column reads as row heads, not as a list of links. A number too long for the
+   column ends in an ellipsis, the extras never shrink. */
 #reservation-table .room-column-head {
     padding-inline: .75rem;
-    text-align: start;
+    text-align: center;
     color: var(--feb-text-muted);
     font-size: var(--feb-font-size-sm);
     font-weight: var(--feb-font-weight-strong);
@@ -712,29 +714,31 @@ body.reservations-week-pointer .reservations-week-controls > .btn {
 }
 
 #reservation-table .room-label {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(var(--reservation-extras-col, 0px), max-content);
     align-items: center;
-    gap: .375rem;
     color: var(--feb-text);
     text-decoration: none;
 }
 
 #reservation-table .room-label-name {
-    min-width: 0;
+    grid-column: 1;
+    justify-self: center;
+    max-width: 100%;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
     font-weight: var(--feb-font-weight-medium);
 }
 
-#reservation-table .room-label-icon,
-#reservation-table .room-label-category {
-    flex: none;
-    margin-left: auto;
-}
-
-#reservation-table .room-label-icon + .room-label-category {
-    margin-left: 0;
+#reservation-table .room-label-extras {
+    grid-column: 2;
+    justify-self: end;
+    /* Not a column gap: that would narrow the number in rows without extras too */
+    margin-left: .375rem;
+    display: flex;
+    align-items: center;
+    gap: .375rem;
 }
 
 #reservation-table .room-label-icon {
@@ -753,8 +757,13 @@ body.reservations-week-pointer .reservations-week-controls > .btn {
     line-height: 1.4;
 }
 
+/* Phones show the number only, centred: the column stays narrow for the week view */
 @media (max-width: 575.98px) {
-    #reservation-table .room-label-category {
+    #reservation-table .room-label {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #reservation-table .room-label-extras {
         display: none;
     }
 }

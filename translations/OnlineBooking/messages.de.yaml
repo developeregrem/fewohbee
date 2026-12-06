@@ -169,6 +169,7 @@ online_booking:
     summary_title: "Zusammenfassung"
     selected_categories: "Ausgewählte Kategorien"
     select_salutation: "Anrede auswählen"
+    select_placeholder: "Bitte wählen"
     name: "Name"
     email: "E-Mail"
     phone: "Telefon"
@@ -179,6 +180,14 @@ online_booking:
     room_total: "Zimmerpreis gesamt"
     room_total_hint: "Nur Zimmerpreise (ohne Zusatzpreise)."
     extras_title: "Zusatzleistungen"
+    mandatory_extras:
+        included: "Inkl. %extras%"
+        room_price: "Zimmerpreis"
+        room_once: "Einmal pro Zimmer"
+        persons: "{1}%count% Person|]1,Inf[%count% Personen"
+        nights: "{1}%count% Nacht|]1,Inf[%count% Nächte"
+        persons_nights_rate: "%persons% × %nights% × %rate%"
+        nights_rate: "%nights% × %rate%"
     guest_adjustments_title: "Ermäßigungen und Aufschläge"
     price_adjustment:
         reduction: "Für %categories% gilt ein ermäßigter Preis. Der Abzug erscheint in der Übersicht im nächsten Schritt, sobald feststeht, wer welches Zimmer bewohnt."
@@ -228,6 +237,7 @@ online_booking:
     guest_plural: "Gäste"
     selection:
       hint: "{1} Wählen Sie mit „+“ das gewünschte Zimmer aus.|]1,Inf] Wählen Sie mit „+“ insgesamt %count% Zimmer aus."
+      price_period: "{1} Preise für 1 Nacht.|]1,Inf] Preise für %count% Nächte."
       preselected: "Die zu Ihrer Suche passende Auswahl ist bereits eingetragen. Mit „+“ und „−“ können Sie sie ändern."
       none: "Bitte wählen Sie oben mit „+“ ein Zimmer aus."
       rooms_missing: "Bitte wählen Sie noch die übrigen Zimmer aus."

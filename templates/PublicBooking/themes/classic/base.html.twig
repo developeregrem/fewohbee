@@ -53,6 +53,8 @@
         .fhb-amenity-hidden { display: none; }
         .fhb-amenity-expanded .fhb-amenity-hidden { display: inline; }
         .fhb-amenity-more { cursor: pointer; font-weight: 500; text-decoration: underline dotted; }
+        .fhb-price-details { flex: 0 0 100%; min-width: 0; }
+        .fhb-price-details summary { cursor: pointer; min-height: 44px; padding-block: 0.625rem; }
     </style>
 {% if config.customCss %}
     <style>{{ config.customCss|raw }}</style>

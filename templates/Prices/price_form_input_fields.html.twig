@@ -14,12 +14,13 @@
             </h2>
             <div id="collapseOne-{{ price.id }}" class="accordion-collapse collapse show" aria-labelledby="headingOne-{{ price.id }}" data-bs-parent="#accordion">
                 <div class="accordion-body">
-                    <div class="row">
-                        <label for="inputDescription" class="col-sm-4 col-form-label text-sm-end">{{ 'price.description'|trans }}
+                    {# mb-3: the language switch below moves up by its mt-n2, as under the fields of the form theme #}
+                    <div class="row mb-3">
+                        <label for="description-{{ price.id }}" class="col-sm-4 col-form-label text-sm-end">{{ 'price.description'|trans }}
                             *</label>
 
                         <div class="col-sm-8">
-                            <input type="text" class="form-control" name="description-{{ price.id }}"
+                            <input type="text" class="form-control" name="description-{{ price.id }}" id="description-{{ price.id }}"
                                    value="{{ price.description }}" required>
                         </div>
                     </div>

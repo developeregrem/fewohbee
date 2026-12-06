@@ -90,11 +90,11 @@
                                 <div class="row g-2">
                                     <div class="col-6 col-md-3">
                                         <label class="form-label mb-1" for="dateFrom">{{ 'online_booking.public.arrival'|trans }}</label>
-                                        <input class="form-control" type="date" id="dateFrom" name="dateFrom" min="{{ minArrivalDate }}" value="{{ search.dateFrom }}">
+                                        <input class="form-control" type="date" id="dateFrom" name="dateFrom" min="{{ minArrivalDate }}"{% if maxDepartureDate %} max="{{ maxDepartureDate|date_modify('-1 day')|date('Y-m-d') }}"{% endif %} value="{{ search.dateFrom }}">
                                     </div>
                                     <div class="col-6 col-md-3">
                                         <label class="form-label mb-1" for="dateTo">{{ 'online_booking.public.departure'|trans }}</label>
-                                        <input class="form-control" type="date" id="dateTo" name="dateTo" min="{{ minArrivalDate|date_modify('+1 day')|date('Y-m-d') }}" value="{{ search.dateTo }}">
+                                        <input class="form-control" type="date" id="dateTo" name="dateTo" min="{{ minArrivalDate|date_modify('+1 day')|date('Y-m-d') }}"{% if maxDepartureDate %} max="{{ maxDepartureDate }}"{% endif %} value="{{ search.dateTo }}">
                                     </div>
                                     <div class="col-6 col-md-3">
                                         <label class="form-label mb-1" for="roomsCount">{{ 'online_booking.public.rooms'|trans }}</label>
@@ -264,7 +264,7 @@
                                                 {% for option in row.occupancyOptions %}
                                                     {% set fieldName = 'occ_' ~ row.typeKey ~ '_p' ~ option.persons %}
                                                     {% set selectedVal = selectedQty[row.typeKey][option.persons]|default(0) %}
-                                                    <div class="list-group-item px-0 py-2 d-flex align-items-center justify-content-between gap-2">
+                                                    <div class="list-group-item px-0 py-2 d-flex align-items-center justify-content-between gap-2{{ option.mandatoryExtras|default([]) is not empty ? ' flex-wrap' }}">
                                                         <div class="d-flex align-items-center gap-2 flex-grow-1">
                                                             <span title="{{ option.persons }} {{ option.persons == 1 ? ('online_booking.public.guest_singular'|trans) : ('online_booking.public.guest_plural'|trans) }}" style="letter-spacing:.1em">
                                                                 {% for i in 1..option.persons %}<i class="fa-solid fa-user fhb-occupancy-icon"></i>{% endfor %}
@@ -275,11 +275,12 @@
                                                                     </span>
                                                                 {% endif %}
                                                             </span>
-                                                            <span class="fw-semibold ms-auto me-2">{{ option.totalPriceFormatted }}&nbsp;{{ currency_symbol }}</span>
+                                                            <span class="fw-semibold text-nowrap ms-auto me-2" data-fhb-room-price>{{ option.totalWithMandatoryExtrasFormatted|default(option.totalPriceFormatted) }}&nbsp;{{ currency_symbol }}</span>
                                                         </div>
                                                         <div style="width:70px;flex-shrink:0">
                                                             <input class="form-control form-control-sm text-center" type="number" min="0" max="{{ row.availableCount }}" name="{{ fieldName }}" value="{{ selectedVal }}" onwheel="this.blur()">
                                                         </div>
+                                                        {{ include('PublicBooking/_mandatory_room_extras.html.twig') }}
                                                     </div>
                                                 {% endfor %}
                                             </div>
@@ -294,9 +295,8 @@
                                         <div class="list-group">
                                             {% for extra in extras %}
                                                 {% set extraFieldName = 'extra_' ~ extra.id %}
-                                                {% set isMandatoryExtra = extra.isMandatory|default(false) %}
                                                 {% set isAutoQuantity = extra.autoQuantity|default(false) %}
-                                                {% set selectedQtyVal = selectedExtras[extra.id]|default(isMandatoryExtra ? 1 : 0) %}
+                                                {% set selectedQtyVal = selectedExtras[extra.id]|default(0) %}
                                                 {% set needsQuantity = not isAutoQuantity and extra.calculationType != 'per_person_night' and extra.maxQuantity > 1 %}
                                                 <div class="list-group-item d-flex align-items-center justify-content-between gap-2 py-2">
                                                     <div class="flex-grow-1">
@@ -322,19 +322,12 @@
                                                             {% endif %}
                                                         </div>
                                                     </div>
-                                                    {% if isMandatoryExtra %}
-                                                        {# Hidden input überträgt den Wert auch bei disabled UI-Element. #}
-                                                        <input type="hidden" name="{{ extraFieldName }}" value="{{ needsQuantity ? selectedQtyVal : 1 }}">
-                                                    {% endif %}
                                                     {% if needsQuantity %}
                                                         <div style="width:70px;flex-shrink:0">
-                                                            <select class="form-select form-select-sm"
-                                                                    {% if not isMandatoryExtra %}name="{{ extraFieldName }}"{% endif %}
-                                                                    {% if isMandatoryExtra %}disabled{% endif %}
+                                                            <select class="form-select form-select-sm" name="{{ extraFieldName }}"
+                                                                    aria-label="{{ extra.description }}"
                                                                     onwheel="this.blur()">
-                                                                {% if not isMandatoryExtra %}
-                                                                    <option value="0" {% if selectedQtyVal == 0 %}selected{% endif %}>–</option>
-                                                                {% endif %}
+                                                                <option value="0" {% if selectedQtyVal == 0 %}selected{% endif %}>–</option>
                                                                 {% for q in 1..extra.maxQuantity %}
                                                                     <option value="{{ q }}" {% if selectedQtyVal == q %}selected{% endif %}>{{ q }}</option>
                                                                 {% endfor %}
@@ -344,10 +337,9 @@
                                                         <div class="form-check form-switch mb-0 ms-2">
                                                             <input class="form-check-input" type="checkbox" role="switch"
                                                                    id="{{ extraFieldName }}"
-                                                                   {% if not isMandatoryExtra %}name="{{ extraFieldName }}"{% endif %}
+                                                                   name="{{ extraFieldName }}"
                                                                    value="1"
-                                                                   {% if selectedQtyVal > 0 or isMandatoryExtra %}checked{% endif %}
-                                                                   {% if isMandatoryExtra %}disabled{% endif %}>
+                                                                   {% if selectedQtyVal > 0 %}checked{% endif %}>
                                                         </div>
                                                     {% endif %}
                                                 </div>
@@ -411,7 +403,7 @@
                                     <div class="col-12 col-md-3">
                                         <label class="form-label small mb-1" for="salutation">{{ 'customer.salutation'|trans }}</label>
                                         <select class="form-select form-select-sm" id="salutation" name="salutation" required>
-                                            <option value="">--</option>
+                                            <option value="">{{ 'online_booking.public.select_placeholder'|trans }}</option>
                                             {% for label, salutation in salutation_choices() %}
                                                 <option value="{{ salutation }}" {% if booker.salutation == salutation %}selected{% endif %}>{{ label }}</option>
                                             {% endfor %}

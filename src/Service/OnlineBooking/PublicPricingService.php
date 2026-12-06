@@ -23,6 +23,9 @@ use Symfony\Component\Translation\LocaleSwitcher;
 
 /**
  * Calculate room prices for specific occupancy levels in the public booking flow.
+ *
+ * @phpstan-type ExtraCalculationType 'flat'|'per_room_night'|'per_person_night'
+ * @phpstan-type BookableExtra array{id: int, description: string, categoryIds: list<int>, categoryName: ?string, calculationType: ExtraCalculationType, unitPrice: float, unitPriceFormatted: string, pricePerUnit: float, pricePerUnitFormatted: string, validNights: int, maxQuantity: int, isMandatory: bool, autoQuantity: bool}
  */
 class PublicPricingService
 {
@@ -96,8 +99,8 @@ class PublicPricingService
 
     /**
      * Build the catalogue of bookable-online extras for the room-selection step (step 2),
-     * spanning every available room category. Global extras (no room category) keep their
-     * guest-selectable quantity; category-bound extras are flagged `autoQuantity` — their
+     * spanning every available room category. Optional global extras (no room category) keep
+     * their guest-selectable quantity; category-bound extras are flagged `autoQuantity` — their
      * quantity is derived from the actual booking later (see {@see resolveExtras()}) and is
      * therefore not user-editable. The concrete line totals are only known once rooms are
      * selected, so the catalogue intentionally exposes per-unit prices, not totals.
@@ -112,7 +115,7 @@ class PublicPricingService
      *
      * @param array<int, array{categoryId: ?int, categoryName: ?string, sampleRoom: Appartment}> $samples
      *
-     * @return array<int, array{id: int, description: string, categoryIds: list<int>, categoryName: ?string, calculationType: string, unitPrice: float, unitPriceFormatted: string, pricePerUnit: float, pricePerUnitFormatted: string, maxQuantity: int, isMandatory: bool, autoQuantity: bool}>
+     * @return list<BookableExtra>
      */
     public function catalogExtras(
         array $samples,
@@ -170,6 +173,7 @@ class PublicPricingService
                     'unitPriceFormatted' => $this->money($unitPrice),
                     'pricePerUnit' => $perUnit,
                     'pricePerUnitFormatted' => $this->money($perUnit),
+                    'validNights' => $validDays,
                     'maxQuantity' => $isGlobal ? max(1, $totalRooms) : 1,
                     'isMandatory' => $price->getIsMandatoryOnline(),
                     'autoQuantity' => !$isGlobal,
@@ -187,11 +191,63 @@ class PublicPricingService
     }
 
     /**
+     * Add the compulsory amount attributable to one room at each offered occupancy.
+     * The catalogue already resolved the applicable rates and nights for the stay.
+     *
+     * @param array<int, array<string, mixed>> $availability
+     * @param list<BookableExtra>              $mandatoryRoomExtras
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function addMandatoryRoomPrices(array $availability, array $mandatoryRoomExtras): array
+    {
+        if ([] === $mandatoryRoomExtras) {
+            return $availability;
+        }
+
+        foreach ($availability as &$row) {
+            $typeKey = $row['typeKey'];
+            $categoryId = str_starts_with($typeKey, 'category:') ? (int) substr($typeKey, strlen('category:')) : null;
+            $applicableExtras = array_filter(
+                $mandatoryRoomExtras,
+                static fn (array $extra): bool => !$extra['autoQuantity'] || in_array($categoryId, $extra['categoryIds'], true),
+            );
+            if ([] === $applicableExtras) {
+                continue;
+            }
+
+            foreach ($row['occupancyOptions'] as &$option) {
+                $total = $option['totalPrice'];
+                $lines = [];
+                foreach ($applicableExtras as $extra) {
+                    $amount = $this->calculateExtraUnitPrice($extra['calculationType'], $extra['unitPrice'], $extra['validNights'], $option['persons']);
+                    $total += $amount;
+                    $lines[] = [
+                        'description' => $extra['description'],
+                        'calculationType' => $extra['calculationType'],
+                        'unitPriceFormatted' => $extra['unitPriceFormatted'],
+                        'validNights' => $extra['validNights'],
+                        'totalFormatted' => $this->money($amount),
+                    ];
+                }
+                $option['mandatoryExtras'] = $lines;
+                $option['totalWithMandatoryExtrasFormatted'] = $this->money($total);
+            }
+            unset($option);
+        }
+        unset($row);
+
+        return $availability;
+    }
+
+    /**
      * Resolve bookable-online extras against the concrete booked composition. Category-bound
      * extras receive a quantity derived from how many rooms / persons of their categories are
      * actually booked (locked); an extra bound to several categories counts the rooms and persons
-     * of all booked ones. Global extras keep the guest-selected quantity. Mandatory extras are
-     * forced on. Each entry carries its Price for downstream reservation attachment.
+     * of all booked ones. Optional global extras keep the guest-selected quantity.
+     * Mandatory extras apply to every room in scope, including global ones, so each of them
+     * is part of a room's price and the room card can show it.
+     * Each entry carries its Price for downstream reservation attachment.
      * Buckets group booked rooms by category; a null category ID means the rooms
      * have no category. Result category IDs list the categories an extra serves;
      * an empty list means the extra is global.
@@ -251,25 +307,16 @@ class PublicPricingService
             $selected = (int) ($selectedExtras[$id] ?? 0);
             $isOn = $mandatory || $selected >= 1;
 
-            if ($price->getIsFlatPrice()) {
-                $calculationType = 'flat';
-                $perUnit = $unitPrice;
-                // Global: once per booking, guest-selectable. Category-bound: once per room of that
-                // category (a flat price bills once per reservation, so N matching rooms => N×).
-                $quantity = $isGlobal
-                    ? min(max($mandatory ? 1 : $selected, 0), max(1, $scopeRooms))
-                    : ($isOn ? $scopeRooms : 0);
-            } elseif ($price->getIsPerRoom()) {
-                $calculationType = 'per_room_night';
-                $perUnit = $unitPrice * $validDays;
-                $quantity = $isGlobal
-                    ? min(max($mandatory ? 1 : $selected, 0), max(1, $scopeRooms))
-                    : ($isOn ? $scopeRooms : 0);
+            [$calculationType, $perUnit] = $this->unitPricing($price, $unitPrice, $validDays, $scopePersons);
+            if ('per_person_night' === $calculationType) {
+                // One unit spans all persons in scope.
+                $quantity = $isOn && $scopePersons > 0 ? 1 : 0;
+            } elseif (!$isGlobal || $mandatory) {
+                // Like the back office bills it: once per reservation, i.e. for each room in scope.
+                $quantity = $isOn ? $scopeRooms : 0;
             } else {
-                $calculationType = 'per_person_night';
-                // Single unit spans all persons in scope (mirrors legacy per-person behaviour).
-                $perUnit = $unitPrice * $scopePersons * $validDays;
-                $quantity = $isOn ? 1 : 0;
+                // Optional global extras: as many as the guest chose, at most one per room.
+                $quantity = min(max($selected, 0), max(1, $scopeRooms));
             }
 
             if ($quantity < 1 || 0.0 === $perUnit) {
@@ -319,18 +366,27 @@ class PublicPricingService
     /**
      * Determine the calculation type label and per-unit price for an extra.
      *
-     * @return array{0: string, 1: float} [calculationType, pricePerUnit]
+     * @return array{0: ExtraCalculationType, 1: float} [calculationType, pricePerUnit]
      */
     public function unitPricing(Price $price, float $unitPrice, int $validDays, int $persons): array
     {
-        if ($price->getIsFlatPrice()) {
-            return ['flat', $unitPrice];
-        }
-        if ($price->getIsPerRoom()) {
-            return ['per_room_night', $unitPrice * $validDays];
-        }
+        $type = match (true) {
+            $price->getIsFlatPrice() => 'flat',
+            $price->getIsPerRoom() => 'per_room_night',
+            default => 'per_person_night',
+        };
 
-        return ['per_person_night', $unitPrice * max(1, $persons) * $validDays];
+        return [$type, $this->calculateExtraUnitPrice($type, $unitPrice, $validDays, $persons)];
+    }
+
+    /** @param ExtraCalculationType $type */
+    private function calculateExtraUnitPrice(string $type, float $unitPrice, int $validDays, int $persons): float
+    {
+        return match ($type) {
+            'flat' => $unitPrice,
+            'per_room_night' => $unitPrice * $validDays,
+            'per_person_night' => $unitPrice * max(1, $persons) * $validDays,
+        };
     }
 
     /**
