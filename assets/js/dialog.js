@@ -1,13 +1,13 @@
 /**
  * The shared dialog of base.html.twig (#modalCenter): opens it with content fetched from the
- * server. Title, size and the set-up of the loaded content (tooltips, popovers, delete
+ * server. Title, size and the set-up of the loaded content (popovers, delete
  * confirmations) are done here once instead of in every controller that opens a dialog.
  *
  * Markup that only opens a dialog needs no code: see remote_dialog_controller.js.
  */
 import { Modal } from 'bootstrap';
 import { request } from './http.js';
-import { enableDeletePopover, enablePopovers, enableTooltips, setModalTitle } from './utils.js';
+import { enableDeletePopover, enablePopovers, setModalTitle } from './utils.js';
 
 const SIZE_CLASSES = { sm: 'modal-sm', lg: 'modal-lg', xl: 'modal-xl' };
 
@@ -40,9 +40,11 @@ export function setDialogSize(size) {
     Object.entries(SIZE_CLASSES).forEach(([key, className]) => dialog.classList.toggle(className, key === wanted));
 }
 
-/** Sets up what loaded content brings along; for content put into the dialog by other means too */
+/**
+ * Sets up what loaded content brings along; for content put into the dialog by other means too.
+ * Tooltips need nothing: tooltips.js sets them up wherever they come into the page.
+ */
 export function initDialogContent(root) {
-    enableTooltips(root);
     enablePopovers(root);
     // enablePopovers leaves delete confirmations to enableDeletePopover
     enableDeletePopover({ root });

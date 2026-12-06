@@ -85,9 +85,9 @@
         <h6>{{ 'calendar.sync.import.create.title'|trans }}</h6>
         {{ form_start(importCreateForm, {'attr': {
             'id': 'entry-form-import-new-'~sync.id,
-            'data-controller': 'settings',
-            'data-action': 'submit->settings#submitFormAction',
-            'data-url': path('apartments.sync.import.new', {'id': sync.id})
+            'data-controller': 'ajax-form',
+            'data-action': 'submit->ajax-form#submit',
+            'data-ajax-form-url-value': path('apartments.sync.import.new', {'id': sync.id})
         } }) }}
             {{ include('Apartments/_sync_import_fields.html.twig', {importForm: importCreateForm}) }}
 
@@ -139,9 +139,9 @@
                     </div>
                     {{ form_start(importForm, {'attr': {
                         'id': 'entry-form-import-'~import.id,
-                        'data-controller': 'settings',
-                        'data-action': 'submit->settings#submitFormAction',
-                        'data-url': path('apartments.sync.import.edit', {'id': import.id})
+                        'data-controller': 'ajax-form',
+                        'data-action': 'submit->ajax-form#submit',
+                        'data-ajax-form-url-value': path('apartments.sync.import.edit', {'id': import.id})
                     } }) }}
                     {{ include('Apartments/_sync_import_fields.html.twig', {importForm: importForm}) }}
 

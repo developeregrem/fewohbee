@@ -72,30 +72,6 @@ function _patchTooltipAllowList() {
 }
 
 /**
- * Initialize Bootstrap tooltips on all `[data-bs-toggle="tooltip"]` elements
- * within the given root element.
- * Returns a Promise that resolves to the array of created Tooltip instances.
- */
-export async function enableTooltips(root = document) {
-    const ready = await whenDomReady();
-    if (!ready) return [];
-    const rootEl = root?.querySelectorAll ? root : document;
-    return [...rootEl.querySelectorAll('[data-bs-toggle="tooltip"]')]
-        .map((el) => Tooltip.getOrCreateInstance(el));
-}
-
-/**
- * Dispose all Bootstrap tooltips previously created within the given root.
- */
-export function disposeTooltips(root = document) {
-    const rootEl = root?.querySelectorAll ? root : document;
-    rootEl.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => {
-        const instance = Tooltip.getInstance?.(el);
-        if (instance) instance.dispose();
-    });
-}
-
-/**
  * Initialize Bootstrap popovers on all generic `[data-bs-toggle="popover"]`
  * elements within the given root. Skips delete-confirmation popovers (those
  * are handled by enableDeletePopover with their own click semantics).

@@ -151,7 +151,6 @@ profile:
     create: Add passkey
     device: Device
     created_at: Created at
-    public_key: Public key
     actions: Actions
     unknown: unknown
     none: No passkeys registered.

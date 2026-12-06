@@ -5,19 +5,20 @@ login:
   password:
     placeholder: Passwort
   pwforgotten:
-    button: 'Passwort anfordern'
-    description: 'Sollten Sie Ihr Passwort vergessen haben, können Sie auf dieser Seite ein neues anfordern.'
+    button: 'Link anfordern'
+    description: 'Passwort vergessen? Hier setzt du es zurück.'
     email: E-Mail
     flash:
-      error: 'Bitte geben Sie Ihre E-Mail-Adresse ein.'
-    hint: 'Geben Sie Ihre E-Mail-Adresse ein und wir senden Ihnen ein neues Passwort zu.'
+      error: 'Bitte gib deine E-Mail-Adresse ein.'
+    hint: 'Gib deine E-Mail-Adresse ein. Du bekommst einen Link, mit dem du ein neues Passwort festlegst.'
     link: 'Passwort vergessen?'
     mail:
-      end: 'Ihr FewohBee'
-      greeting: 'Sehr geehrte(r) Nutzer/in von FewohBee,'
-      subject: 'Ihre Anfrage zum Zurücksetzen des Passworts'
-      text1: 'um Ihr Passwort zurückzusetzen, besuchen Sie bitte den folgenden Link.'
-      valid: 'Dieser Link wird in %validity% ablaufen.'
+      end: 'Dein FewohBee'
+      greeting: 'Hallo,'
+      ignore: 'Hast du das nicht angefordert, kannst du diese E-Mail einfach löschen. Dein Passwort bleibt dann, wie es ist.'
+      subject: 'Dein Link zum Zurücksetzen des Passworts'
+      text1: 'über den folgenden Link legst du ein neues Passwort fest.'
+      valid: 'Der Link läuft in %validity% ab.'
     reset:
       button: 'Passwort zurücksetzen'
       description: 'Passwort zurücksetzen'
@@ -25,11 +26,11 @@ login:
       passwordrepeat: 'Passwort wiederholen'
       title: 'Passwort zurücksetzen'
     sent:
-      back: 'Zurück zum Login'
-      description: 'Sofern uns Ihre E-Mail-Adresse bekannt ist, wurde eine E-Mail zu der angegebenen Adresse gesendet. Diese E-Mail enthält einen Link, mit dem Sie Ihr Passwort zurücksetzen können.'
-      hint: 'Wenn Sie keine E-Mail erhalten, überprüfen Sie bitte Ihren Spam-Ordner.'
-      title: 'Neues Passwort gesendet'
-    title: 'Neues Passwort anfordern'
+      back: 'Zurück zur Anmeldung'
+      description: 'Ist deine E-Mail-Adresse in FewohBee hinterlegt, ist jetzt eine E-Mail mit einem Link zu dir unterwegs. Darüber legst du ein neues Passwort fest.'
+      hint: 'Keine E-Mail bekommen? Schau bitte auch in deinen Spam-Ordner.'
+      title: 'Schau in dein Postfach'
+    title: 'Passwort vergessen'
   rememberme: 'Angemeldet bleiben'
   submit:
     value: Anmelden

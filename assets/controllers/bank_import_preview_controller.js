@@ -1,6 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { Modal, Tooltip } from 'bootstrap';
-import { enableDeletePopover, enableTooltips, disposeTooltips } from '../js/utils.js';
+import { enableDeletePopover } from '../js/utils.js';
 
 /**
  * Inline editor for a bank-statement preview.
@@ -106,7 +106,6 @@ export default class extends Controller {
                 window.location.href = this.discardRedirectUrlValue;
             },
         });
-        enableTooltips(this.element);
         this.activeFilter = 'all';
         this.activeIdx = null;
         this.activeSortKey = null;
@@ -131,10 +130,6 @@ export default class extends Controller {
     _lineByIdx(idx) {
         const i = parseInt(idx, 10);
         return this._lines.find((line) => line.idx === i) ?? null;
-    }
-
-    disconnect() {
-        disposeTooltips(this.element);
     }
 
     // ── Per-line edits ────────────────────────────────────────────────

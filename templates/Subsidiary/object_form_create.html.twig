@@ -1,8 +1,8 @@
 <form id="entry-form-new" role="form" method="POST"
-      data-controller="settings"
-      data-action="submit->settings#submitFormAction"
-      data-url="{{ path('objects.create.object') }}"
-      data-success-url="{{ path('objects.overview') }}">
+      data-controller="ajax-form"
+      data-action="submit->ajax-form#submit"
+      data-ajax-form-url-value="{{ path('objects.create.object') }}"
+      data-ajax-form-success-url-value="{{ path('objects.overview') }}">
     <div class="modal-body ps-3 pe-3">
         <div id="flash-message-overlay">
         </div>

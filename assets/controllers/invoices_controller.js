@@ -9,8 +9,6 @@ import {
     getLocalStorageItem,
     updatePDFExportLinks,
     enableDeletePopover,
-    enableTooltips,
-    disposeTooltips,
     enablePopovers,
 } from '../js/utils.js';
 import { openDialog } from '../js/dialog.js';
@@ -28,8 +26,8 @@ const debounce = (fn, delay = 300) => {
 export default class extends Controller {
     connect() {
         // Every form loaded into the modal connects anew, while the bootstrapping
-        // below runs once per page - so tooltips are set up before that guard.
-        this.initTooltips();
+        // below runs once per page - so popovers are set up before that guard.
+        enablePopovers(this.element);
         this.enableInvoiceDeletePopover();
 
         this.modalContent = document.getElementById('modal-content-ajax');
@@ -62,15 +60,6 @@ export default class extends Controller {
         // Closing first lets the dialog take its back-button history entry off before the reload
         modal.addEventListener('hidden.bs.modal', () => window.setTimeout(() => window.location.reload(), 100), { once: true });
         Modal.getOrCreateInstance(modal).hide();
-    }
-
-    async initTooltips() {
-        await enableTooltips(this.element);
-        await enablePopovers(this.element);
-    }
-
-    disconnect() {
-        disposeTooltips(this.element);
     }
 
     // Actions
@@ -546,10 +535,7 @@ export default class extends Controller {
             target: table,
             loader: false,
             onSuccess: (html) => {
-                // The tooltips of the status icons go with the rows they belong to
-                disposeTooltips(table);
                 table.innerHTML = html;
-                enableTooltips(table);
             },
         });
     }

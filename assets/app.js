@@ -2,6 +2,7 @@
 import 'bootstrap';
 import './stimulus_bootstrap.js';
 import './js/csrf_protection.js';
+import { watchTooltips } from './js/tooltips.js';
 // Order matters: Bootstrap, then the design tokens and the theme's values, then the bridge that
 // points Bootstrap at them, then the application's own styles from general to specific. A new
 // view gets its own file in styles/views/, a new building block one in styles/components/.
@@ -31,3 +32,5 @@ import './styles/views/settings.css';
 import './styles/views/release-notes.css';
 import './styles/views/auth.css';
 import './styles/views/styleguide.css';
+
+watchTooltips();

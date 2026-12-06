@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Entity\WebauthnCredential;
 use App\Repository\WebauthnCredentialRepository;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Serializer\SerializerInterface;
 use Webauthn\AttestationStatement\AttestationStatementSupportManager;
 use Webauthn\AttestationStatement\NoneAttestationStatementSupport;
@@ -33,8 +34,6 @@ use Webauthn\PublicKeyCredentialUserEntity;
 class WebauthnService
 {
     private SerializerInterface $serializer;
-    private AuthenticatorAttestationResponseValidator $attestationValidator;
-    private AuthenticatorAssertionResponseValidator $assertionValidator;
 
     /**
      * @param string $rpId   Relying Party ID (domain, e.g. "example.com")
@@ -44,6 +43,7 @@ class WebauthnService
         private readonly string $rpId,
         private readonly string $rpName,
         private readonly WebauthnCredentialRepository $credentialRepository,
+        private readonly ?RequestStack $requestStack = null,
     ) {
         // "none" attestation is sufficient for most use cases (no hardware certificate verification)
         $attestationManager = new AttestationStatementSupportManager([
@@ -51,16 +51,24 @@ class WebauthnService
         ]);
 
         $this->serializer = new WebauthnSerializerFactory($attestationManager)->create();
+    }
 
-        // Ceremony step managers validate all WebAuthn security checks
-        // (challenge, origin, signature, counter, …)
-        $ceremonyFactory = new CeremonyStepManagerFactory();
-        $this->attestationValidator = AuthenticatorAttestationResponseValidator::create(
-            $ceremonyFactory->creationCeremony()
-        );
-        $this->assertionValidator = AuthenticatorAssertionResponseValidator::create(
-            $ceremonyFactory->requestCeremony()
-        );
+    /**
+     * The ceremony steps that validate a browser's response (challenge, origin, signature,
+     * counter, …). The origin: by default its host has to be the RP ID, over https. Browsers allow
+     * passkeys over plain http for localhost only (a local installation, the test environment),
+     * on whatever port it runs; for the RP ID "localhost" the origin allowed is therefore exactly
+     * the one this request came to.
+     */
+    private function ceremonies(): CeremonyStepManagerFactory
+    {
+        $factory = new CeremonyStepManagerFactory();
+        $request = $this->requestStack?->getMainRequest();
+        if ('localhost' === $this->rpId && null !== $request) {
+            $factory->setAllowedOrigins([$request->getSchemeAndHttpHost()]);
+        }
+
+        return $factory;
     }
 
     /**
@@ -172,7 +180,8 @@ class WebauthnService
         PublicKeyCredentialCreationOptions $options,
         string $host,
     ): CredentialRecord {
-        return $this->attestationValidator->check($response, $options, $host);
+        return AuthenticatorAttestationResponseValidator::create($this->ceremonies()->creationCeremony())
+            ->check($response, $options, $host);
     }
 
     /**
@@ -189,6 +198,7 @@ class WebauthnService
         string $host,
         ?string $userHandle = null,
     ): CredentialRecord {
-        return $this->assertionValidator->check($credentialRecord, $response, $options, $host, $userHandle);
+        return AuthenticatorAssertionResponseValidator::create($this->ceremonies()->requestCeremony())
+            ->check($credentialRecord, $response, $options, $host, $userHandle);
     }
 }

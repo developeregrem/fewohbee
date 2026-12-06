@@ -3,10 +3,10 @@
 {% set formAction = isNew ? path('settings.calendars.new') : path('settings.calendars.edit', {'id': calendar.id}) %}
 {{ form_start(form, {
     'attr': {
-        'data-controller': 'settings',
-        'data-action': 'submit->settings#submitFormAction',
-        'data-url': formAction,
-        'data-success-url': path('settings.calendars.index'),
+        'data-controller': 'ajax-form',
+        'data-action': 'submit->ajax-form#submit',
+        'data-ajax-form-url-value': formAction,
+        'data-ajax-form-success-url-value': path('settings.calendars.index'),
     },
     'action': formAction,
 }) }}

@@ -1,9 +1,9 @@
 {{ form_start(form, {'attr': {
     'id':'entry-form-new',
-    'data-controller':'settings',
-    'data-action':'submit->settings#submitFormAction',
-    'data-url': path('apartments.new.apartment'),
-    'data-success-url': path('apartments.overview')
+    'data-controller':'ajax-form',
+    'data-action':'submit->ajax-form#submit',
+    'data-ajax-form-url-value': path('apartments.new.apartment'),
+    'data-ajax-form-success-url-value': path('apartments.overview')
 } }) }}
     <div class="modal-body px-lg-5">
         <div id="flash-message-overlay">

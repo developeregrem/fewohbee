@@ -1,4 +1,10 @@
 /**
+ * A touch held this long (ms) without moving is a long press: it starts a selection in the
+ * reservation plan or lifts an image tile to move it. A finger that moves before scrolls.
+ */
+export const LONG_PRESS = 450;
+
+/**
  * Calls handler(dx, dy, target, startState) for each one-finger swipe on the
  * element that is reasonably quick, so slow drags are not taken for a
  * gesture. startState is what onStart(event) returned when the finger went down.

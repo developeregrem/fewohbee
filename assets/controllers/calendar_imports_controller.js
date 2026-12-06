@@ -1,5 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
-import { disposeTooltips, enableDeletePopover, enableTooltips } from '../js/utils.js';
+import { enableDeletePopover } from '../js/utils.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -13,11 +13,6 @@ export default class extends Controller {
     connect() {
         enableDeletePopover();
         this.element.querySelectorAll('[data-calendar-imports-filter]').forEach((section) => this.renderTerms(section));
-        enableTooltips(this.element);
-    }
-
-    disconnect() {
-        disposeTooltips(this.element);
     }
 
     showEdit(event) {

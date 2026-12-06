@@ -12,6 +12,10 @@
     <meta name="description" content="{% block description %}Welcome!{% endblock %}">
     <meta name="keywords" content="{% block keywords %}{% endblock %}">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    {# No loading of links ahead on hover (Turbo 8): many GET routes remember something in the
+       session (view, period, filter) - resting the mouse on the room number switched the
+       reservation plan to the annual view for the next visit. #}
+    <meta name="turbo-prefetch" content="false">
     {# First, so that Bootstrap and the theme (stylesheets imported by assets/app.js) come before a page's own stylesheets #}
     {% block importmap %}{{ importmap('app') }}{% endblock %}
     {% block stylesheets %}

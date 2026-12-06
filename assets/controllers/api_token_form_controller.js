@@ -1,5 +1,4 @@
 import { Controller } from '@hotwired/stimulus';
-import { enableTooltips, disposeTooltips } from '../js/utils.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -18,11 +17,6 @@ export default class extends Controller {
 
     connect() {
         this.update();
-        enableTooltips(this.element);
-    }
-
-    disconnect() {
-        disposeTooltips(this.element);
     }
 
     update() {

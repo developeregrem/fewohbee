@@ -129,6 +129,17 @@
    reorder; the main image is framed and named, its star filled */
 .rc-image {
     cursor: grab;
+    /* A long press lifts the tile (touch): no text selection, no menu of the image */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* Lifted by a long press, it moves with the finger through the grid */
+.rc-image.is-lifted .rc-image-frame {
+    border-color: var(--feb-primary);
+    box-shadow: var(--feb-shadow-lg);
+    transform: scale(1.06);
 }
 
 .rc-image-frame {
@@ -138,6 +149,7 @@
     border: 1px solid var(--feb-border);
     border-radius: var(--feb-radius);
     background-color: var(--feb-surface-2);
+    transition: transform .15s ease, box-shadow .15s ease;
 }
 
 .rc-image-thumb {
@@ -183,9 +195,4 @@
 
 .rc-image.is-primary .rc-img-primary {
     color: var(--feb-warning);
-}
-
-/* Profile: a passkey's public key, cut to one line */
-.passkey-public-key {
-    max-width: 20rem;
 }

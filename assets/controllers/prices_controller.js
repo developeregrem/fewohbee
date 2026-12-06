@@ -1,8 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { Popover } from 'bootstrap';
 import {
-    disposeTooltips,
-    enableTooltips,
     iniStartOrEndDate,
     whenDomReady,
 } from '../js/utils.js';
@@ -21,7 +19,6 @@ export default class extends Controller {
         this.initState();
         this.observePeriodList();
         this.initPopovers();
-        this.initTooltips();
     }
 
     async initPopovers() {
@@ -32,15 +29,10 @@ export default class extends Controller {
         });
     }
 
-    async initTooltips() {
-        await enableTooltips(this.element);
-    }
-
     disconnect() {
         if (this.periodObserver) {
             this.periodObserver.disconnect();
         }
-        disposeTooltips(this.element);
     }
 
     beforeSubmitAction(event) {

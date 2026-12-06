@@ -1,7 +1,7 @@
 {{ form_start(form, {'attr': {'id':'entry-form-'~user.id,
-    'data-controller':'settings',
-    'data-action':'submit->settings#submitFormAction',
-    'data-url': path('users.edit.user', {'id': user.id}) } }) }}
+    'data-controller':'ajax-form',
+    'data-action':'submit->ajax-form#submit',
+    'data-ajax-form-url-value': path('users.edit.user', {'id': user.id}) } }) }}
     <div class="modal-body px-lg-5">
         <div id="flash-message-overlay">
         </div>

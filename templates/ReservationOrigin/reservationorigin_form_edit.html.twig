@@ -1,8 +1,8 @@
 <form id="entry-form-{{ origin.id }}" role="form" method="POST"
-      data-controller="settings"
-      data-action="submit->settings#submitFormAction"
-      data-url="{{ path('reservationorigin.edit.origin', {'id': origin.id}) }}"
-      data-success-url="{{ path('reservationorigin.overview') }}">
+      data-controller="ajax-form"
+      data-action="submit->ajax-form#submit"
+      data-ajax-form-url-value="{{ path('reservationorigin.edit.origin', {'id': origin.id}) }}"
+      data-ajax-form-success-url-value="{{ path('reservationorigin.overview') }}">
     <div class="modal-body px-lg-5">
         <div id="flash-message-overlay">
         </div>

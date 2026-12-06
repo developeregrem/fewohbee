@@ -127,10 +127,7 @@ export async function dialogClosed(page) {
  * that takes `value`, `check` names checkboxes to tick. Resolves once the reloaded list shows it.
  */
 export async function addListEntry(page, { list, field, value, check = [] }) {
-    await page.goto(`${baseUrl}${list}`);
-    // The button in the header with a mouse, the round one on touch screens (AddButton)
-    await page.click(await page.evaluate(() => (document.querySelector('.fab-add')?.getClientRects().length ? '.fab-add' : '.fab-add-inline')));
-    await waitForDialog(page);
+    await openAddDialog(page, list);
     await page.fill(`#modal-content-ajax [name="${field}"]`, value);
     for (const name of check) {
         await page.click(`#modal-content-ajax [name="${name}"]`);
@@ -139,6 +136,14 @@ export async function addListEntry(page, { list, field, value, check = [] }) {
     await page.click('#modal-content-ajax [type="submit"]');
     await reloaded;
     await page.waitFor(`() => [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(value)}))`);
+}
+
+/** Opens a list and the dialog of its add button */
+export async function openAddDialog(page, list) {
+    await page.goto(`${baseUrl}${list}`);
+    // The button in the header with a mouse, the round one on touch screens (AddButton)
+    await page.click(await page.evaluate(() => (document.querySelector('.fab-add')?.getClientRects().length ? '.fab-add' : '.fab-add-inline')));
+    await waitForDialog(page);
 }
 
 /** Deletes the entry of a list whose row shows `text`, confirming in the delete popover. */

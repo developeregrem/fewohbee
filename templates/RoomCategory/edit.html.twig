@@ -1,8 +1,8 @@
 {{ form_start(form, {'attr': {
     'id':'entry-form-'~category.id,
-    'data-controller':'settings',
-    'data-action':'submit->settings#submitFormAction',
-    'data-url': path('room_category_edit', {'id': category.id})
+    'data-controller':'ajax-form',
+    'data-action':'submit->ajax-form#submit',
+    'data-ajax-form-url-value': path('room_category_edit', {'id': category.id})
 } }) }}
     <div class="modal-body px-lg-5">
         <div id="flash-message-overlay">

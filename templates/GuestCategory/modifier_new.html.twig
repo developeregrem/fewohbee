@@ -1,9 +1,9 @@
 {{ form_start(form, {'attr': {
     'id':'modifier-form-new',
-    'data-controller':'settings',
-    'data-action':'submit->settings#submitFormAction',
-    'data-url': path('guest_category_modifier_new'),
-    'data-success-url': path('guest_category_index')
+    'data-controller':'ajax-form',
+    'data-action':'submit->ajax-form#submit',
+    'data-ajax-form-url-value': path('guest_category_modifier_new'),
+    'data-ajax-form-success-url-value': path('guest_category_index')
 } }) }}
     <div class="modal-body px-lg-5">
         <div id="flash-message-overlay"></div>

@@ -113,17 +113,14 @@
                     <table class="table table-hover align-middle data-table data-table-stack">
                         <thead>
                             <tr>
-                                <th class="data-table-id">#</th>
                                 <th>{{ 'profile.passkeys.device'|trans }}</th>
                                 <th>{{ 'profile.passkeys.created_at'|trans }}</th>
-                                <th>{{ 'profile.passkeys.public_key'|trans }}</th>
                                 <th class="data-table-actions"><span class="visually-hidden">{{ 'profile.passkeys.actions'|trans }}</span></th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for credential in credentials %}
                                 <tr>
-                                    <td class="data-table-id">{{ loop.index }}</td>
                                     <td>
                                         {% if credential.clientLabel %}
                                             {{ credential.clientLabel }}
@@ -135,7 +132,6 @@
                                         <span class="cell-narrow">{{ 'profile.passkeys.created_at'|trans }}: </span>
                                         {{- credential.createdAt ? credential.createdAt|date('Y-m-d H:i') : 'profile.passkeys.unknown'|trans -}}
                                     </td>
-                                    <td class="cell-meta"><span class="d-block text-truncate font-monospace small passkey-public-key">{{ credential.credentialPublicKey }}</span></td>
                                     <td class="cell-actions data-table-actions text-end">
                                         {% set id = credential.id %}
                                         {% set targetUrl = path('profile_delete_credential', {id: credential.id }) %}

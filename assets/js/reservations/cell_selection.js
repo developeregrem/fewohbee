@@ -9,9 +9,7 @@
  * Annual calendar of one room: the same gestures along the days of the year, up to the next
  * reservation.
  */
-
-/** A press this long (ms) starts a selection on a touch screen */
-const LONG_PRESS = 450;
+import { LONG_PRESS } from '../swipe.js';
 
 /**
  * The selected cells per room with their first and last day, rooms in the order of the cells.

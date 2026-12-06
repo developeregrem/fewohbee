@@ -1,7 +1,7 @@
 <form id="entry-form-{{ object.id }}" role="form" method="POST"
-      data-controller="settings"
-      data-action="submit->settings#submitFormAction"
-      data-url="{{ path('objects.edit.object', {'id': object.id}) }}">
+      data-controller="ajax-form"
+      data-action="submit->ajax-form#submit"
+      data-ajax-form-url-value="{{ path('objects.edit.object', {'id': object.id}) }}">
     <div class="modal-body ps-3 pe-3">
         <div id="flash-message-overlay">
         </div>

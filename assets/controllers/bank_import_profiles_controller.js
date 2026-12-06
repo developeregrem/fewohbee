@@ -1,6 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { Offcanvas } from 'bootstrap';
-import { enableDeletePopover, enableTooltips, disposeTooltips } from '../js/utils.js';
+import { enableDeletePopover } from '../js/utils.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -12,11 +12,6 @@ export default class extends Controller {
 
     connect() {
         enableDeletePopover({ root: this.element });
-        enableTooltips(this.element);
-    }
-
-    disconnect() {
-        disposeTooltips(this.element);
     }
 
     async openOffcanvas(event) {

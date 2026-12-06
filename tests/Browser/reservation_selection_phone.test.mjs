@@ -31,16 +31,17 @@ uiTest('a document takes a further reservation found by guest and lets go of it,
     await page.tap('#correspondence [data-url$="/correspondence/select/reservation"]');
     await selectionOf(page, 1);
     const [own] = await selectedDays(page);
+    const keys = () => page.evaluate((button) => [...document.querySelectorAll(`#modal-content-ajax ${button}`)].map((el) => el.value), removeButton);
+    const [ownKey] = await keys();
 
     await addAnother(page, '/correspondence/get/reservations', { tap: true });
     await pickByGuest(page, { except: id, tap: true });
     await selectionOf(page, 2);
 
-    // The other one goes again
-    const item = `#modal-content-ajax li:has(${removeButton})`;
-    const other = await page.evaluate((item, own) => [...document.querySelectorAll(item)]
-        .findIndex((li) => !li.textContent.includes(own)), item, own);
-    await page.tap(`${item}:nth-of-type(${other + 1}) ${removeButton}`);
+    // The other one goes again. Known by its key, not by its days: a reservation of the same
+    // guest is often one of the same booking, with the same days
+    const otherKey = (await keys()).find((key) => key !== ownKey);
+    await page.tap(`#modal-content-ajax ${removeButton}[value="${otherKey}"]`);
     await selectionOf(page, 1);
     assert.deepEqual(await selectedDays(page), [own]);
     await closeDialog(page);

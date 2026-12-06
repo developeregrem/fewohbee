@@ -3,9 +3,9 @@
 
 {{ form_start(exportForm, {'attr': {
     'id': 'entry-form-export-'~sync.id,
-    'data-controller': 'settings',
-    'data-action': 'submit->settings#submitFormAction',
-    'data-url': path('apartments.sync.edit', {'id': sync.id})
+    'data-controller': 'ajax-form',
+    'data-action': 'submit->ajax-form#submit',
+    'data-ajax-form-url-value': path('apartments.sync.edit', {'id': sync.id})
 } }) }}
     {{ form_errors(exportForm) }}
     <p class="text-body-secondary mb-4">{{ 'calendar.sync.export.hint'|trans }}</p>

@@ -2,6 +2,17 @@ import { Controller } from '@hotwired/stimulus';
 
 /* stimulusFetch: 'lazy' */
 
+/**
+ * The login page (security/login.html.twig).
+ *
+ * Loaded inside the app (a request whose session ran out answered with the login), it goes to
+ * the start page instead, which leads to the login on its own.
+ *
+ * A failed passkey sign-in shows the error above the form: the webauthn controller reports it as
+ * webauthn:authentication:error, the page passes it here (data-action on <main>).
+ *
+ *   <main data-controller="login" data-action="webauthn:authentication:error->login#passkeyFailed">
+ */
 export default class extends Controller {
     static values = {
         startUrl: String,
@@ -10,73 +21,16 @@ export default class extends Controller {
     static targets = ['error'];
 
     connect() {
-        const hasNav = document.querySelector('body nav') !== null;
-        if (hasNav && this.hasStartUrlValue && this.startUrlValue) {
+        if (document.querySelector('body nav') !== null && this.startUrlValue) {
             window.location.href = this.startUrlValue;
+        }
+    }
+
+    passkeyFailed(event) {
+        // Closing the browser's passkey dialog is the user's choice, not a failure
+        if (event.detail?.error?.name === 'NotAllowedError') {
             return;
         }
-
-        document.querySelectorAll('body div.d-none, body p.d-none').forEach((element) => {
-            //element.classList.remove('d-none');
-        });
-
-        this.webauthnAuthFailed = false;
-        this.handleAssertionFailure = this.handleAssertionFailure.bind(this);
-
-        this.wrapFetchForWebauthn();
-        document.addEventListener('webauthn:assertion:failure', this.handleAssertionFailure, true);
+        this.errorTarget.classList.remove('d-none');
     }
-
-    disconnect() {
-        document.removeEventListener('webauthn:assertion:failure', this.handleAssertionFailure, true);
-        this.restoreFetch();
-    }
-
-    wrapFetchForWebauthn() {
-        if (this.fetchWrapped) {
-            return;
-        }
-
-        this.originalFetch = window.fetch.bind(window);
-        this.wrappedFetch = async (...args) => {
-            const response = await this.originalFetch(...args);
-            try {
-                if (response?.status === 401) {
-                    this.webauthnAuthFailed = true;
-                    this.showWebauthnError();
-                }
-            } catch (e) {
-                // ignore wrapper errors
-            }
-            return response;
-        };
-
-        window.fetch = this.wrappedFetch;
-        this.fetchWrapped = true;
-    }
-
-    restoreFetch() {
-        if (!this.fetchWrapped) {
-            return;
-        }
-
-        if (window.fetch === this.wrappedFetch) {
-            window.fetch = this.originalFetch;
-        }
-
-        this.fetchWrapped = false;
-    }
-
-    handleAssertionFailure() {
-        if (this.webauthnAuthFailed) {
-            this.showWebauthnError();
-        }
-    }
-
-    showWebauthnError() {
-        if (this.hasErrorTarget) {
-            this.errorTarget.classList.remove('d-none');
-        }
-    }
-
 }

@@ -373,31 +373,63 @@ uiTest('a reservation dragged a day later moves there', page, async (page) => {
 
 uiTest('a reservation dropped onto another one stays and the plan says why', page, async (page) => {
     await openPlan(page);
-    // Two reservations in different rooms of the same kind
+    // Two reservations in different rooms of the same kind, as close to each other as there are:
+    // both have to be on screen once the drag has scrolled to the one it takes
     const pair = await page.evaluate(() => {
         const bars = [...document.querySelectorAll('.table-reservation .reservation-inner[draggable="true"]')];
+        const distance = (a, b) => {
+            const [ra, rb] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+            return Math.abs(ra.top - rb.top) + Math.abs(ra.left - rb.left);
+        };
+        let best = null;
         for (const moving of bars) {
             const row = moving.closest('tr');
-            const other = bars.find((bar) => bar.closest('tr') !== row && bar.closest('tr').dataset.eventSpace === row.dataset.eventSpace);
-            if (other) {
-                return { moving: moving.dataset.reservationId, other: other.dataset.reservationId };
+            for (const other of bars) {
+                if (other.closest('tr') !== row && other.closest('tr').dataset.eventSpace === row.dataset.eventSpace
+                    && (!best || distance(moving, other) < best.distance)) {
+                    best = { moving: moving.dataset.reservationId, other: other.dataset.reservationId, distance: distance(moving, other) };
+                }
             }
         }
-        return null;
+        return best;
     });
     assert.ok(pair, 'no two reservations in different rooms');
     const start = await page.evaluate(startOf(pair.moving));
     const occupied = await page.evaluate(startOf(pair.other));
 
-    await page.centreOf(`.reservation-inner[data-reservation-id="${pair.other}"]`);
+    // Where to drop, measured after scrolling to the reservation taken, as dragAndDrop does
+    await page.centreOf(`.reservation-inner[data-reservation-id="${pair.moving}"]`);
     const target = await page.evaluate((id, day) => {
         const header = document.querySelector(`.table-reservation .table-days th[data-day="${day}"]`).getBoundingClientRect();
         const bar = document.querySelector(`.table-reservation .reservation-inner[data-reservation-id="${id}"]`).getBoundingClientRect();
         return { x: header.left + header.width / 2, y: bar.top + bar.height / 2 };
     }, pair.other, occupied);
+    assert.ok(await page.evaluate(({ x, y }) => x > 0 && y > 0 && x < innerWidth && y < innerHeight, target),
+        'the occupied day is not on screen next to the reservation taken');
     await page.dragAndDrop(`.reservation-inner[data-reservation-id="${pair.moving}"]`, target);
 
     await page.waitFor('#flash-message-container .alert-warning');
     assert.equal(await page.evaluate(startOf(pair.moving)), start);
     assert.equal(await page.count('.reservation-dragging, .reservation-moving, .reservation-drop-target'), 0, 'drag state left behind');
+});
+
+uiTest('resting the mouse on a room or the annual view button does not switch the view', page, async (page) => {
+    await openPlan(page);
+    // A link Turbo would load ahead on hover sets the view in the session: the next visit would
+    // open the annual calendar
+    const requests = [];
+    await page.send('Network.enable');
+    const off = page.on('Network.requestWillBeSent', ({ request }) => requests.push(request.url));
+    for (const selector of ['.table-reservation .room-label', '.view-switch a[href$="/view/yearly"]']) {
+        const { x, y } = await page.centreOf(selector);
+        await page.mouse('mouseMoved', x, y);
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        await page.mouse('mouseMoved', 5, 5);
+    }
+    off();
+    await page.send('Network.disable');
+    assert.deepEqual(requests.filter((url) => url.includes('/view/')), [], 'a view link was loaded on hover');
+
+    await openPlan(page);
+    assert.equal(await page.count('[data-reservations-yearly="true"]'), 0, 'the plan opened in the annual view');
 });

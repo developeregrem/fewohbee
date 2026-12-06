@@ -1,8 +1,8 @@
 {{ form_start(form, {'attr': {
     'id':'entry-form-'~status.id,
-    'data-controller':'settings',
-    'data-action':'submit->settings#submitFormAction',
-    'data-url': path('reservation_status_edit', {'id': status.id})
+    'data-controller':'ajax-form',
+    'data-action':'submit->ajax-form#submit',
+    'data-ajax-form-url-value': path('reservation_status_edit', {'id': status.id})
 } }) }}
     <div class="modal-body px-lg-5">
         <div id="flash-message-overlay">

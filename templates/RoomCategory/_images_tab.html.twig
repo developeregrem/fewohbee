@@ -55,14 +55,19 @@
         {{ 'category.images.no_images'|trans }}
     </p>
 
-    {# Tiles of the images there are - drag & drop changes their order #}
-    <div class="row row-cols-2 row-cols-sm-3 row-cols-lg-4 g-3" data-room-category-images-target="grid">
+    {# Tiles of the images there are - dragged with the mouse, or by touch after a long press, they change their order #}
+    <div class="row row-cols-2 row-cols-sm-3 row-cols-lg-4 g-3" data-room-category-images-target="grid"
+         data-action="touchstart->room-category-images#pressStart:passive touchmove->room-category-images#pressMove:!passive touchend->room-category-images#pressEnd touchcancel->room-category-images#pressCancel contextmenu->room-category-images#suppressMenu">
         {% for image in category.images %}
             {% set id = image.id %}
             {% set targetUrl = path('room_category_image_delete', {'id': category.id, 'imageId': image.id}) %}
             {{ images.tile(image.id, room_category_image_url(image, 'thumb'), path('room_category_image_primary', {'id': category.id, 'imageId': image.id}), image.isPrimary, block('deletePopoverContent')) }}
         {% endfor %}
     </div>
+
+    <p class="text-body-secondary small mt-2 mb-0 rc-img-reorder-hint" {{ category.images|length < 2 ? 'hidden' }}>
+        {{ 'category.images.reorder_hint'|trans }}
+    </p>
 
     <template data-room-category-images-target="tileTemplate">
         {{- images.tile('', '', '', false, '') -}}

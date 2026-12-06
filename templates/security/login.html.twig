@@ -4,7 +4,7 @@
 
 {% block description %}{{ parent() }} -  {{ 'login.description'|trans }}{% endblock %}
 
-{% block auth_attributes %}{{ stimulus_controller('login', { startUrl: path('dashboard.redirect') }) }}{% endblock %}
+{% block auth_attributes %}{{ stimulus_controller('login', { startUrl: path('dashboard.redirect') }) }} data-action="webauthn:authentication:error->login#passkeyFailed"{% endblock %}
 
 {% block auth_content %}
   <h1 class="auth-title">{{ 'login.title'|trans }}</h1>
@@ -32,7 +32,7 @@
        rejects credentials posted directly to /login, so this is not merely visual. #}
     {% if not oidc_enforce %}
     <div class="form-floating mb-3">
-      <input type="text" class="form-control" id="floatingInput" name="_username" autocomplete="username" placeholder="{{ 'login.username.placeholder'|trans }}" {% if passkey_enabled %}data-webauthn-target="username"{% endif %}>
+      <input type="text" class="form-control" id="floatingInput" name="_username" autocomplete="username{% if passkey_enabled %} webauthn{% endif %}" placeholder="{{ 'login.username.placeholder'|trans }}" {% if passkey_enabled %}data-webauthn-target="username"{% endif %}>
       <label for="floatingInput">{{ 'login.username.placeholder'|trans }}</label>
     </div>
     <div class="form-floating mb-3">

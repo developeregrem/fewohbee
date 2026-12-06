@@ -1,8 +1,8 @@
 {{ form_start(form, {'attr': {'id':'entry-form-new',
-    'data-controller':'settings',
-    'data-action':'submit->settings#submitFormAction',
-    'data-url': path('users.new.user'),
-    'data-success-url': path('users.overview') } }) }}
+    'data-controller':'ajax-form',
+    'data-action':'submit->ajax-form#submit',
+    'data-ajax-form-url-value': path('users.new.user'),
+    'data-ajax-form-success-url-value': path('users.overview') } }) }}
 <div class="modal-body px-lg-5">
     <div id="flash-message-overlay">
     </div>

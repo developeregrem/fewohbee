@@ -1,9 +1,9 @@
 {{ form_start(form, {'attr': {
     'id':'tt-form-new',
-    'data-controller':'settings',
-    'data-action':'submit->settings#submitFormAction',
-    'data-url': path('tourist_tax_new'),
-    'data-success-url': path('tourist_tax_index')
+    'data-controller':'ajax-form',
+    'data-action':'submit->ajax-form#submit',
+    'data-ajax-form-url-value': path('tourist_tax_new'),
+    'data-ajax-form-success-url-value': path('tourist_tax_index')
 } }) }}
     <div class="modal-body px-lg-5">
         <div id="flash-message-overlay"></div>

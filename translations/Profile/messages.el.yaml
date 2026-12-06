@@ -155,7 +155,6 @@ profile:
     create: Προσθήκη passkey
     device: Συσκευή
     created_at: Δημιουργήθηκε στις
-    public_key: Δημόσιο κλειδί
     actions: Ενέργειες
     unknown: άγνωστο
     none: Δεν έχουν καταχωριστεί passkeys.

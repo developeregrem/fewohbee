@@ -1,10 +1,11 @@
 import { Controller } from '@hotwired/stimulus';
 import { enableDeletePopover } from '../js/utils.js';
+import { LONG_PRESS } from '../js/swipe.js';
 
 /**
  * Stimulus controller for managing room category images in the admin modal.
  * Handles file upload, deletion (via delete_popover pattern),
- * primary image toggle, and drag & drop reorder.
+ * primary image toggle, and reordering: drag & drop with a mouse, a long press and a drag by touch.
  *
  * Targets:
  *   - grid: Container div for the image tiles
@@ -92,8 +93,17 @@ export default class extends Controller {
 
     // === Drag & Drop reorder ===
 
+    disconnect() {
+        this.cancelPress();
+    }
+
     /** Marks the dragged card and stores its reference */
     dragStart(event) {
+        // A long press of a finger moves the tile itself (see below), not the browser's drag
+        if (this.pressTimer || this.lifted) {
+            event.preventDefault();
+            return;
+        }
         this.draggedCard = event.target.closest('[data-image-id]');
         this.draggedCard.classList.add('opacity-50');
         event.dataTransfer.effectAllowed = 'move';
@@ -129,6 +139,94 @@ export default class extends Controller {
         if (this.draggedCard) {
             this.draggedCard.classList.remove('opacity-50');
         }
+    }
+
+    // === Reorder by touch ===
+    // HTML drag and drop follows the mouse only. A finger held still on a tile for LONG_PRESS
+    // lifts it, like the selection in the reservation plan (cell_selection.js); a finger that
+    // moves before scrolls as usual. The lifted tile moves to the place under the finger at once,
+    // so the grid shows the new order while dragging; letting go saves it.
+
+    /** A finger on a tile: starts waiting for the long press (touchstart on the grid) */
+    pressStart(event) {
+        this.cancelPress();
+        const tile = event.target.closest('[data-image-id]');
+        if (event.touches.length !== 1 || !tile || event.target.closest('button, a')) {
+            return;
+        }
+        const touch = event.touches[0];
+        this.pressOrigin = { x: touch.clientX, y: touch.clientY };
+        this.pressTimer = setTimeout(() => {
+            this.pressTimer = null;
+            this.lifted = { tile, next: tile.nextElementSibling, index: this.tileIndex(tile) };
+            tile.classList.add('is-lifted');
+            navigator.vibrate?.(15);
+        }, LONG_PRESS);
+    }
+
+    /** Before the long press a moving finger scrolls; after it, it moves the tile (touchmove, not passive) */
+    pressMove(event) {
+        const touch = event.touches[0];
+        if (this.pressTimer && touch
+            && Math.hypot(touch.clientX - this.pressOrigin.x, touch.clientY - this.pressOrigin.y) > 10) {
+            this.cancelPress();
+        }
+        if (!this.lifted || !touch) {
+            return;
+        }
+        event.preventDefault();
+        const { tile } = this.lifted;
+        const target = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('[data-image-id]');
+        if (!target || target === tile || !this.gridTarget.contains(target)) {
+            return;
+        }
+        // Forwards the tile goes behind the one under the finger, backwards in front of it
+        const forwards = this.tileIndex(target) > this.tileIndex(tile);
+        this.gridTarget.insertBefore(tile, forwards ? target.nextElementSibling : target);
+    }
+
+    /** Letting go puts the lifted tile down and saves a changed order (touchend) */
+    async pressEnd(event) {
+        this.cancelPress();
+        if (!this.lifted) {
+            return;
+        }
+        // Nothing under the finger (the star, the trash can) takes it as a tap
+        event.preventDefault();
+        const { tile, index } = this.lifted;
+        this.lifted = null;
+        tile.classList.remove('is-lifted');
+        if (this.tileIndex(tile) !== index) {
+            await this.persistOrder();
+        }
+    }
+
+    /** The browser took the touch away (touchcancel): the tile goes back to its place */
+    pressCancel() {
+        this.cancelPress();
+        if (!this.lifted) {
+            return;
+        }
+        const { tile, next } = this.lifted;
+        this.lifted = null;
+        this.gridTarget.insertBefore(tile, next);
+        tile.classList.remove('is-lifted');
+    }
+
+    /** No menu of the image (save, share) while a finger holds or moves a tile (contextmenu) */
+    suppressMenu(event) {
+        if (this.pressTimer || this.lifted) {
+            event.preventDefault();
+        }
+    }
+
+    cancelPress() {
+        clearTimeout(this.pressTimer);
+        this.pressTimer = null;
+    }
+
+    tileIndex(tile) {
+        return [...this.gridTarget.children].indexOf(tile);
     }
 
     /** Sends the current card order to the server using the reorder URL from Twig */
@@ -191,11 +289,16 @@ export default class extends Controller {
         tile.querySelector('.rc-img-primary')?.setAttribute('aria-pressed', isPrimary ? 'true' : 'false');
     }
 
-    /** Shows or hides the "no images" message based on whether images exist */
+    /** Shows the "no images" message without images, the hint on reordering from two on */
     updateEmptyState() {
+        const count = this.gridTarget.children.length;
         const emptyMsg = this.element.querySelector('.rc-img-empty');
         if (emptyMsg) {
-            emptyMsg.hidden = this.gridTarget.children.length > 0;
+            emptyMsg.hidden = count > 0;
+        }
+        const reorderHint = this.element.querySelector('.rc-img-reorder-hint');
+        if (reorderHint) {
+            reorderHint.hidden = count < 2;
         }
     }
 

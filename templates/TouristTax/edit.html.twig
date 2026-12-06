@@ -1,8 +1,8 @@
 {{ form_start(form, {'attr': {
     'id':'tt-form-'~tax.id,
-    'data-controller':'settings',
-    'data-action':'submit->settings#submitFormAction',
-    'data-url': path('tourist_tax_edit', {'id': tax.id})
+    'data-controller':'ajax-form',
+    'data-action':'submit->ajax-form#submit',
+    'data-ajax-form-url-value': path('tourist_tax_edit', {'id': tax.id})
 } }) }}
     <div class="modal-body px-lg-5">
         <div id="flash-message-overlay"></div>

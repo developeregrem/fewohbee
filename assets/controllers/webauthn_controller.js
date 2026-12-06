@@ -110,6 +110,11 @@ export default class extends Controller {
                 window.location.replace(this.successRedirectUriValue);
             }
         } catch (error) {
+            // A new ceremony replaced this one, e.g. the passkey button the one waiting for the
+            // browser's autofill (conditionalUi): not a failure
+            if (error?.name === 'AbortError') {
+                return;
+            }
             this._dispatchEvent('webauthn:authentication:error', { error });
         }
     }

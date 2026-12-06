@@ -1,9 +1,9 @@
 {{ form_start(form, {'attr': {
     'id':'entry-form-new',
-    'data-controller':'settings',
-    'data-action':'submit->settings#submitFormAction',
-    'data-url': path('reservation_status_new'),
-    'data-success-url': path('reservation_status_index')
+    'data-controller':'ajax-form',
+    'data-action':'submit->ajax-form#submit',
+    'data-ajax-form-url-value': path('reservation_status_new'),
+    'data-ajax-form-success-url-value': path('reservation_status_index')
 } }) }}
     <div class="modal-body px-lg-5">
         <div id="flash-message-overlay">
