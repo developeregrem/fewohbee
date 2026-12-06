@@ -1099,7 +1099,8 @@
         padding: var(--fhb-space);
     }
 
-    .fhb-step-label {
+    /* No room for all three labels; keep the current one so the circles still say where you are. */
+    .fhb-step:not(.is-active) .fhb-step-label {
         display: none;
     }
 

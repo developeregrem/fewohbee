@@ -4,15 +4,20 @@
                 ? 'online_booking.public.calendar.your_offer'|trans
                 : 'online_booking.public.available_room_types'|trans -}}
         </h2>
-        {% if not calendarActive|default(false) %}
+        {# The card shows one total per room; say what period it covers. #}
+        {% set offerNights = search.dateFrom and search.dateTo ? date(search.dateTo).diff(date(search.dateFrom)).days : 0 %}
+        {% if not calendarActive|default(false) or offerNights > 0 %}
             {# Guests tended to overlook that the quantities start at zero and must be
                raised before they can continue, so say it before the first card. #}
             <p class="fhb-hint fhb-offer-hint">
-                {%- if preselected|default(false) -%}
-                    {{ 'online_booking.public.selection.preselected'|trans }}
-                {%- else -%}
-                    {{ 'online_booking.public.selection.hint'|trans({'%count%': max(1, search.roomsCount)}) }}
+                {%- if not calendarActive|default(false) -%}
+                    {%- if preselected|default(false) -%}
+                        {{ 'online_booking.public.selection.preselected'|trans }}
+                    {%- else -%}
+                        {{ 'online_booking.public.selection.hint'|trans({'%count%': max(1, search.roomsCount)}) }}
+                    {%- endif -%}
                 {%- endif -%}
+                {%- if offerNights > 0 %} {{ 'online_booking.public.selection.price_period'|trans({'%count%': offerNights}) }}{% endif -%}
             </p>
         {% endif %}
         {% for row in availability %}

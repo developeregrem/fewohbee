@@ -110,6 +110,9 @@ final class RuleActionApplicator
         $resolved = [];
         $assigned = 0.0;
         $remainderIndex = null;
+        // First amount that could not be read from the purpose; such a piece
+        // may still be dropped below when the others already add up.
+        $missingWarning = null;
 
         foreach ($splitsConfig as $idx => $piece) {
             if (true === ($piece['remainder'] ?? false)) {
@@ -122,13 +125,11 @@ final class RuleActionApplicator
                 $marker = trim((string) ($piece['marker'] ?? ''));
                 $share = $this->extractAmountAfterMarker((string) ($line['purpose'] ?? ''), $marker);
                 if (null === $share) {
-                    $this->markSplitRulePending(
-                        $line,
+                    $missingWarning ??= [
                         'accounting.bank_import.rule.warning.split_marker_missing',
                         ['%marker%' => $marker],
-                    );
-
-                    return;
+                    ];
+                    continue;
                 }
             } elseif ('purpose_regex' === ($piece['amountSource'] ?? null)) {
                 $pattern = trim((string) ($piece['pattern'] ?? ''));
@@ -143,13 +144,11 @@ final class RuleActionApplicator
                     return;
                 }
                 if (null === $share) {
-                    $this->markSplitRulePending(
-                        $line,
+                    $missingWarning ??= [
                         'accounting.bank_import.rule.warning.split_regex_missing',
                         ['%pattern%' => $pattern],
-                    );
-
-                    return;
+                    ];
+                    continue;
                 }
             } elseif (isset($piece['amount'])) {
                 $share = round((float) $piece['amount'], 2);
@@ -161,6 +160,22 @@ final class RuleActionApplicator
 
             $resolved[$idx] = ['amount' => $share, 'config' => $piece];
             $assigned += $share;
+        }
+
+        if (null !== $missingWarning) {
+            // A missing amount is only taken as zero when the pieces that were
+            // found already make up the whole booking, e.g. a fee that a bank
+            // statement only lists in some months.
+            // With a remainder piece the gap cannot be told apart from a real
+            // amount, so the line stays pending for the user to split.
+            $coversTotal = null === $remainderIndex
+                && [] !== $resolved
+                && abs(round($assigned, 2) - round($totalAmount, 2)) < 0.005;
+            if (!$coversTotal) {
+                $this->markSplitRulePending($line, $missingWarning[0], $missingWarning[1]);
+
+                return;
+            }
         }
 
         if (null !== $remainderIndex) {
