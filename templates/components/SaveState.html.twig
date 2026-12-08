@@ -1,7 +1,8 @@
 {#
  # Feedback for a field that saves itself: a spinner while saving, a green tick that fades out
  # once saved, a warning when saving failed. The page switches it with setSaveState() from
- # assets/js/save_state.js; state sets the starting point (only the styleguide needs it).
+ # assets/js/save_state.js; state sets the starting point (only the styleguide needs it). The
+ # server answers a failed save with an error status, so the tick only follows a real save.
  #
  #   <button … data-action="invoice-status#pick">…</button>
  #   <twig:SaveState data-invoice-status-target="state"/>

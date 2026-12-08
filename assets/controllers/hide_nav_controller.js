@@ -12,7 +12,9 @@ import { Controller } from '@hotwired/stimulus';
  * bars back.
  *
  * Sits on the main area of base.html.twig; the reservation overview hides the bars in steps of
- * its own (reservations_controller.js) and leaves it out. Each page starts with the bars shown.
+ * its own (reservations_controller.js) and leaves it out by emptying the hide_nav block. Each page
+ * starts with the bars shown. Anything held above the bottom bar uses --feb-bottomnav-offset,
+ * which drops to 0 while the bars are away.
  */
 const HIDDEN_CLASS = 'app-bars-hidden';
 const TOUCH = window.matchMedia('not all and (hover: hover) and (pointer: fine)');

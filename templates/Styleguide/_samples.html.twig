@@ -148,7 +148,7 @@
     </div>
 </div>
 
-<h3 class="styleguide-heading">Record list <code class="styleguide-ref">DataCard · SearchField · Avatar · StatusBadge</code></h3>
+<h3 class="styleguide-heading">Record list <code class="styleguide-ref">DataCard · SearchField · Avatar · StatusBadge · ActiveToggle</code></h3>
 <twig:DataCard>
     <twig:block name="toolbar">
         <twig:SearchField placeholder="Search" input:id="sg-search-{{ scheme }}"/>
@@ -171,7 +171,10 @@
                     <td class="cell-meta">{{- row.company -}}</td>
                     <td class="cell-meta"><twig:StatusBadge :status="row.status"/></td>
                     <td class="cell-meta text-end">{{ row.bookings }}</td>
-                    <td class="cell-actions data-table-actions text-end"><twig:IconButton icon="pen" label="Edit"/></td>
+                    <td class="cell-actions data-table-actions text-end">
+                        <twig:ActiveToggle action="#" token="styleguide" :active="loop.index != 2" enableLabel="Switch on" disableLabel="Switch off"/>
+                        <twig:IconButton icon="pen" label="Edit"/>
+                    </td>
                 </tr>
             {% endfor %}
             </tbody>

@@ -353,137 +353,79 @@ nothing behind that other tests would see (settings changed by a test are change
 
 ## 12. Frontend
 
-- Add JS dependencies through `php bin/console importmap:require <package>` and AssetMapper.
-- Put behaviour in Stimulus controllers, not inline scripts or global jQuery-style handlers.
-  Account for Turbo navigation: initialise through `connect()`, not only `DOMContentLoaded`.
-- Reuse existing form macros, tables, filters, cards and modals. Extract repeated Twig markup
-  into partials/macros. Use the existing delete popover rather than `confirm()`.
-- Content from the server opens in the shared dialog of `base.html.twig` through
-  `click->remote-dialog#open` with `data-url`, `data-title` and optionally `data-modal-size`
-  (`sm`, `md`, `lg`, `xl`), or `openDialog()` from `assets/js/dialog.js` where a controller has
-  to act on the loaded content. Both set title and size anew and set up popovers and delete
-  confirmations of the content; do not load into `#modal-content-ajax` by hand. Tooltips
-  (`data-bs-toggle="tooltip"`) need no code anywhere: `assets/js/tooltips.js` sets them up
-  wherever they come into the page and takes them down with their element.
-  Behaviour of the loaded content belongs to its own controllers (`data-controller` in the
-  fragment), not to the opener.
-- A form sent without leaving the page (the forms of the shared dialog) uses
-  `ajax_form_controller.js`: `data-controller="ajax-form" data-action="submit->ajax-form#submit"`,
-  optionally `data-ajax-form-url-value` and `data-ajax-form-success-url-value`. The server answers
-  with the form again (its errors), with `feedback.html.twig` (a refusal, shown in the form's
-  `#flash-message-overlay`) or with nothing (saved: the page reloads, or goes to success-url).
-- A controller that grows large hands whole areas to modules under `assets/js/<area>/`
-  (e.g. `assets/js/reservations/cell_selection.js`): the module attaches its listeners with an
-  `AbortSignal` and returns a function that removes them, which the controller calls before
-  attaching again and in `disconnect()`; the controller keeps requests and messages.
-- Listeners on `document` or `window` (for example for content Bootstrap appends to `<body>`,
-  such as popovers) are added in `connect()` and removed in `disconnect()`, never guarded by a
-  flag on `document`: Turbo keeps the document across visits, and such a listener would keep
-  working for a controller instance whose page is gone.
-- New HTTP calls from controllers use `assets/js/http.js` rather than a raw `fetch`: `send()`
-  resolves with the Response, `request()` takes callbacks and fills a target with a loader. Both
-  mark the request as AJAX, encode the data and add CSRF headers. Pass an `AbortSignal` where a
-  newer request makes an older one pointless (a table reloaded on every filter change); an
-  aborted `request()` calls none of its callbacks.
-- Styles are layered in `assets/styles/`, imported in this order by `assets/app.js`: Bootstrap
-  (unmodified, via importmap) → `tokens.css` (the design tokens `--feb-*`) → `themes/<name>.css`
-  (a theme: token values only, for the light and the dark scheme) → `bridge.css` (points
-  Bootstrap's variables and compiled-in colours at the tokens) → `base.css` (the wordmark) →
-  `shell.css` (application frame: sidebar, top and bottom bar, page header) →
-  `components/*.css` (shared building blocks) → `views/*.css` (one file per area, e.g.
-  `views/reservations.css`). A new area gets its own file in `views/`, imported in `app.js`.
-  Production deploys need `asset-map:compile`.
-- A theme changes tokens, never markup or selectors. Do not write a colour, radius, shadow or font
-  outside a theme file: use the tokens, or Bootstrap's variables (`var(--bs-*)`), which follow
-  them. A colour needed with transparency is a `--feb-<name>-rgb` triplet in the theme.
-- All themes are loaded; `data-theme` on `<html>` picks one, `data-bs-theme` the scheme. Both
-  are rendered by the server (`App\Twig\ThemeExtension`: the user's choice in the profile, else
-  the installation's in the general settings; for "automatic" the scheme the browser remembered
-  in a cookie), so nothing flashes; `theme_controller.js` only follows the device. A theme file
-  sets every colour token for both schemes, scoped by its `data-theme` in the pattern described
-  in `tokens.css`. A new theme is a file in `themes/`, imported in `app.js` and listed in
-  `App\Service\Theme\ThemeRegistry` with a translated name. A script that needs a theme colour
-  reads the computed token (as `theme_controller.js` does), not a list per theme.
-- Stay close to standard Bootstrap. Build layouts from Bootstrap components and utilities (grid,
-  spacing, flex, `list-group`, responsive `d-*`/`order-*`) and the building blocks in
-  `components/` (`data-card` with `data-table`, `search-field`, `btn-icon`, `avatar`,
-  `empty-state`). Add CSS only when neither can express the result.
-- Recurring patterns are anonymous Twig components in `templates/components/`
-  (`symfony/ux-twig-component`), each documented in its file: `<twig:PageHeader>`,
-  `<twig:AddButton>`, `<twig:IconButton>`, `<twig:DataCard>`, `<twig:SearchField>`,
-  `<twig:EmptyState>`, `<twig:Avatar>`, `<twig:StatusBadge>`, `<twig:ColorDot>`,
-  `<twig:InvoiceStatus>` (payment status of an invoice, same colour everywhere),
-  `<twig:ActiveToggle>` (switch a record on or off from a list, optionally without reloading),
-  `<twig:SaveState>` (feedback of a field that saves itself: spinner, a tick that fades out,
-  or a warning; switched with `setSaveState()` from `assets/js/save_state.js` - answer
-  failures with an error status so the tick only follows a real save),
-  `<twig:Autocomplete>` (suggestions while typing, from a JSON endpoint; the page reacts to
-  `autocomplete:select`), `<twig:DatePager>` (a day or week with arrows and swipe paging), `<twig:Pager>` (a year select
-  or a named period such as a month between paging arrows), `<twig:SectionHeader>` (head of a
-  section card: icon, title, description, the section's own action at the right), `<twig:SaveBar>` (saves a form that runs over several
-  section cards: a bar that stays in view at the bottom, on touch screens a floating button in
-  the place of the round add button), `<twig:ThemePreview>` (a theme in miniature, light and
-  dark). `<twig:PageHeader>` takes `back` and
-  `backLabel` on a page below another one. Use them instead of writing their markup by hand; extra attributes
-  (`data-action`, `data-url` …) pass through. The content of a component is rendered in the
-  component's own template: blocks pulled in with `{% use %}` / `block()` and macros imported by
-  the page are not reachable there - write the markup out in such a case (e.g. `card data-card`
-  instead of `<twig:DataCard>` around rows with a delete popover).
-  A new component covers a pattern that recurs on several pages, has no logic beyond
-  presentation and goes into the styleguide.
-- Buttons look alike for alike actions: actions in a row of a list are icons without a frame
-  (`btn-icon` / `<twig:IconButton>`: `pen` edit, `copy` duplicate, `trash-alt` delete with
-  `text-danger`, on/off with `<twig:ActiveToggle>`); labelled secondary actions and cancel are
-  `btn-secondary`; the one main action is `btn-primary`; a labelled delete or discard in a dialog
-  footer or page header is `btn-outline-danger`. Choice buttons (`btn-check` labels) are
-  `btn-secondary`, the chosen one shows in the primary tint like `.view-switch`.
-- Colours chosen by the operator (reservation status, origin, calendar) are shown with
-  `<twig:StatusBadge>` or `<twig:ColorDot>`, which check the value and keep it visible on any
-  background. Never use such a colour as a text colour on a surface.
-- Every page must work in the light and the dark scheme of every theme, on a phone, a tablet and
-  a desktop. The styleguide at `/_styleguide` (debug only) shows tokens and building blocks in
-  both schemes of a theme (switch above the samples); add a new building block there.
-- On phones the interface should feel like an app. Wherever entries can be created, touch
-  screens get the round add button: `<twig:AddButton>` in the page header renders it together
-  with the regular button for the desktop (`fab-add-dropdown` when there are several kinds). The
-  page's container carries `fab-add-clearance`, and each list on such a page ends with its footer
-  (`data-footer`, at least the count, `'%count%'` in a plural key): at the end of the page the
-  button rests on the footer instead of the last row's actions, and the page ends only a small
-  distance above the bottom bar (`touch.css` sets it, a little more for a footer without pages).
-  A page without such a footer keeps room the height of the button below its content. Where a
-  view pages
-  through a sequence (month, year, day, pages of a list), a sideways swipe pages as well: use the
-  `swipe-nav` controller (a year select or a month via `<twig:Pager>`, a date via
-  `<twig:DatePager>`, or the pages of a list via `'swipe_nav': true` on `paginator.html.twig`)
-  and keep the arrows
-  or the select visible. Filters and the period of a page sit in a `.page-toolbar` below the
-  page header; a list that is on the page as a whole (no pages) is searched in the browser with
-  the `list-filter` controller and a `<twig:SearchField>` there. Prefer stacked lists
-  (`data-table-stack`) to tables that scroll sideways. Where the name of a row opens it (no own
-  open or edit button), the whole row opens: `data-controller="row-link"
-  data-action="click->row-link#open"` on the table and `data-row-link-target="link"` on the name
-  link; not for tables with fields to fill in.
-  Below lg on touch screens the top and the bottom bar slide away while scrolling down and come
-  back at the top of the page (`hide-nav` on the main area); a page that hides them itself (the
-  reservation overview) empties the `hide_nav` block. Anything held above the bottom bar uses
-  `--feb-bottomnav-offset`, which drops to 0 while the bars are away.
-- A page names itself with the `page_title` block; the frame shows it in the top bar on phones.
-  Navigation entries are described once in `templates/layout/_app_nav.html.twig`. Settings pages
-  are not in the navigation: a new one is added to the settings overview
-  (`templates/Settings/index.html.twig`); everything below `/settings` marks the settings entry.
-- A page that covers several topics (the larger settings pages) shows each topic as a
-  `section.card` headed by `<twig:SectionHeader>` with an icon that names the topic at a glance;
-  the section's `aria-labelledby` points at its `headingId`. A form in a single card saves in the
-  card footer; one form over several cards ends with `<twig:SaveBar>`. A page with a save bar
-  has no round add button: its lists keep their add button in their own section.
-- `btn-secondary` is the neutral button, `btn-primary` the one main action of a view. Use
-  `text-body-secondary` for muted text.
-- Forms are rendered through the form theme `templates/form/fewohbee_bootstrap_5_layout.html.twig`
-  (labels left from `sm`, above the field below). Forms written by hand use the same grid
-  (`col-sm-4 col-form-label text-sm-end` + `col-sm`) and mark required fields with " *" in the
-  label; the form theme adds the star itself.
-- The guest-facing pages (online booking, online check-in) have their own layouts and stylesheets
-  under `public/resources/` and are not part of this system.
+This section holds the rules. How a building block works is documented where it lives (the head
+of each component, controller and stylesheet) and shown in the styleguide at `/_styleguide`
+(debug only, both schemes of every theme). A new page starts from the model page of its kind:
+
+- a list with pages, search and rows that open: guests (`templates/Customers/index.html.twig`);
+- a list on one page, filtered in the browser: templates (`templates/Templates/index.html.twig`);
+- a page with several topics and one form over them: `templates/Settings/AppSettings/index.html.twig`;
+- a day paged with arrows and swipes: housekeeping (`templates/Operations/Housekeeping/index.html.twig`).
+
+JavaScript:
+
+- Add dependencies with `php bin/console importmap:require <package>` (AssetMapper, no build).
+- Behaviour lives in Stimulus controllers, not inline scripts. Listeners on `document` or
+  `window` are added in `connect()` and removed in `disconnect()`, never guarded by a flag on
+  `document`: Turbo keeps the document across visits. Turbo's link prefetch stays off
+  (`base.html.twig`): many GET routes remember state in the session.
+- Content from the server opens in the shared dialog: `click->remote-dialog#open` with
+  `data-url`, `data-title` and optionally `data-modal-size`, or `openDialog()` from
+  `assets/js/dialog.js` where code acts on the loaded content; never load into
+  `#modal-content-ajax` by hand. The loaded content brings its own controllers.
+- A form sent without leaving the page uses `ajax-form` (`ajax_form_controller.js`); the server
+  answers with the form again, with `feedback.html.twig` for a refusal, or with nothing once saved.
+- HTTP calls use `assets/js/http.js` (`send()`, `request()`), not a raw `fetch`; pass an
+  `AbortSignal` where a newer request makes an older one pointless.
+- Tooltips (`data-bs-toggle="tooltip"`) need no code (`assets/js/tooltips.js`). Deletions are
+  confirmed with the delete popover (`data-popover="delete"`), never `confirm()`.
+- A controller that grows large hands whole areas to modules under `assets/js/<area>/`, which
+  attach their listeners with an `AbortSignal` (e.g. `assets/js/reservations/`).
+
+Styles and themes:
+
+- Stylesheets are layered in `assets/styles/` in the order `assets/app.js` imports them; a new
+  area gets its own file in `views/`. Production deploys need `asset-map:compile`.
+- Never write a colour, radius, shadow or font outside a theme file: use the tokens (`--feb-*`)
+  or Bootstrap's variables, which follow them. A theme sets token values only, never markup or
+  selectors (`assets/styles/tokens.css`, `App\Service\Theme\ThemeRegistry`).
+- Every page works in the light and the dark scheme of every theme, on a phone, a tablet and a
+  desktop.
+
+Building blocks and patterns:
+
+- Stay close to standard Bootstrap (grid, utilities, `list-group`, responsive `d-*`) and the Twig
+  components in `templates/components/`; use a component rather than writing its markup, and
+  add CSS only when neither can express the result. A new component covers a pattern that
+  recurs on several pages, has no logic beyond presentation and goes into the styleguide.
+- Inside a component's content, blocks pulled in with `{% use %}` / `block()` and macros
+  imported by the page are not reachable: write such markup out (`card data-card` instead of
+  `<twig:DataCard>`).
+- Alike actions look alike: actions in a row are icons without a frame (`<twig:IconButton>`:
+  `pen`, `copy`, `trash-alt` in `text-danger`; on/off `<twig:ActiveToggle>`); `btn-secondary`
+  for labelled secondary actions and cancel, `btn-primary` for the one main action,
+  `btn-outline-danger` for a labelled delete in a dialog footer or page header. Muted text is
+  `text-body-secondary`.
+- Colours chosen by the operator (status, origin, calendar) are shown only with
+  `<twig:StatusBadge>` or `<twig:ColorDot>`, never as a text colour.
+- On phones the interface feels like an app (the model pages show how):
+  - where entries are created, `<twig:AddButton>`: the round button on touch screens;
+  - where a view pages through a sequence, a sideways swipe pages too (`swipe-nav`,
+    `<twig:Pager>`, `<twig:DatePager>`, `'swipe_nav': true` on the paginator), next to visible
+    arrows;
+  - stacked lists (`data-table-stack`) rather than tables that scroll sideways; where the name
+    opens a row, the whole row opens (`row-link`);
+  - filters and the period sit in a `.page-toolbar` below the page header.
+- A page names itself in the `page_title` block. Navigation entries are in
+  `templates/layout/_app_nav.html.twig`; a new settings page goes into the settings overview
+  (`templates/Settings/index.html.twig`), not into the navigation.
+- A page with several topics shows each as a `section.card` headed by `<twig:SectionHeader>`;
+  one form over several cards ends with `<twig:SaveBar>`, and such a page has no round add button.
+- Forms are rendered through the form theme `templates/form/fewohbee_bootstrap_5_layout.html.twig`;
+  forms written by hand use its grid (`col-sm-4 col-form-label text-sm-end` + `col-sm`) and mark
+  required fields with " *".
+- The guest pages (online booking, online check-in) have their own layouts and stylesheets under
+  `public/resources/` and are not part of this system.
 
 ## 13. Before reporting completion
 

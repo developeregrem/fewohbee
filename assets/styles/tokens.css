@@ -20,6 +20,9 @@
  * and sets every colour token for both schemes (the shape tokens below are optional). An element
  * with both attributes shows that theme anywhere on a page (the previews in the profile, the
  * styleguide); one with only data-bs-theme shows the surrounding theme in that scheme.
+ *
+ * A script that needs a theme colour reads the computed token (as theme_controller.js does),
+ * never a list of colours per theme.
  */
 
 /* Defaults a theme may override; repeated on every element with data-theme, so a preview of

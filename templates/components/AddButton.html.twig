@@ -1,7 +1,9 @@
 {#
  # The action that creates a new entry. With a mouse it is a regular button; on touch screens it
  # becomes the round button at the bottom right (styles/components/touch.css). Every other
- # attribute (data-action, data-url, data-bs-toggle …) goes onto both.
+ # attribute (data-action, data-url, data-bs-toggle …) goes onto both. The page's container
+ # carries fab-add-clearance, so the round button does not cover the last row (touch.css); several
+ # kinds of entry share one round button as a dropup (fab-add-dropdown, e.g. GuestCategory/index).
  #
  #   <twig:AddButton :label="'nav.customer.add'|trans" data-action="click->remote-dialog#open"
  #                   data-url="{{ path('customers.new.customer') }}"/>

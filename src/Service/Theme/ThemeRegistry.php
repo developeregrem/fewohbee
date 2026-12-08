@@ -23,6 +23,9 @@ use App\Service\AppSettingsService;
  * attribute); markup and styles are the same for all of them. The installation has a default
  * theme (app settings), each user may choose another one in the profile. An id that is no
  * longer offered falls back to the default, so removing a theme never leaves a page unstyled.
+ *
+ * A new theme is a file in assets/styles/themes/ (pattern in tokens.css), imported in app.js and
+ * listed in THEMES with a translated name.
  */
 final class ThemeRegistry
 {
