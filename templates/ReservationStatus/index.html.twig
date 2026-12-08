@@ -17,8 +17,7 @@
         <twig:AddButton :label="'status.add'|trans"
                         data-action="click->settings#openModalAction"
                         data-url="{{ path('reservation_status_new') }}"
-                        data-title="{{ 'status.add'|trans }}"
-                        data-bs-toggle="modal" data-bs-target="#modalCenter"/>
+                        data-title="{{ 'status.add'|trans }}"/>
     </twig:PageHeader>
 
     {# Card markup written out: the delete popover's block is not reachable inside a component #}
@@ -38,8 +37,7 @@
                             <a href="#" class="data-table-link" data-row-link-target="link"
                                data-action="click->settings#openModalAction"
                                data-url="{{ path('reservation_status_edit', {'id': status.id}) }}"
-                               data-title="{{ 'status.edit'|trans }}"
-                               data-bs-toggle="modal" data-bs-target="#modalCenter">
+                               data-title="{{ 'status.edit'|trans }}">
                                 <twig:StatusBadge :status="status"/>
                             </a>
                         </td>

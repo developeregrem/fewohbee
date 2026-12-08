@@ -361,10 +361,17 @@ nothing behind that other tests would see (settings changed by a test are change
 - Content from the server opens in the shared dialog of `base.html.twig` through
   `click->remote-dialog#open` with `data-url`, `data-title` and optionally `data-modal-size`
   (`sm`, `md`, `lg`, `xl`), or `openDialog()` from `assets/js/dialog.js` where a controller has
-  to act on the loaded content. Both set title and size anew and set up tooltips, popovers and
-  delete confirmations of the content; do not load into `#modal-content-ajax` by hand.
+  to act on the loaded content. Both set title and size anew and set up popovers and delete
+  confirmations of the content; do not load into `#modal-content-ajax` by hand. Tooltips
+  (`data-bs-toggle="tooltip"`) need no code anywhere: `assets/js/tooltips.js` sets them up
+  wherever they come into the page and takes them down with their element.
   Behaviour of the loaded content belongs to its own controllers (`data-controller` in the
   fragment), not to the opener.
+- A form sent without leaving the page (the forms of the shared dialog) uses
+  `ajax_form_controller.js`: `data-controller="ajax-form" data-action="submit->ajax-form#submit"`,
+  optionally `data-ajax-form-url-value` and `data-ajax-form-success-url-value`. The server answers
+  with the form again (its errors), with `feedback.html.twig` (a refusal, shown in the form's
+  `#flash-message-overlay`) or with nothing (saved: the page reloads, or goes to success-url).
 - A controller that grows large hands whole areas to modules under `assets/js/<area>/`
   (e.g. `assets/js/reservations/cell_selection.js`): the module attaches its listeners with an
   `AbortSignal` and returns a function that removes them, which the controller calls before

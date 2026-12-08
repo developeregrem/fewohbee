@@ -28,8 +28,7 @@
             <twig:AddButton :label="'nav.appartment.add'|trans"
                             data-action="click->settings#openModalAction"
                             data-url="{{ path('apartments.new.apartment') }}"
-                            data-title="{{ 'nav.appartment.add'|trans }}"
-                            data-bs-toggle="modal" data-bs-target="#modalCenter"/>
+                            data-title="{{ 'nav.appartment.add'|trans }}"/>
         </twig:PageHeader>
 
         {% for group in groups %}
@@ -57,8 +56,7 @@
                                     <a href="#" class="data-table-link" data-row-link-target="link"
                                        data-action="click->settings#openModalAction"
                                        data-url="{{ path('apartments.edit.apartment', {'id': apartment.id}) }}"
-                                       data-title="{{ 'appartment.edit'|trans }}"
-                                       data-bs-toggle="modal" data-bs-target="#modalCenter">
+                                       data-title="{{ 'appartment.edit'|trans }}">
                                         <span class="data-table-link-text">{{ apartment.number }}</span>
                                     </a>
                                     {% if apartment.multipleOccupancy %}
@@ -82,8 +80,7 @@
                                                      data-action="click->settings#openModalAction"
                                                      data-url="{{ path('apartments.sync.edit', {'id': apartment.calendarSync.id}) }}"
                                                      data-title="{{ 'calendar.sync.title'|trans }}"
-                                                     data-modal-size="lg"
-                                                     data-bs-toggle="modal" data-bs-target="#modalCenter"/>
+                                                     data-modal-size="lg"/>
                                     {% set id = apartment.id %}
                                     {% set targetUrl = path('appartments.delete.appartment', {'id': apartment.id}) %}
                                     <button type="button" class="btn btn-icon text-danger"

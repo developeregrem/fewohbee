@@ -92,32 +92,37 @@
         font-weight: var(--feb-font-weight-strong);
     }
 
-    /* The bank or cash book: the balance after the entry at the bottom right of the tile, beneath
-       the actions, in their cell (the column of the table is left out). Actions and balance can be
-       taller than the lines on the left; the last row is flexible and takes what is left over, so
-       the spare room falls below the last line and not between the lines. The bare figure, as the
-       opening and closing balance above the list say what it is; muted, so the amount leads; a
-       negative cash balance turns red through text-danger. The actions keep to the right edge, so a
-       wider balance does not move them. */
+    /* The bank or cash book: the balance after the entry ends the amount's line, "Bestand 250,00",
+       muted, so the amount leads; a negative cash balance turns red through text-danger. That line
+       has a column for each, the lines beneath span both, the actions keep the third column. Too
+       wide for the line, the figure goes beneath its word. */
     .journal-entries > tbody > tr:has(> .journal-balance) {
-        grid-template-rows: repeat(4, auto) 1fr;
+        grid-template-columns: auto minmax(0, 1fr) auto;
     }
 
-    .journal-entries > tbody > tr > .journal-balance {
-        display: none;
+    .journal-entries > tbody > tr:has(> .journal-balance) > td {
+        grid-column: 1 / 3;
     }
 
-    .journal-entries > tbody > tr:has(> .journal-balance) > .cell-actions {
-        grid-row: 1 / -1;
-        align-self: stretch;
-        align-items: flex-end;
+    .journal-entries > tbody > tr:has(> .journal-balance) > .journal-amount {
+        grid-row: 1;
+        grid-column: 1;
+        align-self: baseline;
     }
 
-    .journal-entries .journal-balance-narrow {
-        margin-top: auto;
+    .journal-entries > tbody > tr:has(> .journal-balance) > .journal-balance {
+        grid-row: 1;
+        grid-column: 2;
+        align-self: baseline;
         color: var(--feb-text-muted);
         font-size: var(--feb-font-size-sm);
         font-variant-numeric: tabular-nums;
+        text-align: end !important;
+        white-space: normal !important;
+    }
+
+    .journal-entries > tbody > tr:has(> .journal-balance) > .cell-actions {
+        grid-column: 3;
     }
 
     .journal-entries .journal-doc {

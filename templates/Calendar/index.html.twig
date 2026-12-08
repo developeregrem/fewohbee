@@ -13,8 +13,7 @@
         <twig:AddButton :label="'calendar.index.add'|trans"
                         data-action="click->settings#openModalAction"
                         data-url="{{ path('settings.calendars.new') }}"
-                        data-title="{{ 'calendar.form.title_new'|trans }}"
-                        data-bs-toggle="modal" data-bs-target="#modalCenter"/>
+                        data-title="{{ 'calendar.form.title_new'|trans }}"/>
     </twig:PageHeader>
     <p class="text-body-secondary small mb-3">{{ 'calendar.index.description'|trans }}</p>
 
@@ -40,8 +39,7 @@
                             <a href="#" class="data-table-link" data-row-link-target="link"
                                data-action="click->settings#openModalAction"
                                data-url="{{ path('settings.calendars.edit', {'id': calendar.id}) }}"
-                               data-title="{{ 'calendar.form.title_edit'|trans }}"
-                               data-bs-toggle="modal" data-bs-target="#modalCenter">
+                               data-title="{{ 'calendar.form.title_edit'|trans }}">
                                 <twig:ColorDot :color="calendar.color"/>
                                 <span class="data-table-link-text">{{ calendar.name }}</span>
                             </a>

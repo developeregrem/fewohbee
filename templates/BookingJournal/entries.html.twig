@@ -166,19 +166,17 @@
                             <td class="text-end text-nowrap journal-amount">{% if isIncome %}<span class="cell-narrow">+ </span>{{ entry.amountFloat|abs|number_format(2, ',', '.') }}{% endif %}</td>
                             <td class="text-end text-nowrap journal-amount">{% if isExpense %}<span class="cell-narrow">− </span>{{ entry.amountFloat|abs|number_format(2, ',', '.') }}{% endif %}</td>
                             {# The balance after this entry; in the cash book a balance below zero stands out, as cash can never go negative.
-                               Phones show it beneath the actions instead (see the actions cell). #}
+                               Phones show it on the amount's line, after a word that says what it is, as the column head is gone. #}
                             {% set balance = runningBalances[entry.id] ?? null %}
                             {# Only the cash book warns: a bank account may go negative within its overdraft #}
                             {% set balanceWarning = book == 'cashbook' and balance is not null and balance < 0 %}
-                            {% set balanceClass = balanceWarning ? ' text-danger fw-semibold' : '' %}
-                            {% set balanceFigure -%}
+                            <td class="text-end text-nowrap journal-balance{{ balanceWarning ? ' text-danger fw-semibold' }}">
                                 {%- if balance is not null -%}
-                                    <span class="visually-hidden">{{ ('accounting.journal.' ~ book ~ '.balance')|trans }} </span>
+                                    <span class="cell-narrow">{{ ('accounting.journal.' ~ book ~ '.balance')|trans }} </span>
                                     {{- balance|number_format(2, ',', '.') -}}
                                     {%- if balanceWarning %}<i class="fas fa-exclamation-triangle ms-1" title="{{ 'accounting.journal.cashbook.balance_negative'|trans }}" aria-hidden="true"></i><span class="visually-hidden"> {{ 'accounting.journal.cashbook.balance_negative'|trans }}</span>{% endif -%}
                                 {%- endif -%}
-                            {%- endset %}
-                            <td class="text-end text-nowrap journal-balance{{ balanceClass }}">{{ balanceFigure }}</td>
+                            </td>
                             <td class="cell-meta journal-account">
                                 <span class="cell-narrow">{{ ('accounting.journal.' ~ book ~ '.counter_account')|trans }} </span>
                                 {%- if isIncome and entry.creditAccount -%}
@@ -229,10 +227,6 @@
                                     <i class="fas fa-trash-alt" aria-hidden="true"></i>
                                 </button>
                             {% endif %}
-                            {# Phones: the balance at the bottom right of the tile, beneath the actions; in the
-                               actions' own cell, so the actions and the balance make one column and the
-                               lines on the left keep their spacing #}
-                            {% if book and balance is not null %}<span class="cell-narrow journal-balance-narrow text-nowrap{{ balanceClass }}">{{ balanceFigure }}</span>{% endif %}
                         </td>
                     </tr>
                 {% endfor %}

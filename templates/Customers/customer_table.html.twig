@@ -30,7 +30,6 @@
                                data-action="click->remote-dialog#open"
                                data-url="{{ path('customers.get.customer', {'id': customer.id }) }}"
                                data-title="{{ 'customer.details'|trans }}"
-                               data-bs-toggle="modal" data-bs-target="#modalCenter"
                                title="{{ 'button.details'|trans }}">
                                 <twig:Avatar :initials="customer.firstname|first ~ customer.lastname|first"/>
                                 <span class="data-table-link-text">
@@ -48,8 +47,7 @@
                             <twig:IconButton icon="pen" :label="'button.edit'|trans"
                                              data-action="click->remote-dialog#open"
                                              data-url="{{ path('customers.edit.customer.show', {'id': customer.id}) }}"
-                                             data-title="{{ 'customer.details'|trans }}"
-                                             data-bs-toggle="modal" data-bs-target="#modalCenter"/>
+                                             data-title="{{ 'customer.details'|trans }}"/>
                             <twig:IconButton icon="balance-scale-left" :label="'button.gdpr'|trans"
                                              :href="path('customers.gdpr.customer', {'id': customer.id})"/>
                         </td>

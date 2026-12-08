@@ -17,8 +17,7 @@
         <twig:AddButton :label="'reservationorigin.add'|trans"
                         data-action="click->settings#openModalAction"
                         data-url="{{ path('reservationorigin.new.origin') }}"
-                        data-title="{{ 'reservationorigin.add'|trans }}"
-                        data-bs-toggle="modal" data-bs-target="#modalCenter"/>
+                        data-title="{{ 'reservationorigin.add'|trans }}"/>
     </twig:PageHeader>
 
     {# Card markup written out: the delete popover's block is not reachable inside a component #}
@@ -46,8 +45,7 @@
                             <a href="#" class="data-table-link" data-row-link-target="link"
                                data-action="click->settings#openModalAction"
                                data-url="{{ path('reservationorigin.get.origin', {'id': origin.id}) }}"
-                               data-title="{{ 'reservationorigin.edit'|trans }}"
-                               data-bs-toggle="modal" data-bs-target="#modalCenter">
+                               data-title="{{ 'reservationorigin.edit'|trans }}">
                                 {% if origin.color %}<twig:ColorDot :color="origin.color"/>{% endif %}
                                 <span class="data-table-link-text">{{ origin.name }}</span>
                             </a>

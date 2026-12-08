@@ -53,7 +53,8 @@ final class CustomFontControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $fontSettingsButton = $crawler->filter('[data-url="/settings/templates/fonts"]');
         self::assertCount(1, $fontSettingsButton);
-        self::assertSame('#modalCenter', $fontSettingsButton->attr('data-bs-target'));
+        // Opens in the shared dialog
+        self::assertStringContainsString('settings#openModalAction', (string) $fontSettingsButton->attr('data-action'));
 
         $crawler = $client->request('GET', '/settings/templates/fonts');
         self::assertResponseIsSuccessful();

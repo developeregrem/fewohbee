@@ -18,8 +18,7 @@
         <button type="button" class="dropdown-item"
                 data-action="click->settings#openModalAction"
                 data-url="{{ path('guest_category_new') }}"
-                data-title="{{ 'guest_category.add'|trans }}"
-                data-bs-toggle="modal" data-bs-target="#modalCenter">
+                data-title="{{ 'guest_category.add'|trans }}">
             <i class="fas fa-user-tag me-1" aria-hidden="true"></i>{{ 'guest_category.add'|trans }}
         </button>
     </li>
@@ -27,8 +26,7 @@
         <button type="button" class="dropdown-item"
                 data-action="click->settings#openModalAction"
                 data-url="{{ path('guest_category_modifier_new') }}"
-                data-title="{{ 'guest_category_modifier.add'|trans }}"
-                data-bs-toggle="modal" data-bs-target="#modalCenter">
+                data-title="{{ 'guest_category_modifier.add'|trans }}">
             <i class="fas fa-percent me-1" aria-hidden="true"></i>{{ 'guest_category_modifier.add'|trans }}
         </button>
     </li>
@@ -74,8 +72,7 @@
                             <a href="#" class="data-table-link" data-row-link-target="link"
                                data-action="click->settings#openModalAction"
                                data-url="{{ path('guest_category_edit', {'id': category.id}) }}"
-                               data-title="{{ 'guest_category.edit'|trans }}"
-                               data-bs-toggle="modal" data-bs-target="#modalCenter">
+                               data-title="{{ 'guest_category.edit'|trans }}">
                                 <span class="data-table-link-text">{{ category.name }}</span>
                             </a>
                             {% if not category.isCountedInOccupancy %}
@@ -151,8 +148,7 @@
                                 <a href="#" class="data-table-link" data-row-link-target="link"
                                    data-action="click->settings#openModalAction"
                                    data-url="{{ path('guest_category_modifier_edit', {'id': modifier.id}) }}"
-                                   data-title="{{ 'guest_category_modifier.edit'|trans }}"
-                                   data-bs-toggle="modal" data-bs-target="#modalCenter">
+                                   data-title="{{ 'guest_category_modifier.edit'|trans }}">
                                     <span class="data-table-link-text">{{ modifier.category.name }}</span>
                                 </a>
                                 <span class="cell-narrow badge text-secondary-emphasis bg-secondary-subtle ms-1" data-inactive-badge {{ modifier.active ? 'hidden' }}>{{ 'base.inactive'|trans }}</span>

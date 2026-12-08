@@ -1,5 +1,4 @@
 import { Controller } from '@hotwired/stimulus';
-import { Modal } from 'bootstrap';
 import {
     request as httpRequest,
     send,
@@ -9,9 +8,9 @@ import {
 import {
     setLocalStorageItemIfNotExists,
     getLocalStorageItem,
-    setModalTitle,
     enableDeletePopover,
 } from '../js/utils.js';
+import { openDialog } from '../js/dialog.js';
 import { attachCellSelection } from '../js/reservations/cell_selection.js';
 import { attachReservationMove } from '../js/reservations/reservation_move.js';
 import { TablePopovers } from '../js/reservations/table_popovers.js';
@@ -27,11 +26,6 @@ import {
 } from '../js/reservations/week_view.js';
 
 /* stimulusFetch: 'lazy' */
-
-/** The shared dialog of base.html.twig that the reservation views load their content into. */
-function modalCenter() {
-    return Modal.getOrCreateInstance(document.getElementById('modalCenter'));
-}
 
 export default class extends Controller {
     static values = {
@@ -689,8 +683,6 @@ export default class extends Controller {
                 } else {
                     this.selectableAddMultipleAppartmentsToSelection(apartments);
                 }
-                setModalTitle(this.translate('nav.reservation.add'));
-                modalCenter().toggle();
             },
         });
     }
@@ -703,14 +695,8 @@ export default class extends Controller {
         if (!targetUrl) {
             return false;
         }
-        setModalTitle(this.translate('nav.reservation.add'));
         const data = httpSerializeSelectors(['#objects']) + '&createNewReservation=' + createNewReservation;
-        httpRequest({
-            url: targetUrl,
-            method: 'GET',
-            data,
-            target: this.modalContent
-        });
+        openDialog({ url: targetUrl, title: this.translate('nav.reservation.add'), data });
         return false;
     }
 
@@ -725,24 +711,21 @@ export default class extends Controller {
         button.classList.toggle('d-none', detail.count < 1);
     }
 
-    selectableAddAppartmentToSelection(id, start, end, url = null) {
-        const targetUrl = url || this.addAppartmentSelectableUrl || document.getElementById('reservation-period')?.dataset.addAppartmentSelectableUrl;
-        const data = 'appartmentid=' + id + '&from=' + start + '&end=' + end + '&createNewReservation=true';
-        if (!targetUrl) {
+    /** Days selected in the annual calendar of one room: the new reservation starts with them */
+    selectableAddAppartmentToSelection(id, start, end) {
+        const url = this.addAppartmentSelectableUrl || document.getElementById('reservation-period')?.dataset.addAppartmentSelectableUrl;
+        if (!url) {
             return false;
         }
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data,
-            target: this.modalContent
-        });
+        const data = 'appartmentid=' + id + '&from=' + start + '&end=' + end + '&createNewReservation=true';
+        openDialog({ url, method: 'POST', data, title: this.translate('nav.reservation.add') });
         return false;
     }
 
-    selectableAddMultipleAppartmentsToSelection(apartments, url = null) {
-        const targetUrl = url || this.addAppartmentSelectableUrl || document.getElementById('reservation-period')?.dataset.addAppartmentSelectableUrl;
-        if (!targetUrl) {
+    /** Free days selected in the plan, in one room or several: the new reservation starts with them */
+    selectableAddMultipleAppartmentsToSelection(apartments) {
+        const url = this.addAppartmentSelectableUrl || document.getElementById('reservation-period')?.dataset.addAppartmentSelectableUrl;
+        if (!url) {
             return false;
         }
         const params = new URLSearchParams();
@@ -752,12 +735,7 @@ export default class extends Controller {
             params.append('apartments[' + idx + '][from]', apt.from);
             params.append('apartments[' + idx + '][end]', apt.end);
         });
-        httpRequest({
-            url: targetUrl,
-            method: 'POST',
-            data: params.toString(),
-            target: this.modalContent
-        });
+        openDialog({ url, method: 'POST', data: params.toString(), title: this.translate('nav.reservation.add') });
         return false;
     }
 
@@ -803,21 +781,8 @@ export default class extends Controller {
         return false;
     }
 
-    getReservation(url, tab, loader=true) {
-        const data = {}
-        if(tab != null) {
-            data.tab = tab;
-        }
-        
-        setModalTitle(this.translate('reservation.details'));
-        modalCenter().show();
-        httpRequest({
-            url,
-            method: 'GET',
-            data: data,
-            loader: loader,
-            target: this.modalContent,
-        });
+    getReservation(url, tab) {
+        openDialog({ url, title: this.translate('reservation.details'), data: tab != null ? { tab } : null });
     }
 
     saveEditCustomer(id, form) {

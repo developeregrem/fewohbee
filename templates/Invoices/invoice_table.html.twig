@@ -28,7 +28,6 @@
                            data-action="click->invoices#showInvoiceAction"
                            data-url="{{ path('invoices.get.invoice', {'id': invoice.id}) }}"
                            data-title="{{ title }}"
-                           data-bs-toggle="modal" data-bs-target="#modalCenter"
                            title="{{ 'button.details'|trans }}">
                             <span class="data-table-link-text">
                                 {{- invoice.number -}}
@@ -72,8 +71,7 @@
                                          data-action="click->invoices#showInvoiceAction"
                                          data-edit="true"
                                          data-url="{{ path('invoices.get.invoice', {'id': invoice.id}) }}"
-                                         data-title="{{ title }}"
-                                         data-bs-toggle="modal" data-bs-target="#modalCenter"/>
+                                         data-title="{{ title }}"/>
                         <twig:IconButton icon="file-pdf" class="export-link" target="_blank"
                                          :label="readiness and readiness.ready ? 'button.export.einvoicepdf'|trans : 'button.export.pdf'|trans"
                                          :href="path('invoices.export.pdf', {'id': invoice.id, 'template': templateId})"/>

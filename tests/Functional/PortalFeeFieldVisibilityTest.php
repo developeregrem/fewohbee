@@ -143,7 +143,7 @@ final class PortalFeeFieldVisibilityTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(
             '/settings/reservationorigin/',
-            $form->filter(sprintf('#entry-form-%d', $originId))->attr('data-success-url'),
+            $form->filter(sprintf('#entry-form-%d', $originId))->attr('data-ajax-form-success-url-value'),
         );
         $token = $form->filter('input[name="_csrf_token"]')->attr('value');
         $origin = $this->em()->find(ReservationOrigin::class, $originId);

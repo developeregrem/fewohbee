@@ -13,8 +13,7 @@
                         data-action="click->settings#openModalAction"
                         data-url="{{ path('tourist_tax_new') }}"
                         data-title="{{ 'tourist_tax.add'|trans }}"
-                        data-modal-size="lg"
-                        data-bs-toggle="modal" data-bs-target="#modalCenter"/>
+                        data-modal-size="lg"/>
     </twig:PageHeader>
     {# Below the header rather than its subtitle: a long text would push the add button onto a
        line of its own, and below lg the header shows no text #}
@@ -44,8 +43,7 @@
                                data-action="click->settings#openModalAction"
                                data-url="{{ path('tourist_tax_edit', {'id': tax.id}) }}"
                                data-title="{{ 'tourist_tax.edit'|trans }}"
-                               data-modal-size="lg"
-                               data-bs-toggle="modal" data-bs-target="#modalCenter">
+                               data-modal-size="lg">
                                 <span class="data-table-link-text">{{ tax.name }}</span>
                             </a>
                             {% if tax.appliesOnlyToAdult %}

@@ -17,8 +17,7 @@
         <twig:AddButton :label="'nav.user.add'|trans"
                         data-action="click->settings#openModalAction"
                         data-url="{{ path('users.new.user') }}"
-                        data-title="{{ 'nav.user.add'|trans }}"
-                        data-bs-toggle="modal" data-bs-target="#modalCenter"/>
+                        data-title="{{ 'nav.user.add'|trans }}"/>
     </twig:PageHeader>
 
     {# Card markup written out: the delete popover's block is not reachable inside a component #}
@@ -41,8 +40,7 @@
                             <a href="#" class="data-table-link" data-row-link-target="link"
                                data-action="click->settings#openModalAction"
                                data-url="{{ path('users.edit.user', {'id': user.id}) }}"
-                               data-title="{{ 'user.edit'|trans }}"
-                               data-bs-toggle="modal" data-bs-target="#modalCenter">
+                               data-title="{{ 'user.edit'|trans }}">
                                 <twig:Avatar :initials="user.firstname|first ~ user.lastname|first"/>
                                 <span class="data-table-link-text">
                                     {{- user.lastname }}{% if user.firstname is not empty %}, {{ user.firstname }}{% endif -%}
