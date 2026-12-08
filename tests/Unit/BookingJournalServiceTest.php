@@ -76,6 +76,35 @@ final class BookingJournalServiceTest extends TestCase
         self::assertSame(140.0, $mar->getCashEnd());
     }
 
+    // ── getRunningBalances ───────────────────────────────────────────
+
+    public function testRunningCashBalanceCarriesFromTheStartOfTheMonthAndMayGoNegative(): void
+    {
+        $batch = (new BookingBatch())->setYear(2026)->setMonth(4);
+
+        $entryRepo = $this->createStub(BookingEntryRepository::class);
+        $entryRepo->method('getCashOpeningBalance')->willReturn(50.0);
+        $entryRepo->method('getBookDeltasByEntry')->willReturn([7 => 20.0, 3 => -100.0, 9 => 40.5]);
+
+        $balances = $this->createService(entryRepo: $entryRepo)->getRunningBalances($batch, 'cashbook');
+
+        self::assertSame([7 => 70.0, 3 => -30.0, 9 => 10.5], $balances);
+    }
+
+    public function testRunningBankBalanceStartsFromTheBankOpeningBalance(): void
+    {
+        $batch = (new BookingBatch())->setYear(2026)->setMonth(4);
+
+        $entryRepo = $this->createStub(BookingEntryRepository::class);
+        $entryRepo->method('getCashOpeningBalance')->willReturn(999.0);
+        $entryRepo->method('getBankOpeningBalance')->willReturn(1000.0);
+        $entryRepo->method('getBookDeltasByEntry')->willReturn([1 => -0.1, 2 => -0.2]);
+
+        $balances = $this->createService(entryRepo: $entryRepo)->getRunningBalances($batch, 'bankbook');
+
+        self::assertSame([1 => 999.9, 2 => 999.7], $balances);
+    }
+
     public function testPopulateCashBalancesNoOpOnEmpty(): void
     {
         $entryRepo = $this->createMock(BookingEntryRepository::class);

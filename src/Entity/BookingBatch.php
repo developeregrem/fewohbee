@@ -42,7 +42,8 @@ class BookingBatch
 
     /** @var Collection<int, BookingEntry> */
     #[ORM\OneToMany(targetEntity: BookingEntry::class, mappedBy: 'bookingBatch', cascade: ['remove'])]
-    #[ORM\OrderBy(['date' => \SortDirection::Ascending, 'documentNumber' => \SortDirection::Ascending])]
+    // id last, so entries with the same date and document number keep the order of the journal list
+    #[ORM\OrderBy(['date' => \SortDirection::Ascending, 'documentNumber' => \SortDirection::Ascending, 'id' => \SortDirection::Ascending])]
     private Collection $entries;
 
     public function __construct()
