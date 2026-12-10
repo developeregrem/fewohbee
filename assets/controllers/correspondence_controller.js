@@ -41,7 +41,7 @@ export default class extends Controller {
         this.editors ??= new Map();
         this.editors.set(textarea, createSimpleHtmlEditor(container, textarea.value, {
             onUpdate: (html) => { textarea.value = html; },
-            labels: { fontFamily: textarea.dataset.fontFamilyLabel, fontSize: textarea.dataset.fontSizeLabel },
+            labels: { fontFamily: textarea.dataset.fontFamilyLabel, fontSize: textarea.dataset.fontSizeLabel, linkPrompt: textarea.dataset.linkPromptLabel },
         }));
     }
 

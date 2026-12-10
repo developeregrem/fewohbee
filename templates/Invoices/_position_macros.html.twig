@@ -4,7 +4,8 @@
     {{ value|number_format(is_decimal_place_0(value) ? 0 : 2, ',', '.') }}
 {%- endmacro %}
 
-{# A miscellaneous, apartment modifier or tourist tax position with edit and remove buttons #}
+{# A miscellaneous, apartment modifier or tourist tax position: a tap on it edits it (row-link on
+   the list), the hidden link stays for keyboards #}
 {% macro misc_item(key, position) -%}
     {% import _self as m %}
     <li class="list-group-item d-flex align-items-center gap-2">
@@ -15,7 +16,8 @@
             </div>
         </div>
         <div class="text-end text-nowrap">{{ position.price|number_format(2, ',', '.') }}</div>
-        <twig:IconButton icon="pen" :label="'button.edit'|trans" data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.miscellaneous.position', {'invoiceId': 'new', 'id': key}) }}"/>
+        <a href="#" class="visually-hidden-focusable" data-row-link-target="link"
+           data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.miscellaneous.position', {'invoiceId': 'new', 'id': key}) }}">{{ 'button.edit'|trans }}</a>
         <twig:IconButton icon="trash-alt" :label="'button.delete'|trans" class="text-danger" data-action="click->invoices#removeMiscPositionAction" data-url="{{ path('invoices.delete.miscellaneous.invoice.position') }}" data-index="{{ key }}"/>
     </li>
 {%- endmacro %}

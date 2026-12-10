@@ -34,6 +34,7 @@ window.addEventListener('message', ({ source, origin, data }) => {
 {% endset %}
 {% set iframeCode = iframeTag ~ "\n<script>" ~ (iframeScript|split("\n")|map(line => line|trim)|join(' ')|trim) ~ '</script>' %}
 <div class="container" data-controller="settings online-booking-settings booking-rules tab-persistence"
+     data-link-prompt-label="{{ 'templates.editor.link.prompt'|trans }}"
      data-booking-rules-calendar-url-value="{{ path('settings.online_booking.rule_calendar') }}">
     {% set enabled = form.vars.value.enabled %}
     <twig:PageHeader :title="'online_booking.nav.label'|trans" :back="path('settings.overview')" :backLabel="'nav.settings'|trans">

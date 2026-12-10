@@ -22,6 +22,7 @@ import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { templateAutocomplete } from '../js/template-autocomplete.js';
 import { enablePopovers } from '../js/utils.js';
+import { editLink } from '../js/editor-link.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -947,6 +948,7 @@ export default class extends Controller {
             bullets: 'i18nBullets',
             ordered: 'i18nOrdered',
             link: 'i18nLink',
+            linkPrompt: 'i18nLinkPrompt',
             table: 'i18nTable',
             image: 'i18nImage',
             imageEmailUnsupported: 'i18nImageEmailUnsupported',
@@ -1354,11 +1356,7 @@ export default class extends Controller {
         if (!this.editorInstance || this.isCodeMode()) {
             return;
         }
-        const url = window.prompt('URL');
-        if (!url) {
-            return;
-        }
-        this.editorInstance.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+        editLink(this.editorInstance, this.getToolbarI18n('linkPrompt', 'URL'));
     }
 
     addTable() {

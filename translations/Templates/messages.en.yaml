@@ -264,6 +264,7 @@ templates.editor.toolbar.underline: Underline
 templates.editor.toolbar.bullets: Bullet list
 templates.editor.toolbar.ordered: Numbered list
 templates.editor.toolbar.link: Insert link
+templates.editor.link.prompt: 'Link address (leave empty to remove the link)'
 templates.editor.toolbar.table: Insert table
 templates.editor.toolbar.image: Insert image
 templates.editor.toolbar.image_email_unsupported: Images are only supported in PDF templates

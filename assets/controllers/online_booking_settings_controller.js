@@ -64,6 +64,7 @@ export default class extends Controller {
                 onUpdate: (html) => {
                     textarea.value = html;
                 },
+                labels: { linkPrompt: this.element.dataset.linkPromptLabel },
             });
 
             this.htmlEditors.push({ textarea, editorWrapper, editorContainer, editorHandle });

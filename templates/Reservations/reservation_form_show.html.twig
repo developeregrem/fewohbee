@@ -16,7 +16,9 @@
     {% if is_granted('ROLE_RESERVATIONS') %}
     {% set reservation = attribute(reservations, 0) %}
     {% set hasBooker = reservation.booker is not null %}
-    <div class="modal-footer">
+    {# Starts on the left: if a large font still breaks the row, the delete button (ms-auto) goes
+       alone to the right of the second row, the others stay where they were #}
+    <div class="modal-footer justify-content-start">
         {% if is_granted('ROLE_INVOICES') %}
         <div class="btn-group dropup">
             <button class="btn btn-secondary dropdown-toggle"
@@ -63,9 +65,9 @@
                 'data-title': (confirmationSendsImmediately|default(false) ? 'reservation.details' : 'reservation.confirmation.title')|trans,
             } %}
             {% if confirmationEmails|length > 1 %}
-                <div class="dropup me-auto">
+                <div class="dropup me-3">
                     <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="fas fa-paper-plane me-1"></i> {{ 'reservation.confirmation.button'|trans }}
+                        <i class="fas fa-paper-plane me-1 d-none d-sm-inline-block"></i> {{ 'reservation.confirmation.button'|trans }}
                     </button>
                     <ul class="dropdown-menu">
                         {% for email in confirmationEmails %}
@@ -75,20 +77,23 @@
                     </ul>
                 </div>
             {% else %}
-                <button type="button" class="btn btn-secondary me-auto"{% if not hasBooker %} disabled{% endif %}
+                <button type="button" class="btn btn-secondary me-3"{% if not hasBooker %} disabled{% endif %}
                         {% for name, value in confirmationButton %} {{ name }}="{{ value }}"{% endfor %}>
-                    <i class="fas fa-paper-plane me-1"></i> {{ 'reservation.confirmation.button'|trans }}
+                    <i class="fas fa-paper-plane me-1 d-none d-sm-inline-block"></i> {{ 'reservation.confirmation.button'|trans }}
                 </button>
             {% endif %}
         {% endif %}
-        {# Confirmed in a popover; reservation-dialog closes the dialog, the plan reloads its table #}
+        {# Confirmed in a popover; reservation-dialog closes the dialog, the plan reloads its table.
+           On phones only its icon (and the confirmation without its own), so that the footer stays
+           one row; me-3 above keeps it at a distance when the row is full. #}
         <button type="button" class="btn btn-outline-danger ms-auto"
+                aria-label="{{ 'button.delete'|trans }}"
                 data-reservation-delete
                 data-popover="delete"
                 data-bs-placement="top"
                 data-title="{{ 'reservation.delete.ask'|trans }}"
                 data-bs-content="{{ reservationMacros.delete_popover_form(path('reservations.dodelete.reservation'), {'id': reservation.id, '_csrf_token': token}, 'button.delete'|trans)|e('html_attr') }}">
-            <i class="fas fa-trash-alt me-1"></i> {{ 'button.delete'|trans }}
+            <i class="fas fa-trash-alt" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">{{ 'button.delete'|trans }}</span>
         </button>
         {# Phones close the full screen dialog with the X in its header #}
         <button type="button" class="btn btn-secondary d-none d-lg-inline-block" data-bs-dismiss="modal">{{ 'button.cancel'|trans }}</button>

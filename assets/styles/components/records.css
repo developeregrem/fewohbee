@@ -127,6 +127,15 @@
     cursor: pointer;
 }
 
+/* The same for the items of a list group, which have no table-hover */
+.list-group[data-controller~="row-link"] > .list-group-item:has([data-row-link-target~="link"]) {
+    cursor: pointer;
+}
+
+.list-group[data-controller~="row-link"] > .list-group-item:has([data-row-link-target~="link"]):hover {
+    background-color: var(--bs-list-group-action-hover-bg);
+}
+
 .data-table-actions {
     width: 1%;
     white-space: nowrap;

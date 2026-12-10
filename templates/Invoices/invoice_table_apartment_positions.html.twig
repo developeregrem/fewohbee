@@ -1,5 +1,6 @@
 {% import 'Invoices/_position_macros.html.twig' as positionMacros %}
-<ul class="list-group">
+{# In edit mode a tap on a position edits it (row-link), the hidden link stays for keyboards #}
+<ul class="list-group"{% if mode is defined and mode == 'edit' %} data-controller="row-link" data-action="click->row-link#open"{% endif %}>
     {% for key, position in positionsAppartment %}
         <li class="list-group-item d-flex align-items-center gap-2">
             <div class="me-auto text-break">
@@ -13,7 +14,8 @@
             </div>
             <div class="text-end text-nowrap">{{ position.price|number_format(2, ',', '.') }}</div>
             {% if mode is defined and mode == 'edit' %}
-                <twig:IconButton icon="pen" :label="'button.edit'|trans" data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.apartment.position', {'invoiceId': 'new', 'id': key}) }}"/>
+                <a href="#" class="visually-hidden-focusable" data-row-link-target="link"
+                   data-action="click->invoices#openModalAction" data-url="{{ path('invoices.edit.apartment.position', {'invoiceId': 'new', 'id': key}) }}">{{ 'button.edit'|trans }}</a>
                 <twig:IconButton icon="trash-alt" :label="'button.delete'|trans" class="text-danger" data-action="click->invoices#removeApartmentPositionAction" data-url="{{ path('invoices.delete.appartment.invoice.position') }}" data-index="{{ key }}"/>
             {% endif %}
         </li>

@@ -37,6 +37,11 @@ export const barOf = (id) => `.table-reservation [data-reservation-id="${id}"]`;
 
 /** Opens a reservation of the plan in its dialog */
 export async function openReservation(page, id) {
+    // The summary of a bar stays while the mouse rests on it (e.g. where the last delete was
+    // confirmed) and can cover the bar to open: the mouse moves off the plan first
+    await page.mouse('mouseMoved', 0, 0);
+    await page.waitFor('() => !document.querySelector(".popover.reservation-bar-popover")',
+        { message: 'a summary of the plan stays open' });
     await page.click(barOf(id));
     await waitForDialog(page);
     await detailsReady(page);

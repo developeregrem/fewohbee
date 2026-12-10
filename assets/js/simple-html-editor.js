@@ -12,6 +12,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, FontFamily, FontSize } from '@tiptap/extension-text-style';
 import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
 import { Extension } from '@tiptap/core';
+import { editLink } from './editor-link.js';
 
 const optionalAttribute = (attributeName, htmlAttribute = attributeName) => ({
     default: null,
@@ -60,12 +61,7 @@ const TOOLBAR_BUTTONS = [
     { sep: true },
     { command: 'bulletList', icon: 'fas fa-list-ul', action: (ed) => ed.chain().focus().toggleBulletList().run(), isActive: (ed) => ed.isActive('bulletList') },
     { command: 'orderedList', icon: 'fas fa-list-ol', action: (ed) => ed.chain().focus().toggleOrderedList().run(), isActive: (ed) => ed.isActive('orderedList') },
-    { command: 'link', icon: 'fas fa-link', action: (ed) => {
-        const url = prompt('URL:');
-        if (url) {
-            ed.chain().focus().setLink({ href: url }).run();
-        }
-    }, isActive: (ed) => ed.isActive('link') },
+    { command: 'link', icon: 'fas fa-link', action: (ed, labels) => editLink(ed, labels.linkPrompt), isActive: (ed) => ed.isActive('link') },
 ];
 
 function base64Encode(input) {
@@ -115,12 +111,14 @@ function decodeStyleBlocksFromVisual(content) {
  * @param {Object} [options] - Optional settings
  * @param {HTMLElement} [options.toolbarContainer] - Where to render the toolbar (defaults to before editorContainer)
  * @param {Function} [options.onUpdate] - Called with HTML string on every change
+ * @param {Object} [options.labels] - Translated texts: fontFamily, fontSize, linkPrompt
  * @returns {{ editor: Editor, getHTML: () => string, destroy: () => void }}
  */
 export function createSimpleHtmlEditor(editorContainer, initialContent, options = {}) {
     const labels = {
         fontFamily: options?.labels?.fontFamily || 'Font',
         fontSize: options?.labels?.fontSize || 'Size',
+        linkPrompt: options?.labels?.linkPrompt || 'URL',
     };
 
     const editor = new Editor({
@@ -222,7 +220,7 @@ export function createSimpleHtmlEditor(editorContainer, initialContent, options 
         button.className = 'btn btn-secondary btn-sm';
         button.style.lineHeight = '1';
         button.innerHTML = `<i class="${btn.icon}" aria-hidden="true"></i>`;
-        button.addEventListener('click', () => btn.action(editor));
+        button.addEventListener('click', () => btn.action(editor, labels));
         toolbar.appendChild(button);
     });
 

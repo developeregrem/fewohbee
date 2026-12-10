@@ -1,4 +1,5 @@
-<div class="row">
+{# mb-3 as the rows of the form theme below #}
+<div class="row mb-3">
     <label for="pricecategory"
            class="col-sm-4 col-form-label text-sm-end">{{ 'invoice.appartment.position.pricecategory'|trans }}</label>
 
@@ -16,7 +17,7 @@
     </div>
 </div>
 <input type="hidden" id="packagePriceId" name="packagePriceId" value="">
-<div id="package-info" class="alert alert-info mt-2 d-none" role="alert">
+<div id="package-info" class="alert alert-info d-none" role="alert">
     <small>{{ 'invoice.misc.package.hint'|trans }}</small>
 </div>
 {# a flat price is billed once: quantity locked to 1, hint visible (toggled by invoices#flatPriceTogglePerRoomAction) #}

@@ -230,6 +230,7 @@ templates.editor.toolbar.underline: Unterstreichen
 templates.editor.toolbar.bullets: Aufzählung
 templates.editor.toolbar.ordered: 'Nummerierte Liste'
 templates.editor.toolbar.link: 'Link einfügen'
+templates.editor.link.prompt: 'Adresse des Links (leer lassen, um den Link zu entfernen)'
 templates.editor.toolbar.table: 'Tabelle einfügen'
 templates.editor.toolbar.image: 'Bild einfügen'
 templates.editor.toolbar.image_email_unsupported: 'Bilder werden nur in PDF-Vorlagen unterstützt'

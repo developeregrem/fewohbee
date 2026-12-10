@@ -71,6 +71,49 @@ uiTest('an e-mail is written from a template, sent, read and deleted again', pag
     });
 });
 
+uiTest('a link in the text is inserted, changed and taken away again with its button', page, async (page) => {
+    await withReservation(page, {}, async ({ id }) => {
+        await openReservation(page, id);
+        await newDocument(page);
+        await pickTemplate(page, emailTemplate);
+        const text = '#template-form .ProseMirror';
+        const linkButton = '#template-form button:has(> .fa-link)';
+        const html = () => page.evaluate(() => document.querySelector('#template-form textarea[name="msg"]').value);
+        // The address asked for is answered here; what the question offered is kept
+        const answer = (value) => page.evaluate((v) => {
+            window.prompt = (question, offered) => {
+                window.offered = offered;
+                return v;
+            };
+        }, value);
+
+        // Without a selection the address goes in as linked text
+        await page.click(`${text} p`);
+        await answer('https://example.com/a');
+        await page.click(linkButton);
+        await page.waitFor(`${text} a[href="https://example.com/a"]`);
+        assert.equal(await page.evaluate(() => window.offered), '');
+
+        // The cursor in the link: its address is offered, and changed for the whole link
+        await page.click(`${text} a[href="https://example.com/a"]`);
+        await answer('https://example.com/b');
+        await page.click(linkButton);
+        await page.waitFor(`${text} a[href="https://example.com/b"]`);
+        assert.equal(await page.evaluate(() => window.offered), 'https://example.com/a');
+        assert.equal(await page.count(`${text} a`), 1);
+        assert.match(await html(), /<a [^>]*href="https:\/\/example\.com\/b"[^>]*>https:\/\/example\.com\/a<\/a>/);
+
+        // Emptied, the link goes and its text stays
+        await page.click(`${text} a`);
+        await answer('');
+        await page.click(linkButton);
+        await page.waitFor(`() => !document.querySelector('${text} a')`);
+        assert.ok((await html()).includes('https://example.com/a'), 'the text of the link went too');
+
+        await closeDialog(page);
+    });
+});
+
 uiTest('a PDF is saved from a template, downloaded and deleted again', page, async (page) => {
     await withReservation(page, {}, async ({ id }) => {
         await openReservation(page, id);

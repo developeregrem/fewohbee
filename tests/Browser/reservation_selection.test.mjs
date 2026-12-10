@@ -48,7 +48,7 @@ uiTest('a document is for further reservations found by period and by guest, and
     });
 });
 
-uiTest('an invoice started in the details takes a further reservation, and its positions lead back', page, async (page) => {
+uiTest('an invoice started in the details takes a further reservation, its positions open on a tap and lead back', page, async (page) => {
     await withReservation(page, {}, async (first) => {
         await withReservation(page, {}, async (second) => {
             await openReservation(page, first.id);
@@ -69,6 +69,15 @@ uiTest('an invoice started in the details takes a further reservation, and its p
 
             // The positions, and back to the reservations picked
             await page.click('#modal-content-ajax .modal-footer [data-url$="/invoices/create/positions/create"]');
+            await page.waitFor('#modal-content-ajax .modal-footer [data-url$="/invoices/select/reservation"]');
+            await contentReady(page);
+            // A position opens on a tap on its row, without a pen of its own
+            const position = '#modal-content-ajax .list-group-item:has([data-url*="/edit/position/apartment/"])';
+            assert.equal(await page.count(`${position} .fa-pen`), 0);
+            await page.click(`${position} .me-auto`);
+            await page.waitFor('#edit-apartment-position');
+            await contentReady(page);
+            await page.click('#edit-apartment-position .modal-footer [data-url$="/invoices/create/positions/create"]');
             await page.waitFor('#modal-content-ajax .modal-footer [data-url$="/invoices/select/reservation"]');
             await contentReady(page);
             await page.click('#modal-content-ajax .modal-footer [data-url$="/invoices/select/reservation"]');
