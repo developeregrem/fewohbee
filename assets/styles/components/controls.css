@@ -225,6 +225,13 @@ details[open] > summary > .fhb-details-chevron {
     display: none;
 }
 
+/* Pages of a list without a footer (the guest search and the conflicts in dialogs): apart from
+   the list and centred, as in a footer (records.css, where the footer sets the spacing) */
+.pagination-compact {
+    justify-content: center;
+    margin-top: .75rem;
+}
+
 @media (max-width: 767.98px) {
     .pagination.pagination-compact {
         flex-wrap: nowrap;
