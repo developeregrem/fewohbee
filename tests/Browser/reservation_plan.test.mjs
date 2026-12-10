@@ -294,6 +294,40 @@ uiTest('in the annual calendar dragging over free days selects them for the room
     }
 });
 
+uiTest('the setting "calendar week" shows or hides the weeks of the annual calendar too', page, async (page) => {
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`${baseUrl}/reservation/view/yearly`);
+    try {
+        const weeks = '#calendar .month-week';
+        const shownWeeks = () => page.evaluate((selector) => [...document.querySelectorAll(selector)].filter((cell) => cell.getClientRects().length > 0).length, weeks);
+        // A line of a month without any stay: its height is the day's own, not the week's
+        const lineHeight = () => page.evaluate(() => [...document.querySelectorAll('#calendar tbody tr')]
+            .find((row) => !row.querySelector('.reservation-yearly'))?.getBoundingClientRect().height);
+        await page.waitFor(weeks);
+        assert.ok(await shownWeeks() > 0, 'no weeks shown by default');
+        const height = await lineHeight();
+
+        // Switched off by its label in the settings
+        await page.click('.reservations-toolbar-icons [data-bs-target="#settingsModal"]');
+        await page.waitFor('#settingsModal.show');
+        await page.waitFor(() => getComputedStyle(document.getElementById('settingsModal')).opacity === '1');
+        await page.click('label[for="show-week"]');
+        assert.equal(await page.evaluate(() => document.getElementById('show-month').checked), true, 'the label switched the month');
+        await page.waitFor(`() => [...document.querySelectorAll('${weeks}')].every((cell) => cell.getClientRects().length === 0)`,
+            { message: 'the weeks stay' });
+        assert.ok(Math.abs((await lineHeight()) - height) < 2, 'the lines of a month changed their height');
+        await page.press('Escape');
+
+        // Kept on the next visit
+        await page.goto(`${baseUrl}/reservation/view/yearly`);
+        await page.waitFor('#calendar.calendar-weeks-hidden');
+        assert.equal(await shownWeeks(), 0, 'the weeks are back');
+    } finally {
+        await page.goto(`${baseUrl}/reservation/view/table`);
+        await page.evaluate(() => localStorage.clear());
+    }
+});
+
 uiTest('in the annual calendar a stay opens on its arrival day too, whose free half selects the day', page, async (page) => {
     await page.goto(`${baseUrl}/reservation/view/yearly`);
     try {

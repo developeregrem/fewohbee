@@ -48,6 +48,8 @@ export default class extends Controller {
             }
             return;
         }
+        // At once, before the settings have loaded: the annual calendar comes with its page
+        this.showWeeksInYear();
         this.modalContent = document.getElementById('modal-content-ajax');
         this.tableContainer = tablePreview;
         this.tableFilter = document.getElementById('table-filter');
@@ -461,9 +463,15 @@ export default class extends Controller {
         });
     }
 
+    /** The annual calendar shows the week before each line of a month as the table its row */
+    showWeeksInYear() {
+        document.getElementById('calendar')?.classList.toggle('calendar-weeks-hidden', getLocalStorageItem('reservation-settings-show-week') === 'false');
+    }
+
     toggleDisplayTableRows() {
         this.toggleRow('reservation-table-header-month', getLocalStorageItem('reservation-settings-show-month'));
         this.toggleRow('reservation-table-header-week', getLocalStorageItem('reservation-settings-show-week'));
+        this.showWeeksInYear();
         const showWeekday = getLocalStorageItem('reservation-settings-show-weekday');
         this.toggleRow('reservation-table-header-weekday', showWeekday);
 

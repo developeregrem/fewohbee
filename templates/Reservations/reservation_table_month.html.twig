@@ -3,6 +3,8 @@
 
 {# this is a dummy date where the first of month is monday which is used for the table header #}
 {% set dummyDate = date('2021-11-01 UTC') %}
+{# The week before each line; hidden with the plan's setting "calendar week" (.month-week,
+   reservations_controller.js) #}
 {% set showCalenderWeek = true %}
 {% set daysInMonth = startDate|date('t') %}
 {% set reservations = get_reservations_for_period(startDate.timestamp, daysInMonth-1, apartment) %}
@@ -24,7 +26,7 @@
     <tr>    
     {# placeholder for calendarweek #}
     {% if showCalenderWeek %}
-        <th class="text-center text-muted"><small>W</small></th>
+        <th class="text-center text-muted month-week"><small>W</small></th>
     {% endif %}
     {# print week days #}
     {% for i in 0..6 %}         
@@ -51,7 +53,7 @@
     {% if weekDayStart != 1 %}
         <tr>
         {% if showCalenderWeek %}
-            <td class="text-center text-muted"><small>{{ tmpDate|date('W') }}</small></td>
+            <td class="text-center text-muted month-week"><small>{{ tmpDate|date('W') }}</small></td>
         {% endif %}
     {% endif %}
 
@@ -72,7 +74,7 @@
         {% if tmpDate|date('w') == 1 %}
             <tr>
             {% if showCalenderWeek %}
-                <td class="text-center text-muted"><small>{{ tmpDate|date('W') }}</small></td>
+                <td class="text-center text-muted month-week"><small>{{ tmpDate|date('W') }}</small></td>
             {% endif %}
         {% endif %}  
             
