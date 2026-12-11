@@ -133,6 +133,8 @@ final class RoleAccessTest extends WebTestCase
     private function authorizedRoutes(): iterable
     {
         yield 'reservations read only' => ['ROLE_RESERVATIONS_RO', '/reservation/'];
+        yield 'reservations via role hierarchy' => ['ROLE_RESERVATIONS', '/reservation/'];
+        yield 'reservation correspondence' => ['ROLE_RESERVATIONS', '/correspondence/get/reservations'];
         yield 'housekeeping' => ['ROLE_OPERATIONS', '/operations/housekeeping'];
         yield 'frontdesk' => ['ROLE_OPERATIONS', '/operations/frontdesk'];
         yield 'operations reports' => ['ROLE_OPERATIONS', '/operations/reports'];
@@ -150,6 +152,7 @@ final class RoleAccessTest extends WebTestCase
     private function unauthorizedRoutes(): iterable
     {
         yield 'invoices user on reservations' => ['ROLE_INVOICES', '/reservation/'];
+        yield 'reservations ro user on correspondence' => ['ROLE_RESERVATIONS_RO', '/correspondence/get/reservations'];
         yield 'reservations ro user on invoices' => ['ROLE_RESERVATIONS_RO', '/invoices/'];
         yield 'customers user on journal' => ['ROLE_CUSTOMERS', '/journal'];
         yield 'cashjournal user on customers' => ['ROLE_CASHJOURNAL', '/customers/'];

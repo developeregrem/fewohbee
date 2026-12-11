@@ -621,7 +621,7 @@ class PriceService implements ResetInterface
         } // else use prices from method param
 
         $result = [];
-        $curDate = clone $reservation->getStartDate();
+        $curDate = $reservation->getStartDate();
         for ($i = 0; $i <= $days; ++$i) {
             $result[$i] = null;
             $curDate = $curDate->add(new \DateInterval('P'.(0 === $i ? 0 : 1).'D'));
@@ -805,9 +805,9 @@ class PriceService implements ResetInterface
         $categories = $this->guestCategories();
 
         $result = [];
-        $curDate = clone $reservation->getStartDate();
+        $curDate = $reservation->getStartDate();
         for ($i = 0; $i < $days; ++$i) {
-            $night = (clone $curDate)->add(new \DateInterval('P'.$i.'D'));
+            $night = $curDate->add(new \DateInterval('P'.$i.'D'));
             $rate = $rates[$i] ?? null;
             $price = $rate?->price;
             $breakdown = new PriceBreakdown($night, $price, $rate);
@@ -1152,7 +1152,7 @@ class PriceService implements ResetInterface
         return false;
     }
 
-    private function isWeekDayMatch(Price $price, \DateTime $curr): bool
+    private function isWeekDayMatch(Price $price, \DateTimeInterface $curr): bool
     {
         return $price->coversWeekday($curr);
     }

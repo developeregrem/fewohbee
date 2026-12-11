@@ -167,27 +167,27 @@ class AppSettings
     #[ORM\JoinTable(name: 'app_settings_confirmation_attachments')]
     #[ORM\JoinColumn(name: 'app_settings_id', onDelete: 'CASCADE')]
     #[ORM\InverseJoinColumn(name: 'template_id', onDelete: 'CASCADE')]
-    #[ORM\OrderBy(['name' => 'ASC'])]
+    #[ORM\OrderBy(['name' => \SortDirection::Ascending])]
     private Collection $confirmationAttachments;
 
     /** Whether the confirmation button sends the mail right away instead of opening it for editing. */
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     private bool $confirmationSendImmediately = false;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private \DateTime $updatedAt;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private \DateTimeImmutable $updatedAt;
 
     public function __construct()
     {
         $this->confirmationAttachments = new ArrayCollection();
-        $this->updatedAt = new \DateTime('now');
+        $this->updatedAt = new \DateTimeImmutable('now');
     }
 
     #[ORM\PrePersist]
     #[ORM\PreUpdate]
     public function touch(): void
     {
-        $this->updatedAt = new \DateTime('now');
+        $this->updatedAt = new \DateTimeImmutable('now');
     }
 
     public function getId(): ?int
@@ -553,14 +553,14 @@ class AppSettings
         return $this;
     }
 
-    public function getUpdatedAt(): \DateTime
+    public function getUpdatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
     }
 
-    public function setUpdatedAt(\DateTime $updatedAt): self
+    public function setUpdatedAt(\DateTimeInterface $updatedAt): self
     {
-        $this->updatedAt = $updatedAt;
+        $this->updatedAt = $updatedAt instanceof \DateTimeImmutable ? $updatedAt : \DateTimeImmutable::createFromInterface($updatedAt);
 
         return $this;
     }

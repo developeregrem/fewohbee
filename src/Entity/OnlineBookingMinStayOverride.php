@@ -21,11 +21,11 @@ class OnlineBookingMinStayOverride
     #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
     private ?RoomCategory $roomCategory = null;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE)]
-    private ?\DateTime $startDate = null;
+    #[ORM\Column(type: Types::DATE_IMMUTABLE)]
+    private ?\DateTimeImmutable $startDate = null;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE)]
-    private ?\DateTime $endDate = null;
+    #[ORM\Column(type: Types::DATE_IMMUTABLE)]
+    private ?\DateTimeImmutable $endDate = null;
 
     #[ORM\Column(type: Types::SMALLINT)]
     private ?int $minNights = null;
@@ -47,26 +47,26 @@ class OnlineBookingMinStayOverride
         return $this;
     }
 
-    public function getStartDate(): ?\DateTime
+    public function getStartDate(): ?\DateTimeImmutable
     {
         return $this->startDate;
     }
 
-    public function setStartDate(?\DateTime $startDate): self
+    public function setStartDate(?\DateTimeInterface $startDate): self
     {
-        $this->startDate = $startDate;
+        $this->startDate = null === $startDate || $startDate instanceof \DateTimeImmutable ? $startDate : \DateTimeImmutable::createFromInterface($startDate);
 
         return $this;
     }
 
-    public function getEndDate(): ?\DateTime
+    public function getEndDate(): ?\DateTimeImmutable
     {
         return $this->endDate;
     }
 
-    public function setEndDate(?\DateTime $endDate): self
+    public function setEndDate(?\DateTimeInterface $endDate): self
     {
-        $this->endDate = $endDate;
+        $this->endDate = null === $endDate || $endDate instanceof \DateTimeImmutable ? $endDate : \DateTimeImmutable::createFromInterface($endDate);
 
         return $this;
     }

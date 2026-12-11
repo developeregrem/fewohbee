@@ -451,7 +451,7 @@ final class CreatePercentageEntryActionTest extends TestCase
 
         $invoice = $this->createStub(Invoice::class);
         $invoice->method('getNumber')->willReturn('17730');
-        $invoice->method('getDate')->willReturn(new \DateTime('2026-06-26'));
+        $invoice->method('getDate')->willReturn(new \DateTimeImmutable('2026-06-26'));
         $invoice->method('getPositions')->willReturn($positions);
 
         return $invoice;
@@ -489,7 +489,7 @@ final class CreatePercentageEntryActionTest extends TestCase
     {
         $invoice = $this->createStub(Invoice::class);
         $invoice->method('getNumber')->willReturn($number);
-        $invoice->method('getDate')->willReturn(new \DateTime('2026-06-26'));
+        $invoice->method('getDate')->willReturn(new \DateTimeImmutable('2026-06-26'));
 
         return $invoice;
     }
@@ -513,7 +513,7 @@ final class CreatePercentageEntryActionTest extends TestCase
     {
         $invoice = $this->createStub(Invoice::class);
         $invoice->method('getNumber')->willReturn('17730');
-        $invoice->method('getDate')->willReturn(new \DateTime('2026-06-26'));
+        $invoice->method('getDate')->willReturn(new \DateTimeImmutable('2026-06-26'));
         $invoice->method('getReservations')->willReturn(new ArrayCollection($reservations));
 
         return $invoice;

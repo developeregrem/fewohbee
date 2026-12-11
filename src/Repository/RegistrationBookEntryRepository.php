@@ -64,7 +64,7 @@ class RegistrationBookEntryRepository extends EntityRepository
             ->from('App\Entity\Reservation', 'r')
             ->where('r.endDate >= :start AND r.endDate <= :end')
             ->andWhere("r.id NOT IN(SELECT r2.id FROM App\Entity\RegistrationBookEntry rb "
-                    ."LEFT JOIN App\Entity\Reservation r2 WITH r2.id=rb.reservation "
+                    ."LEFT JOIN App\Entity\Reservation r2 ON r2.id=rb.reservation "
                     .'WHERE r2.endDate >= :start AND r2.endDate <= :end)')
             ->setParameter('start', $start->format('Y-m-d'))
             ->setParameter('end', $end->format('Y-m-d'))

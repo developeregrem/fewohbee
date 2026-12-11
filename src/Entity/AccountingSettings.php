@@ -63,19 +63,19 @@ class AccountingSettings
     #[Assert\Length(max: 60)]
     private ?string $miscPositionLabel = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private \DateTime $updatedAt;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private \DateTimeImmutable $updatedAt;
 
     public function __construct()
     {
-        $this->updatedAt = new \DateTime('now');
+        $this->updatedAt = new \DateTimeImmutable('now');
     }
 
     #[ORM\PrePersist]
     #[ORM\PreUpdate]
     public function touch(): void
     {
-        $this->updatedAt = new \DateTime('now');
+        $this->updatedAt = new \DateTimeImmutable('now');
     }
 
     public function getId(): ?int
@@ -155,7 +155,7 @@ class AccountingSettings
         return $this;
     }
 
-    public function getUpdatedAt(): \DateTime
+    public function getUpdatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
     }

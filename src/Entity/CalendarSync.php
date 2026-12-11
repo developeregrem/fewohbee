@@ -26,8 +26,8 @@ class CalendarSync
     /** @var Collection<int, ReservationStatus> */
     #[ORM\ManyToMany(targetEntity: ReservationStatus::class, inversedBy: 'calendarSyncs', cascade: ['persist'])]
     private Collection $reservationStatus;
-    #[ORM\Column(type: 'datetime', nullable: true)]
-    private ?\DateTimeInterface $lastExport = null;
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $lastExport = null;
     #[ORM\OneToOne(targetEntity: Appartment::class, inversedBy: 'calendarSync', cascade: ['persist'])]
     #[ORM\JoinColumn(nullable: false)]
     private ?Appartment $apartment = null;
@@ -100,14 +100,14 @@ class CalendarSync
         return $this;
     }
 
-    public function getLastExport(): ?\DateTimeInterface
+    public function getLastExport(): ?\DateTimeImmutable
     {
         return $this->lastExport;
     }
 
     public function setLastExport(?\DateTimeInterface $lastExport): self
     {
-        $this->lastExport = $lastExport;
+        $this->lastExport = null === $lastExport || $lastExport instanceof \DateTimeImmutable ? $lastExport : \DateTimeImmutable::createFromInterface($lastExport);
 
         return $this;
     }

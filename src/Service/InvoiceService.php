@@ -92,7 +92,7 @@ class InvoiceService
      *
      * @param Invoice $invoice
      *
-     * @return list<array{startDate: \DateTime, endDate: \DateTime}>
+     * @return list<array{startDate: \DateTimeImmutable, endDate: \DateTimeImmutable}>
      */
     public function getUniqueReservationPeriods($invoice)
     {
@@ -190,7 +190,7 @@ class InvoiceService
      *     netto: float,
      *     bruttoFormated: string,
      *     nettoFormated: string,
-     *     periods: list<array{startDate: \DateTime, endDate: \DateTime}>,
+     *     periods: list<array{startDate: \DateTimeImmutable, endDate: \DateTimeImmutable}>,
      *     numbers: list<array{number: int|string|null}>,
      *     appartmentTotal: string,
      *     miscTotal: string,
@@ -512,9 +512,9 @@ class InvoiceService
         $days = $this->getDateDiff($reservation->getStartDate(), $reservation->getEndDate());
 
         $positions = [];
-        $curDate = clone $reservation->getStartDate();
+        $curDate = $reservation->getStartDate();
         $lastRate = $rates[0] ?? null;
-        $start = clone $reservation->getStartDate();
+        $start = $reservation->getStartDate();
 
         for ($i = 0; $i <= $days; ++$i) {
             // here we need to ignore the price of the last day because it's not the valid price e.g. booked from 01.01 - 02.01 we need to use the price for 01.01.
@@ -525,11 +525,11 @@ class InvoiceService
                 $rate = $lastRate;
             }
 
-            $curDate = (clone $curDate)->add(new \DateInterval('P'.(0 === $i ? 0 : 1).'D'));
+            $curDate = $curDate->add(new \DateInterval('P'.(0 === $i ? 0 : 1).'D'));
             if (null !== $rate && null !== $lastRate && ($lastRate->positionKey() !== $rate->positionKey() || $i == $days)) {
                 $positions[] = $this->makeAparmtentPosition($start, $curDate, $reservation, $lastRate);
 
-                $start = clone $curDate;
+                $start = $curDate;
             }
             $lastRate = $rate;
         }    // loop must run one more time to add the position for the last day of stay
@@ -1275,7 +1275,7 @@ class InvoiceService
     /**
      * Creates a new InvoicePosition object based on the input.
      */
-    private function makeAparmtentPosition(\DateTime $start, \DateTime $end, Reservation $reservation, NightRate $rate): InvoiceAppartment
+    private function makeAparmtentPosition(\DateTimeInterface $start, \DateTimeInterface $end, Reservation $reservation, NightRate $rate): InvoiceAppartment
     {
         $price = $rate->price;
         $positionAppartment = new InvoiceAppartment();
@@ -1394,7 +1394,7 @@ class InvoiceService
     /**
      * Helper function to get number of days between two dates.
      */
-    private function getDateDiff(\DateTime $start, \DateTime $end): int
+    private function getDateDiff(\DateTimeInterface $start, \DateTimeInterface $end): int
     {
         $interval = date_diff($start, $end);
 

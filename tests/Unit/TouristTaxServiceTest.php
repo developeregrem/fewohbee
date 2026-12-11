@@ -256,8 +256,8 @@ final class TouristTaxServiceTest extends TestCase
         self::assertSame($expectedNights, $rows[0]->nights);
         self::assertSame(6.0 * $expectedNights, $rows[0]->total());
         self::assertEquals($rows, $service->calculateForReservation($reservation));
-        self::assertSame($start, $reservation->getStartDate());
-        self::assertSame($end, $reservation->getEndDate());
+        self::assertEquals(\DateTimeImmutable::createFromInterface($start), $reservation->getStartDate());
+        self::assertEquals(\DateTimeImmutable::createFromInterface($end), $reservation->getEndDate());
         self::assertSame($originalStart, $start->format('Y-m-d H:i:s.u e P'));
         self::assertSame($originalEnd, $end->format('Y-m-d H:i:s.u e P'));
     }

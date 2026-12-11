@@ -22,6 +22,8 @@ final class InvoiceCollectionHydrationTest extends KernelTestCase
         $invoice = $em->find(Invoice::class, $id);
         self::assertInstanceOf(Invoice::class, $invoice);
 
+        self::assertInstanceOf(\DateTimeImmutable::class, $invoice->getDate());
+
         $collections = [$invoice->getAppartments(), $invoice->getPositions(), $invoice->getReservations()];
         foreach ($collections as $collection) {
             self::assertInstanceOf(PersistentCollection::class, $collection);
@@ -40,6 +42,8 @@ final class InvoiceCollectionHydrationTest extends KernelTestCase
         }
         foreach ($invoice->getAppartments() as $apartment) {
             self::assertSame($invoice, $apartment->getInvoice());
+            self::assertInstanceOf(\DateTimeImmutable::class, $apartment->getStartDate());
+            self::assertInstanceOf(\DateTimeImmutable::class, $apartment->getEndDate());
         }
         foreach ($invoice->getPositions() as $position) {
             self::assertSame($invoice, $position->getInvoice());

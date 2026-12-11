@@ -21,8 +21,9 @@ class Invoice
     private ?int $id = null;
     #[ORM\Column(type: 'string', length: 45)]
     private ?string $number = null;
-    #[ORM\Column(type: 'date')]
-    private ?\DateTime $date = null;
+    /** @var \DateTimeImmutable|null */
+    #[ORM\Column(type: 'date_immutable')]
+    private ?\DateTimeInterface $date = null;
     #[ORM\Column(type: 'string', length: 20, nullable: true)]
     private ?string $salutation = null;
     #[ORM\Column(type: 'string', length: 45, nullable: true)]
@@ -114,6 +115,14 @@ class Invoice
         $this->status = 1; // not payed yet
     }
 
+    /** Normalize mutable dates stored by older versions in the session. */
+    public function __wakeup(): void
+    {
+        if ($this->date instanceof \DateTime) {
+            $this->date = \DateTimeImmutable::createFromMutable($this->date);
+        }
+    }
+
     public function getId(): ?int
     {
         return $this->id;
@@ -125,7 +134,7 @@ class Invoice
     }
 
     /** @throws \TypeError Until the draft has an invoice date. */
-    public function getDate(): \DateTime
+    public function getDate(): \DateTimeImmutable
     {
         return $this->date;
     }
@@ -223,9 +232,9 @@ class Invoice
         $this->subsidiary = $subsidiary;
     }
 
-    public function setDate(\DateTime $date): void
+    public function setDate(\DateTimeInterface $date): void
     {
-        $this->date = $date;
+        $this->date = $date instanceof \DateTimeImmutable ? $date : \DateTimeImmutable::createFromInterface($date);
     }
 
     public function setSalutation(?string $salutation): void
@@ -472,7 +481,7 @@ class Invoice
             return null;
         }
 
-        return \DateTimeImmutable::createFromInterface($this->date)->setTime(0, 0)->modify('+'.$days.' days');
+        return $this->date->setTime(0, 0)->modify('+'.$days.' days');
     }
 
     /**
@@ -487,7 +496,7 @@ class Invoice
     {
         $first = null;
         foreach ($apartments as $apartment) {
-            $start = \DateTimeImmutable::createFromInterface($apartment->getStartDate())->setTime(0, 0);
+            $start = $apartment->getStartDate()->setTime(0, 0);
             if (null === $first || $start < $first) {
                 $first = $start;
             }
@@ -508,7 +517,7 @@ class Invoice
     {
         $last = null;
         foreach ($apartments as $apartment) {
-            $end = \DateTimeImmutable::createFromInterface($apartment->getEndDate())->setTime(0, 0);
+            $end = $apartment->getEndDate()->setTime(0, 0);
             if (null === $last || $end > $last) {
                 $last = $end;
             }

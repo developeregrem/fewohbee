@@ -46,10 +46,12 @@ class InvoiceApartmentPositionType extends AbstractType
                 'label' => 'invoice.appartment.position.persons',
             ])
             ->add('startDate', DateType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'invoice.appartment.position.startdate',
                 'widget' => 'single_text',
             ])
             ->add('endDate', DateType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'invoice.appartment.position.enddate',
                 'widget' => 'single_text',
             ])
@@ -89,6 +91,7 @@ class InvoiceApartmentPositionType extends AbstractType
                     'label' => 'appartment.bedsmax',
                 ]);
                 $event->getForm()->add('endDate', DateType::class, [
+                    'input' => 'datetime_immutable',
                     'label' => 'invoice.appartment.position.enddate',
                     'widget' => 'single_text',
                     'property_path' => 'lastDay',

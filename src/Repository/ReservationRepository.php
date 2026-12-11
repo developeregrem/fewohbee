@@ -243,8 +243,8 @@ class ReservationRepository extends ServiceEntityRepository
             ->andWhere('u.appartment = :app ')
             ->andWhere('u.isConflict = 0')
             ->andWhere('u.startDate <= :end AND u.endDate >= :start')
-            ->setParameter('start', $start)
-            ->setParameter('end', $end)
+            ->setParameter('start', \DateTimeImmutable::createFromInterface($start))
+            ->setParameter('end', \DateTimeImmutable::createFromInterface($end))
             ->setParameter('app', $apartment->getId())
             ->addOrderBy('u.endDate', \SortDirection::Ascending);
 
@@ -273,8 +273,8 @@ class ReservationRepository extends ServiceEntityRepository
             ->where('u.appartment = :app ')
             ->andWhere('u.isConflict = 0')
             ->andWhere('u.startDate < :end AND u.endDate > :start')
-            ->setParameter('start', $start)
-            ->setParameter('end', $end)
+            ->setParameter('start', \DateTimeImmutable::createFromInterface($start))
+            ->setParameter('end', \DateTimeImmutable::createFromInterface($end))
             ->setParameter('app', $apartment->getId())
             ->addOrderBy('u.endDate', \SortDirection::Ascending);
 
@@ -312,8 +312,8 @@ class ReservationRepository extends ServiceEntityRepository
             ->where('u.appartment IN (:apps)')
             ->andWhere('u.isConflict = 0')
             ->andWhere('u.startDate < :end AND u.endDate > :start')
-            ->setParameter('start', $start)
-            ->setParameter('end', $end)
+            ->setParameter('start', \DateTimeImmutable::createFromInterface($start))
+            ->setParameter('end', \DateTimeImmutable::createFromInterface($end))
             ->setParameter('apps', $apartmentIds, ArrayParameterType::INTEGER)
             ->groupBy('u.appartment');
 
@@ -378,8 +378,8 @@ class ReservationRepository extends ServiceEntityRepository
             ->join('u.appartment', 'a')
             ->andWhere('u.isConflict = 0')
             ->andWhere('u.startDate < :end AND u.endDate > :start')
-            ->setParameter('start', $start)
-            ->setParameter('end', $end);
+            ->setParameter('start', \DateTimeImmutable::createFromInterface($start))
+            ->setParameter('end', \DateTimeImmutable::createFromInterface($end));
 
         if ('all' !== $objectId) {
             $qb->andWhere('a.object = :objectId')
@@ -391,7 +391,7 @@ class ReservationRepository extends ServiceEntityRepository
         }
         if (null !== $bookedBefore) {
             $qb->andWhere('u.reservationDate < :bookedBefore')
-                ->setParameter('bookedBefore', $bookedBefore);
+                ->setParameter('bookedBefore', \DateTimeImmutable::createFromInterface($bookedBefore));
         }
         if (null !== $excludingReservationId) {
             $qb->andWhere('u.id <> :excludingId')
@@ -432,8 +432,8 @@ class ReservationRepository extends ServiceEntityRepository
             ->andWhere('u.appartment IN (:apps)')
             ->andWhere('u.isConflict = 0')
             ->andWhere('u.startDate <= :end AND u.endDate >= :start')
-            ->setParameter('start', $start)
-            ->setParameter('end', $end)
+            ->setParameter('start', \DateTimeImmutable::createFromInterface($start))
+            ->setParameter('end', \DateTimeImmutable::createFromInterface($end))
             ->setParameter('apps', $apartmentIds, ArrayParameterType::INTEGER)
             ->addOrderBy('u.startDate', \SortDirection::Ascending)
             ->addOrderBy('u.endDate', \SortDirection::Ascending);

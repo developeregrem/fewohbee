@@ -29,11 +29,11 @@ class GuestCategoryModifier
     #[ORM\Column(type: 'decimal', precision: 10, scale: 2)]
     private string $value = '0.00';
 
-    #[ORM\Column(name: 'valid_from', type: 'date', nullable: true)]
-    private ?\DateTimeInterface $validFrom = null;
+    #[ORM\Column(name: 'valid_from', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $validFrom = null;
 
-    #[ORM\Column(name: 'valid_to', type: 'date', nullable: true)]
-    private ?\DateTimeInterface $validTo = null;
+    #[ORM\Column(name: 'valid_to', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $validTo = null;
 
     #[ORM\Column(type: 'boolean', options: ['default' => true])]
     private bool $active = true;
@@ -87,26 +87,26 @@ class GuestCategoryModifier
         return $this;
     }
 
-    public function getValidFrom(): ?\DateTimeInterface
+    public function getValidFrom(): ?\DateTimeImmutable
     {
         return $this->validFrom;
     }
 
     public function setValidFrom(?\DateTimeInterface $validFrom): self
     {
-        $this->validFrom = $validFrom;
+        $this->validFrom = null === $validFrom || $validFrom instanceof \DateTimeImmutable ? $validFrom : \DateTimeImmutable::createFromInterface($validFrom);
 
         return $this;
     }
 
-    public function getValidTo(): ?\DateTimeInterface
+    public function getValidTo(): ?\DateTimeImmutable
     {
         return $this->validTo;
     }
 
     public function setValidTo(?\DateTimeInterface $validTo): self
     {
-        $this->validTo = $validTo;
+        $this->validTo = null === $validTo || $validTo instanceof \DateTimeImmutable ? $validTo : \DateTimeImmutable::createFromInterface($validTo);
 
         return $this;
     }

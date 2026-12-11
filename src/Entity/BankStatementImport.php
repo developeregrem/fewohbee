@@ -30,11 +30,11 @@ class BankStatementImport
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?User $createdBy = null;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]
-    private ?\DateTime $periodFrom = null;
+    #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $periodFrom = null;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]
-    private ?\DateTime $periodTo = null;
+    #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $periodTo = null;
 
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
     private int $lineCountTotal = 0;
@@ -95,26 +95,26 @@ class BankStatementImport
         return $this;
     }
 
-    public function getPeriodFrom(): ?\DateTime
+    public function getPeriodFrom(): ?\DateTimeImmutable
     {
         return $this->periodFrom;
     }
 
-    public function setPeriodFrom(?\DateTime $periodFrom): self
+    public function setPeriodFrom(?\DateTimeInterface $periodFrom): self
     {
-        $this->periodFrom = $periodFrom;
+        $this->periodFrom = null === $periodFrom || $periodFrom instanceof \DateTimeImmutable ? $periodFrom : \DateTimeImmutable::createFromInterface($periodFrom);
 
         return $this;
     }
 
-    public function getPeriodTo(): ?\DateTime
+    public function getPeriodTo(): ?\DateTimeImmutable
     {
         return $this->periodTo;
     }
 
-    public function setPeriodTo(?\DateTime $periodTo): self
+    public function setPeriodTo(?\DateTimeInterface $periodTo): self
     {
-        $this->periodTo = $periodTo;
+        $this->periodTo = null === $periodTo || $periodTo instanceof \DateTimeImmutable ? $periodTo : \DateTimeImmutable::createFromInterface($periodTo);
 
         return $this;
     }

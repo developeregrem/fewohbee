@@ -66,7 +66,7 @@ class TaxRateRepository extends ServiceEntityRepository
         if (null !== $date) {
             $qb->andWhere('t.validFrom IS NULL OR t.validFrom <= :date')
                ->andWhere('t.validTo IS NULL OR t.validTo >= :date')
-               ->setParameter('date', $date);
+               ->setParameter('date', \DateTimeImmutable::createFromInterface($date));
         }
 
         if (null !== $preset) {
@@ -99,7 +99,7 @@ class TaxRateRepository extends ServiceEntityRepository
         $qb = $this->createQueryBuilder('t')
             ->andWhere('t.validFrom IS NULL OR t.validFrom <= :date')
             ->andWhere('t.validTo IS NULL OR t.validTo >= :date')
-            ->setParameter('date', $date)
+            ->setParameter('date', \DateTimeImmutable::createFromInterface($date))
             ->orderBy('t.sortOrder', \SortDirection::Ascending)
             ->addOrderBy('t.rate', \SortDirection::Ascending);
 

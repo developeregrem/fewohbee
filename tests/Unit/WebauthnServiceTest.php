@@ -40,7 +40,6 @@ final class WebauthnServiceTest extends TestCase
 
         self::assertInstanceOf(PublicKeyCredentialCreationOptions::class, $options);
         self::assertSame('localhost', $options->rp->id);
-        self::assertSame('Test App', $options->rp->name);
         self::assertSame('testuser', $options->user->name);
         self::assertSame('42', $options->user->id);
         self::assertNotEmpty($options->challenge);
@@ -118,6 +117,7 @@ final class WebauthnServiceTest extends TestCase
 
         $decoded = json_decode($json, true);
         self::assertArrayHasKey('rp', $decoded);
+        self::assertSame('Test App', $decoded['rp']['name']);
         self::assertArrayHasKey('user', $decoded);
         self::assertArrayHasKey('challenge', $decoded);
         self::assertArrayHasKey('pubKeyCredParams', $decoded);

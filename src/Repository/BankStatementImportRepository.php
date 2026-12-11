@@ -39,7 +39,7 @@ class BankStatementImportRepository extends ServiceEntityRepository
      *
      * @return BankStatementImport[]
      */
-    public function findOverlapping(AccountingAccount $bankAccount, \DateTime $from, \DateTime $to): array
+    public function findOverlapping(AccountingAccount $bankAccount, \DateTimeInterface $from, \DateTimeInterface $to): array
     {
         return $this->createQueryBuilder('i')
             ->andWhere('i.bankAccount = :account')
@@ -47,8 +47,8 @@ class BankStatementImportRepository extends ServiceEntityRepository
             ->andWhere('i.periodFrom <= :to AND i.periodTo >= :from')
             ->setParameter('account', $bankAccount)
             ->setParameter('committed', BankStatementImport::STATUS_COMMITTED)
-            ->setParameter('from', $from)
-            ->setParameter('to', $to)
+            ->setParameter('from', \DateTimeImmutable::createFromInterface($from))
+            ->setParameter('to', \DateTimeImmutable::createFromInterface($to))
             ->orderBy('i.committedAt', \SortDirection::Descending)
             ->getQuery()
             ->getResult();

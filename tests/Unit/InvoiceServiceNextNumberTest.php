@@ -39,7 +39,7 @@ final class InvoiceServiceNextNumberTest extends TestCase
     {
         $invoice = new Invoice();
         $invoice->setNumber('CUSTOM-1');
-        $date = new \DateTime('2026-05-01');
+        $date = new \DateTimeImmutable('2026-05-01');
         $invoice->setDate($date);
 
         $this->invoiceService->ensureInvoiceCreationMeta($invoice, 'R-2026-041');

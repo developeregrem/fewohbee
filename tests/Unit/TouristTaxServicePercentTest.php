@@ -97,8 +97,8 @@ final class TouristTaxServicePercentTest extends TestCase
         self::assertSame(280.0, $rows[0]->apartmentBase);
         self::assertSame(14.0, $rows[0]->total());
         self::assertEquals($rows, $service->calculateForReservation($reservation, $rangeStart, $rangeEnd));
-        self::assertSame($start, $reservation->getStartDate());
-        self::assertSame($end, $reservation->getEndDate());
+        self::assertEquals(\DateTimeImmutable::createFromInterface($start), $reservation->getStartDate());
+        self::assertEquals(\DateTimeImmutable::createFromInterface($end), $reservation->getEndDate());
         self::assertSame($originalStart, $start->format('Y-m-d H:i:s.u e P'));
         self::assertSame($originalEnd, $end->format('Y-m-d H:i:s.u e P'));
     }

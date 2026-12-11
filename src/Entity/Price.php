@@ -35,10 +35,12 @@ class Price implements ContentTranslatable
     private int|string|null $minStay = null;
     #[ORM\Column(type: 'boolean', nullable: true)]
     private ?bool $active = null;
-    #[ORM\Column(type: 'date', nullable: true)]
-    private ?\DateTime $seasonStart = null;
-    #[ORM\Column(type: 'date', nullable: true)]
-    private ?\DateTime $seasonEnd = null;
+    /** @var \DateTimeImmutable|null */
+    #[ORM\Column(type: 'date_immutable', nullable: true)]
+    private ?\DateTimeInterface $seasonStart = null;
+    /** @var \DateTimeImmutable|null */
+    #[ORM\Column(type: 'date_immutable', nullable: true)]
+    private ?\DateTimeInterface $seasonEnd = null;
     #[ORM\Column(type: 'boolean', nullable: true)]
     private ?bool $monday = null;
     #[ORM\Column(type: 'boolean', nullable: true)]
@@ -131,6 +133,17 @@ class Price implements ContentTranslatable
         $this->isMandatoryOnline = false;
     }
 
+    /** Normalize mutable dates stored by older versions in the session. */
+    public function __wakeup(): void
+    {
+        if ($this->seasonStart instanceof \DateTime) {
+            $this->seasonStart = \DateTimeImmutable::createFromMutable($this->seasonStart);
+        }
+        if ($this->seasonEnd instanceof \DateTime) {
+            $this->seasonEnd = \DateTimeImmutable::createFromMutable($this->seasonEnd);
+        }
+    }
+
     public static function translatableFields(): array
     {
         return ['description'];
@@ -173,12 +186,12 @@ class Price implements ContentTranslatable
         return $this->active;
     }
 
-    public function getSeasonStart(): ?\DateTime
+    public function getSeasonStart(): ?\DateTimeImmutable
     {
         return $this->seasonStart;
     }
 
-    public function getSeasonEnd(): ?\DateTime
+    public function getSeasonEnd(): ?\DateTimeImmutable
     {
         return $this->seasonEnd;
     }
@@ -260,14 +273,14 @@ class Price implements ContentTranslatable
         $this->active = $active;
     }
 
-    public function setSeasonStart(?\DateTime $seasonStart): void
+    public function setSeasonStart(?\DateTimeInterface $seasonStart): void
     {
-        $this->seasonStart = $seasonStart;
+        $this->seasonStart = null === $seasonStart || $seasonStart instanceof \DateTimeImmutable ? $seasonStart : \DateTimeImmutable::createFromInterface($seasonStart);
     }
 
-    public function setSeasonEnd(?\DateTime $seasonEnd): void
+    public function setSeasonEnd(?\DateTimeInterface $seasonEnd): void
     {
-        $this->seasonEnd = $seasonEnd;
+        $this->seasonEnd = null === $seasonEnd || $seasonEnd instanceof \DateTimeImmutable ? $seasonEnd : \DateTimeImmutable::createFromInterface($seasonEnd);
     }
 
     public function setMonday(?bool $monday): void

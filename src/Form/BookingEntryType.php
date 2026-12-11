@@ -30,6 +30,7 @@ class BookingEntryType extends AbstractType
 
         $builder
             ->add('date', DateType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'accounting.journal.entry.date',
                 'widget' => 'single_text',
             ])

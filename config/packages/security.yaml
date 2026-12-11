@@ -88,8 +88,8 @@ security:
         - { path: ^/checkin/, roles: PUBLIC_ACCESS }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/mcp, roles: IS_AUTHENTICATED_FULLY }
-        - { path: ^/reservation/*, roles: [ROLE_RESERVATIONS_RO, ROLE_RESERVATIONS] }
-        - { path: ^/correspondence, roles: [ROLE_RESERVATIONS, ROLE_OPERATIONS] }
+        - { path: ^/reservation/*, roles: ROLE_RESERVATIONS_RO }
+        - { path: ^/correspondence, allow_if: "is_granted('ROLE_RESERVATIONS') or is_granted('ROLE_OPERATIONS')" }
         - { path: ^/operations/housekeeping, roles: ROLE_OPERATIONS }
         - { path: ^/operations/frontdesk, roles: ROLE_OPERATIONS }
         - { path: ^/operations/reports, roles: ROLE_OPERATIONS }

@@ -19,12 +19,14 @@ class ReservationMetaType extends AbstractType
     {
         $builder
             ->add('arrivalTime', TimeType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'reservation.arrivalTime',
                 'required' => false,
                 'widget' => 'single_text',
                 'with_seconds' => false,
             ])
             ->add('departureTime', TimeType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'reservation.departureTime',
                 'required' => false,
                 'widget' => 'single_text',

@@ -381,7 +381,7 @@ final class ReservationConfirmationTest extends WebTestCase
             ->where('tt.name = :type')
             ->andWhere('t.baseTemplate IS NULL')
             ->setParameter('type', $typeName)
-            ->orderBy('t.id', 'ASC')
+            ->orderBy('t.id', \SortDirection::Ascending)
             ->setMaxResults(1)
             ->getQuery()
             ->getSingleResult();

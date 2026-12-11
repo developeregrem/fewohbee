@@ -49,11 +49,13 @@ class GuestCategoryModifierType extends AbstractType
                 'attr' => ['step' => '0.01'],
             ])
             ->add('validFrom', DateType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'guest_category_modifier.field.valid_from',
                 'widget' => 'single_text',
                 'required' => false,
             ])
             ->add('validTo', DateType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'guest_category_modifier.field.valid_to',
                 'widget' => 'single_text',
                 'required' => false,

@@ -34,11 +34,11 @@ class TouristTax implements ContentTranslatable
     #[ORM\JoinTable(name: 'tourist_taxes_has_subsidiaries')]
     private Collection $subsidiaries;
 
-    #[ORM\Column(name: 'valid_from', type: 'date', nullable: true)]
-    private ?\DateTimeInterface $validFrom = null;
+    #[ORM\Column(name: 'valid_from', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $validFrom = null;
 
-    #[ORM\Column(name: 'valid_to', type: 'date', nullable: true)]
-    private ?\DateTimeInterface $validTo = null;
+    #[ORM\Column(name: 'valid_to', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $validTo = null;
 
     #[ORM\ManyToOne(targetEntity: TaxRate::class)]
     #[ORM\JoinColumn(name: 'tax_rate_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
@@ -123,26 +123,26 @@ class TouristTax implements ContentTranslatable
         return $this;
     }
 
-    public function getValidFrom(): ?\DateTimeInterface
+    public function getValidFrom(): ?\DateTimeImmutable
     {
         return $this->validFrom;
     }
 
     public function setValidFrom(?\DateTimeInterface $d): self
     {
-        $this->validFrom = $d;
+        $this->validFrom = null === $d || $d instanceof \DateTimeImmutable ? $d : \DateTimeImmutable::createFromInterface($d);
 
         return $this;
     }
 
-    public function getValidTo(): ?\DateTimeInterface
+    public function getValidTo(): ?\DateTimeImmutable
     {
         return $this->validTo;
     }
 
     public function setValidTo(?\DateTimeInterface $d): self
     {
-        $this->validTo = $d;
+        $this->validTo = null === $d || $d instanceof \DateTimeImmutable ? $d : \DateTimeImmutable::createFromInterface($d);
 
         return $this;
     }

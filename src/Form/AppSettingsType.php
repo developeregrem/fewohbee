@@ -226,7 +226,7 @@ class AppSettingsType extends AbstractType
             ->andWhere('t.hidden = false')
             ->andWhere('t.baseTemplate IS NULL')
             ->setParameter('types', $typeNames)
-            ->orderBy('t.name', 'ASC');
+            ->orderBy('t.name', \SortDirection::Ascending);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

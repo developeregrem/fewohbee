@@ -27,8 +27,8 @@ class CashJournalEntry
     private $invoiceNumber;
     #[ORM\Column(type: 'integer')]
     private $documentNumber;
-    #[ORM\Column(type: 'date')]
-    private $date;
+    #[ORM\Column(type: 'date_immutable')]
+    private ?\DateTimeImmutable $date = null;
     #[ORM\Column(type: 'text', length: 255, nullable: true)]
     private $remark;
     #[ORM\ManyToOne(targetEntity: CashJournal::class, inversedBy: 'cashJournalEntries')]
@@ -157,9 +157,9 @@ class CashJournalEntry
      *
      * @return $this
      */
-    public function setDate(\DateTime $date): static
+    public function setDate(\DateTimeInterface $date): static
     {
-        $this->date = $date;
+        $this->date = $date instanceof \DateTimeImmutable ? $date : \DateTimeImmutable::createFromInterface($date);
 
         return $this;
     }
@@ -167,7 +167,7 @@ class CashJournalEntry
     /**
      * Get date.
      */
-    public function getDate(): \DateTime
+    public function getDate(): \DateTimeImmutable
     {
         return $this->date;
     }

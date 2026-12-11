@@ -44,8 +44,8 @@ class Calendar
     #[Assert\Length(max: 255)]
     private ?string $icsUrl = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?\DateTime $lastSyncedAt = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $lastSyncedAt = null;
 
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     private ?int $lastSyncCount = null;
@@ -121,14 +121,14 @@ class Calendar
         return $this;
     }
 
-    public function getLastSyncedAt(): ?\DateTime
+    public function getLastSyncedAt(): ?\DateTimeImmutable
     {
         return $this->lastSyncedAt;
     }
 
-    public function setLastSyncedAt(?\DateTime $lastSyncedAt): self
+    public function setLastSyncedAt(?\DateTimeInterface $lastSyncedAt): self
     {
-        $this->lastSyncedAt = $lastSyncedAt;
+        $this->lastSyncedAt = null === $lastSyncedAt || $lastSyncedAt instanceof \DateTimeImmutable ? $lastSyncedAt : \DateTimeImmutable::createFromInterface($lastSyncedAt);
 
         return $this;
     }

@@ -57,7 +57,6 @@ doctrine:
                         is_bundle: false
                         dir: '%kernel.project_dir%/src/Entity'
                         prefix: 'App\Entity'
-                        alias: App
             # use this for background tasks like in an event listener
             background:
                 connection: default
@@ -70,7 +69,6 @@ doctrine:
                         is_bundle: false
                         dir: '%kernel.project_dir%/src/Entity'
                         prefix: 'App\Entity'
-                        alias: App
             # postal code reference data (shared/central database on SaaS).
             # NOTE: the namespace must NOT start with the string "App\Entity" —
             # getManagerForClass() matches mapping prefixes by string prefix, so
@@ -86,7 +84,6 @@ doctrine:
                         is_bundle: false
                         dir: '%kernel.project_dir%/src/GeoEntity'
                         prefix: 'App\GeoEntity'
-                        alias: AppGeo
 
 when@test:
     doctrine:

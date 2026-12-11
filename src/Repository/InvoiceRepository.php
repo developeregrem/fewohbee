@@ -81,8 +81,8 @@ class InvoiceRepository extends ServiceEntityRepository
             ->where('i.status IN (:status)')
             ->andWhere('i.date >= :start and i.date <= :end')
             ->setParameter('status', $status, ArrayParameterType::INTEGER)
-            ->setParameter('start', $start)
-            ->setParameter('end', $end)
+            ->setParameter('start', \DateTimeImmutable::createFromInterface($start))
+            ->setParameter('end', \DateTimeImmutable::createFromInterface($end))
         ;
         try {
             return $q->getQuery()->getResult();
@@ -108,8 +108,8 @@ class InvoiceRepository extends ServiceEntityRepository
             ->leftJoin('i.appartments', 'ia')
             ->andWhere('i.date >= :start')
             ->andWhere('i.date <= :end')
-            ->setParameter('start', $start)
-            ->setParameter('end', $end)
+            ->setParameter('start', \DateTimeImmutable::createFromInterface($start))
+            ->setParameter('end', \DateTimeImmutable::createFromInterface($end))
             ->orderBy('i.date', \SortDirection::Ascending)
             ->addOrderBy('i.id', \SortDirection::Ascending)
         ;

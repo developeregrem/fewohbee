@@ -4,7 +4,7 @@
 
 {% block page_title %}{{ 'nav.journal'|trans }}{% endblock %}
 
-{% macro sortth(label, type, extraClass, alignEnd) %}
+{% macro sortth(label, type, extraClass = '', alignEnd = false) %}
     <th{% if extraClass %} class="{{ extraClass }}"{% endif %} aria-sort="none"
         data-sortable-table-target="header" data-sort-type="{{ type }}">
         <button type="button" class="sort-header{% if alignEnd %} ms-auto{% endif %}"
@@ -15,7 +15,7 @@
     </th>
 {% endmacro %}
 
-{% macro filterth(index, type, extraClass) %}
+{% macro filterth(index, type, extraClass = '') %}
     {% set compare = type in ['number', 'date'] %}
     {# Date and number columns support comparison operators, but the hint differs:
        only date columns talk about a "range", numbers get a plain number example. #}

@@ -51,8 +51,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
      */
     #[ORM\Column(type: 'string', length: 20, nullable: true)]
     private ?string $lastSeenVersion = null;
-    #[ORM\Column(type: 'datetime', nullable: true)]
-    private ?\DateTime $lastAction = null;
+    /** @var \DateTimeImmutable|null */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeInterface $lastAction = null;
     #[ORM\Column(type: 'boolean')]
     private ?bool $active = null;
     /**
@@ -75,6 +76,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function __construct()
     {
         $this->roleEntities = new ArrayCollection();
+    }
+
+    /** Normalize mutable dates stored by older versions in the session. */
+    public function __wakeup(): void
+    {
+        if ($this->lastAction instanceof \DateTime) {
+            $this->lastAction = \DateTimeImmutable::createFromMutable($this->lastAction);
+        }
     }
 
     public function getId(): ?int
@@ -220,14 +229,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
-    public function getLastAction(): ?\DateTime
+    public function getLastAction(): ?\DateTimeImmutable
     {
         return $this->lastAction;
     }
 
-    public function setLastAction(?\DateTime $lastAction): self
+    public function setLastAction(?\DateTimeInterface $lastAction): self
     {
-        $this->lastAction = $lastAction;
+        $this->lastAction = null === $lastAction || $lastAction instanceof \DateTimeImmutable ? $lastAction : \DateTimeImmutable::createFromInterface($lastAction);
 
         return $this;
     }

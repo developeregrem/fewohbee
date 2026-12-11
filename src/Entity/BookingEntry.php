@@ -27,8 +27,8 @@ class BookingEntry
     #[ORM\JoinColumn(nullable: false)]
     private BookingBatch $bookingBatch;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE)]
-    private \DateTime $date;
+    #[ORM\Column(type: Types::DATE_IMMUTABLE)]
+    private \DateTimeImmutable $date;
 
     #[ORM\Column(type: Types::INTEGER)]
     private int $documentNumber = 0;
@@ -86,7 +86,7 @@ class BookingEntry
 
     public function __construct()
     {
-        $this->date = new \DateTime();
+        $this->date = new \DateTimeImmutable();
         $this->createdAt = new \DateTimeImmutable();
     }
 
@@ -107,14 +107,14 @@ class BookingEntry
         return $this;
     }
 
-    public function getDate(): \DateTime
+    public function getDate(): \DateTimeImmutable
     {
         return $this->date;
     }
 
-    public function setDate(\DateTime $date): self
+    public function setDate(\DateTimeInterface $date): self
     {
-        $this->date = $date;
+        $this->date = $date instanceof \DateTimeImmutable ? $date : \DateTimeImmutable::createFromInterface($date);
 
         return $this;
     }

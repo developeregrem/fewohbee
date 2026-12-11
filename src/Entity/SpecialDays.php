@@ -14,10 +14,10 @@ class SpecialDays
     #[ORM\GeneratedValue]
     #[ORM\Column(name: 'special_days_id', type: 'integer')]
     private $id;
-    #[ORM\Column(type: 'time')]
-    private $start;
-    #[ORM\Column(type: 'time')]
-    private $end;
+    #[ORM\Column(type: 'time_immutable')]
+    private ?\DateTimeImmutable $start = null;
+    #[ORM\Column(type: 'time_immutable')]
+    private ?\DateTimeImmutable $end = null;
     #[ORM\Column(type: 'string', length: 45)]
     private $name;
 }

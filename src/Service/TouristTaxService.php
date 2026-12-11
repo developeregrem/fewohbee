@@ -94,7 +94,7 @@ class TouristTaxService implements ResetInterface
         $end = $reservation->getEndDate();
         $totalNights = max(1, (int) $start->diff($end)->format('%a'));
 
-        $lastNightDate = (clone $start)->modify('+'.($totalNights - 1).' days');
+        $lastNightDate = $start->modify('+'.($totalNights - 1).' days');
         $subsidiary = $reservation->getAppartment()?->getObject();
         $taxes = $this->activeTaxesInRange($subsidiary, $start, $lastNightDate);
         if (empty($taxes)) {
@@ -149,7 +149,7 @@ class TouristTaxService implements ResetInterface
     private function calculateFlatPerNight(
         TouristTax $tax,
         Reservation $reservation,
-        \DateTime $start,
+        \DateTimeImmutable $start,
         int $totalNights,
         ?\DateTimeInterface $rangeStart = null,
         ?\DateTimeInterface $rangeEnd = null,
@@ -163,7 +163,7 @@ class TouristTaxService implements ResetInterface
 
         $aggregates = [];
         for ($i = 0; $i < $totalNights; ++$i) {
-            $night = (clone $start)->modify('+'.$i.' days');
+            $night = $start->modify('+'.$i.' days');
             if (!$tax->isValidOn($night)) {
                 continue;
             }
@@ -206,7 +206,7 @@ class TouristTaxService implements ResetInterface
     private function calculatePercentPerRoom(
         TouristTax $tax,
         Reservation $reservation,
-        \DateTime $start,
+        \DateTimeImmutable $start,
         int $totalNights,
         ?\DateTimeInterface $rangeStart = null,
         ?\DateTimeInterface $rangeEnd = null,
@@ -222,7 +222,7 @@ class TouristTaxService implements ResetInterface
         $coveredNights = 0;
         $apartmentSum = 0.0;
         for ($i = 0; $i < $totalNights; ++$i) {
-            $night = (clone $start)->modify('+'.$i.' days');
+            $night = $start->modify('+'.$i.' days');
             if (!$tax->isValidOn($night)) {
                 continue;
             }

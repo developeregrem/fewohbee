@@ -211,7 +211,7 @@ final class OriginFeeTouristTaxTest extends WebTestCase
             ->createQueryBuilder('e')
             ->where('e.id > :id')
             ->setParameter('id', $id)
-            ->orderBy('e.id', 'ASC')
+            ->orderBy('e.id', \SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }

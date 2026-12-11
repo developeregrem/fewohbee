@@ -25,18 +25,18 @@ class Reservation
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
     private int|string|null $id = null;
-    #[ORM\Column(name: 'start_date', type: 'date')]
-    private ?\DateTime $startDate = null;
-    #[ORM\Column(name: 'end_date', type: 'date')]
-    private ?\DateTime $endDate = null;
+    #[ORM\Column(name: 'start_date', type: 'date_immutable')]
+    private ?\DateTimeImmutable $startDate = null;
+    #[ORM\Column(name: 'end_date', type: 'date_immutable')]
+    private ?\DateTimeImmutable $endDate = null;
     #[ORM\Column(type: 'smallint')]
     private ?int $persons = null;
-    #[ORM\Column(name: 'option_date', type: 'date', nullable: true)]
-    private ?\DateTime $optionDate = null;
+    #[ORM\Column(name: 'option_date', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $optionDate = null;
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $remark = null;
-    #[ORM\Column(name: 'reservation_date', type: 'datetime')]
-    private ?\DateTime $reservationDate = null;
+    #[ORM\Column(name: 'reservation_date', type: 'datetime_immutable')]
+    private ?\DateTimeImmutable $reservationDate = null;
     /** @var Collection<int, Invoice> */
     #[ORM\ManyToMany(targetEntity: Invoice::class, inversedBy: 'reservations')]
     #[ORM\JoinTable(name: 'reservations_has_invoices')]
@@ -126,11 +126,11 @@ class Reservation
     #[ORM\JoinColumn(nullable: true)]
     private ?CalendarSyncImport $calendarSyncImport = null;
 
-    #[ORM\Column(type: Types::TIME_MUTABLE, nullable: true)]
-    private ?\DateTime $arrivalTime = null;
+    #[ORM\Column(type: Types::TIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $arrivalTime = null;
 
-    #[ORM\Column(type: Types::TIME_MUTABLE, nullable: true)]
-    private ?\DateTime $departureTime = null;
+    #[ORM\Column(type: Types::TIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $departureTime = null;
 
     /**
      * Map of guest counts per GuestCategory id: {guestCategoryId: count}.
@@ -164,7 +164,7 @@ class Reservation
 
     public function __construct()
     {
-        $this->reservationDate = new \DateTime('now');
+        $this->reservationDate = new \DateTimeImmutable('now');
         $this->registrationBookEntries = new ArrayCollection();
         $this->customers = new ArrayCollection();
         $this->correspondences = new ArrayCollection();
@@ -177,13 +177,13 @@ class Reservation
         return $this->id;
     }
 
-    public function getStartDate(): \DateTime
+    public function getStartDate(): \DateTimeImmutable
     {
         return $this->startDate;
     }
 
     /** The stored, exclusive end, for calculating. What people read or type is getVisibleEndDate(). */
-    public function getEndDate(): \DateTime
+    public function getEndDate(): \DateTimeImmutable
     {
         return $this->endDate;
     }
@@ -192,7 +192,7 @@ class Reservation
      * The end as people read and type it: the departure day, for an event its last day. Anything
      * calculating with nights or availability keeps to the stored getEndDate().
      */
-    public function getVisibleEndDate(): \DateTime
+    public function getVisibleEndDate(): \DateTimeImmutable
     {
         return $this->isEventSpace() ? $this->getLastDay() : $this->endDate;
     }
@@ -202,7 +202,7 @@ class Reservation
         return $this->persons;
     }
 
-    public function getOptionDate(): ?\DateTime
+    public function getOptionDate(): ?\DateTimeImmutable
     {
         return $this->optionDate;
     }
@@ -217,7 +217,7 @@ class Reservation
         return nl2br($this->remark ?? '');
     }
 
-    public function getReservationDate(): \DateTime
+    public function getReservationDate(): \DateTimeImmutable
     {
         return $this->reservationDate;
     }
@@ -237,11 +237,11 @@ class Reservation
      * The last day of an event: the stored end is the day after it, so "Saturday to Saturday"
      * is stored as Saturday to Sunday. Never before the start, also for same-day entries.
      */
-    public function getLastDay(): \DateTime
+    public function getLastDay(): \DateTimeImmutable
     {
-        $lastDay = (clone $this->endDate)->modify('-1 day');
+        $lastDay = $this->endDate->modify('-1 day');
 
-        return $lastDay < $this->startDate ? clone $this->startDate : $lastDay;
+        return $lastDay < $this->startDate ? $this->startDate : $lastDay;
     }
 
     public function setId(int|string $id): void
@@ -249,14 +249,14 @@ class Reservation
         $this->id = $id;
     }
 
-    public function setStartDate(\DateTime $startDate): void
+    public function setStartDate(\DateTimeInterface $startDate): void
     {
-        $this->startDate = $startDate;
+        $this->startDate = $startDate instanceof \DateTimeImmutable ? $startDate : \DateTimeImmutable::createFromInterface($startDate);
     }
 
-    public function setEndDate(\DateTime $endDate): void
+    public function setEndDate(\DateTimeInterface $endDate): void
     {
-        $this->endDate = $endDate;
+        $this->endDate = $endDate instanceof \DateTimeImmutable ? $endDate : \DateTimeImmutable::createFromInterface($endDate);
     }
 
     public function setPersons(int $persons): void
@@ -264,9 +264,9 @@ class Reservation
         $this->persons = $persons;
     }
 
-    public function setOptionDate(?\DateTime $optionDate): void
+    public function setOptionDate(?\DateTimeInterface $optionDate): void
     {
-        $this->optionDate = $optionDate;
+        $this->optionDate = null === $optionDate || $optionDate instanceof \DateTimeImmutable ? $optionDate : \DateTimeImmutable::createFromInterface($optionDate);
     }
 
     public function setRemark(?string $remark): void
@@ -274,9 +274,9 @@ class Reservation
         $this->remark = $remark;
     }
 
-    public function setReservationDate(\DateTime $reservationDate): void
+    public function setReservationDate(\DateTimeInterface $reservationDate): void
     {
-        $this->reservationDate = $reservationDate;
+        $this->reservationDate = $reservationDate instanceof \DateTimeImmutable ? $reservationDate : \DateTimeImmutable::createFromInterface($reservationDate);
     }
 
     public function setAppartment(?Appartment $appartment): void
@@ -625,26 +625,26 @@ class Reservation
         return $this;
     }
 
-    public function getArrivalTime(): ?\DateTime
+    public function getArrivalTime(): ?\DateTimeImmutable
     {
         return $this->arrivalTime;
     }
 
-    public function setArrivalTime(?\DateTime $arrivalTime): static
+    public function setArrivalTime(?\DateTimeInterface $arrivalTime): static
     {
-        $this->arrivalTime = $arrivalTime;
+        $this->arrivalTime = null === $arrivalTime || $arrivalTime instanceof \DateTimeImmutable ? $arrivalTime : \DateTimeImmutable::createFromInterface($arrivalTime);
 
         return $this;
     }
 
-    public function getDepartureTime(): ?\DateTime
+    public function getDepartureTime(): ?\DateTimeImmutable
     {
         return $this->departureTime;
     }
 
-    public function setDepartureTime(?\DateTime $departureTime): static
+    public function setDepartureTime(?\DateTimeInterface $departureTime): static
     {
-        $this->departureTime = $departureTime;
+        $this->departureTime = null === $departureTime || $departureTime instanceof \DateTimeImmutable ? $departureTime : \DateTimeImmutable::createFromInterface($departureTime);
 
         return $this;
     }

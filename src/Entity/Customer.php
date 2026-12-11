@@ -24,8 +24,8 @@ class Customer
     private ?string $firstname = null;
     #[ORM\Column(type: 'string', length: 45)]
     private ?string $lastname = null;
-    #[ORM\Column(type: 'date', nullable: true)]
-    private ?\DateTime $birthday = null;
+    #[ORM\Column(type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $birthday = null;
     #[ORM\Column(type: 'string', length: 255, nullable: true)]
     private ?string $remark = null;
     /** @var Collection<int, Reservation> */
@@ -88,7 +88,7 @@ class Customer
         return $this->lastname;
     }
 
-    public function getBirthday(): ?\DateTime
+    public function getBirthday(): ?\DateTimeImmutable
     {
         return $this->birthday;
     }
@@ -120,9 +120,9 @@ class Customer
         $this->lastname = $lastname;
     }
 
-    public function setBirthday(?\DateTime $birthday): void
+    public function setBirthday(?\DateTimeInterface $birthday): void
     {
-        $this->birthday = $birthday;
+        $this->birthday = null === $birthday || $birthday instanceof \DateTimeImmutable ? $birthday : \DateTimeImmutable::createFromInterface($birthday);
     }
 
     /** @param Collection<int, Reservation> $reservations */

@@ -53,11 +53,13 @@ class TaxRateType extends AbstractType
                 'help' => 'accounting.taxrates.input_bukey.help',
             ])
             ->add('validFrom', DateType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'accounting.taxrates.valid_from',
                 'required' => false,
                 'widget' => 'single_text',
             ])
             ->add('validTo', DateType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'accounting.taxrates.valid_to',
                 'required' => false,
                 'widget' => 'single_text',

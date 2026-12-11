@@ -61,7 +61,7 @@ class GuestCheckInConfigType extends AbstractType
                 ->andWhere('t.hidden = false')
                 ->andWhere('t.baseTemplate IS NULL')
                 ->setParameter('type', 'TEMPLATE_RESERVATION_EMAIL')
-                ->orderBy('t.name', 'ASC'),
+                ->orderBy('t.name', \SortDirection::Ascending),
         ]);
 
         $builder->add('extrasEnabled', CheckboxType::class, [

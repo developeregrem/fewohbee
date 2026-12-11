@@ -76,7 +76,7 @@ class ReservationConfirmationSentTrigger implements ConditionalWorkflowTriggerIn
         /** @var list<Reservation> $reservations */
         $reservations = $em->getRepository(Reservation::class)->createQueryBuilder('r')
             ->select('DISTINCT r')
-            ->innerJoin(MailCorrespondence::class, 'm', 'WITH', 'm.reservation = r')
+            ->innerJoin(MailCorrespondence::class, 'm', 'ON', 'm.reservation = r')
             ->where('m.template IN (:templates)')
             ->setParameter('templates', [$template, ...$template->getVariants()->toArray()])
             ->orderBy('r.id', \SortDirection::Descending)

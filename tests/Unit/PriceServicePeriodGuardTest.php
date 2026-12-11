@@ -54,8 +54,8 @@ final class PriceServicePeriodGuardTest extends TestCase
         $prices = $service->getPricesForReservationDays($reservation, 1, new ArrayCollection([$price]));
 
         self::assertSame([null, [$price], [$price], [$price], null], $prices);
-        self::assertSame($start, $period->getStart());
-        self::assertSame($end, $period->getEnd());
+        self::assertEquals(\DateTimeImmutable::createFromInterface($start), $period->getStart());
+        self::assertEquals(\DateTimeImmutable::createFromInterface($end), $period->getEnd());
         self::assertSame('2026-09-12', $start->format('Y-m-d'));
         self::assertSame('2026-09-14', $end->format('Y-m-d'));
         self::assertSame('2026-09-11', $reservation->getStartDate()->format('Y-m-d'));

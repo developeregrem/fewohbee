@@ -22,8 +22,8 @@ class Correspondence
     protected ?string $name = null;
     #[ORM\Column(type: 'text')]
     protected ?string $text = null;
-    #[ORM\Column(name: 'created', type: 'datetime')]
-    protected ?\DateTime $created = null;
+    #[ORM\Column(name: 'created', type: 'datetime_immutable')]
+    protected ?\DateTimeImmutable $created = null;
     #[ORM\ManyToOne(targetEntity: Template::class, inversedBy: 'correspondences')]
     protected ?Template $template = null;
     #[ORM\ManyToOne(targetEntity: Reservation::class, inversedBy: 'correspondences')]
@@ -37,7 +37,7 @@ class Correspondence
 
     public function __construct()
     {
-        $this->created = new \DateTime();
+        $this->created = new \DateTimeImmutable();
         $this->children = new ArrayCollection();
         $this->parents = new ArrayCollection();
     }
@@ -74,14 +74,14 @@ class Correspondence
     }
 
     /** @return $this */
-    public function setCreated(\DateTime $created): static
+    public function setCreated(\DateTimeInterface $created): static
     {
-        $this->created = $created;
+        $this->created = $created instanceof \DateTimeImmutable ? $created : \DateTimeImmutable::createFromInterface($created);
 
         return $this;
     }
 
-    public function getCreated(): \DateTime
+    public function getCreated(): \DateTimeImmutable
     {
         return $this->created;
     }

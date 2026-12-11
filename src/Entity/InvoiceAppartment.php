@@ -29,12 +29,14 @@ class InvoiceAppartment
     #[Assert\NotNull]
     #[Assert\Positive]
     private ?int $persons = null;
-    #[ORM\Column(name: 'start_date', type: 'date')]
+    /** @var \DateTimeImmutable|null */
+    #[ORM\Column(name: 'start_date', type: 'date_immutable')]
     #[Assert\NotNull]
-    private ?\DateTime $startDate = null;
-    #[ORM\Column(name: 'end_date', type: 'date')]
+    private ?\DateTimeInterface $startDate = null;
+    /** @var \DateTimeImmutable|null */
+    #[ORM\Column(name: 'end_date', type: 'date_immutable')]
     #[Assert\NotNull]
-    private ?\DateTime $endDate = null;
+    private ?\DateTimeInterface $endDate = null;
     /** @var int|float|numeric-string|null Keep the assigned representation, including DBAL decimal strings. */
     #[ORM\Column(type: 'decimal', precision: 10, scale: 2)]
     #[Assert\NotNull]
@@ -66,6 +68,17 @@ class InvoiceAppartment
         $this->isPerRoom = true;
     }
 
+    /** Normalize mutable dates stored by older versions in the session. */
+    public function __wakeup(): void
+    {
+        if ($this->startDate instanceof \DateTime) {
+            $this->startDate = \DateTimeImmutable::createFromMutable($this->startDate);
+        }
+        if ($this->endDate instanceof \DateTime) {
+            $this->endDate = \DateTimeImmutable::createFromMutable($this->endDate);
+        }
+    }
+
     public function getId(): int|string|null
     {
         return $this->id;
@@ -86,12 +99,12 @@ class InvoiceAppartment
         return $this->persons;
     }
 
-    public function getStartDate(): \DateTime
+    public function getStartDate(): \DateTimeImmutable
     {
         return $this->startDate;
     }
 
-    public function getEndDate(): \DateTime
+    public function getEndDate(): \DateTimeImmutable
     {
         return $this->endDate;
     }
@@ -166,9 +179,9 @@ class InvoiceAppartment
         $this->persons = $persons;
     }
 
-    public function setStartDate(?\DateTime $startDate): void
+    public function setStartDate(?\DateTimeInterface $startDate): void
     {
-        $this->startDate = $startDate;
+        $this->startDate = null === $startDate || $startDate instanceof \DateTimeImmutable ? $startDate : \DateTimeImmutable::createFromInterface($startDate);
     }
 
     public function isEventSpace(): bool
@@ -187,31 +200,31 @@ class InvoiceAppartment
      * The last day of an event: the stored end is the day after it, like at the reservation.
      * Never before the start, also for same-day entries. A position without dates has none yet.
      */
-    public function getLastDay(): ?\DateTime
+    public function getLastDay(): ?\DateTimeImmutable
     {
-        if (!$this->endDate instanceof \DateTime) {
+        if (null === $this->endDate) {
             return null;
         }
-        $lastDay = (clone $this->endDate)->modify('-1 day');
+        $lastDay = $this->endDate->modify('-1 day');
 
-        return $lastDay < $this->startDate ? clone $this->startDate : $lastDay;
+        return $lastDay < $this->startDate ? $this->startDate : $lastDay;
     }
 
     /** The end as people read it, like at the reservation: the departure day, for an event its last day. */
-    public function getVisibleEndDate(): ?\DateTime
+    public function getVisibleEndDate(): ?\DateTimeImmutable
     {
         return $this->eventSpace ? $this->getLastDay() : $this->endDate;
     }
 
     /** Takes the last day of an event as typed into the position form and stores the day after it. */
-    public function setLastDay(?\DateTime $lastDay): void
+    public function setLastDay(?\DateTimeInterface $lastDay): void
     {
-        $this->endDate = null === $lastDay ? null : (clone $lastDay)->modify('+1 day');
+        $this->endDate = null === $lastDay ? null : \DateTimeImmutable::createFromInterface($lastDay)->modify('+1 day');
     }
 
-    public function setEndDate(?\DateTime $endDate): void
+    public function setEndDate(?\DateTimeInterface $endDate): void
     {
-        $this->endDate = $endDate;
+        $this->endDate = null === $endDate || $endDate instanceof \DateTimeImmutable ? $endDate : \DateTimeImmutable::createFromInterface($endDate);
     }
 
     /** @param int|float|numeric-string|null $price */

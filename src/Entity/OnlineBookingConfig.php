@@ -104,12 +104,12 @@ class OnlineBookingConfig implements ContentTranslatable
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $allowedEmbeddingOrigins = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private \DateTime $updatedAt;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private \DateTimeImmutable $updatedAt;
 
     public function __construct()
     {
-        $this->updatedAt = new \DateTime('now');
+        $this->updatedAt = new \DateTimeImmutable('now');
     }
 
     public static function translatableFields(): array
@@ -121,7 +121,7 @@ class OnlineBookingConfig implements ContentTranslatable
     #[ORM\PreUpdate]
     public function touch(): void
     {
-        $this->updatedAt = new \DateTime('now');
+        $this->updatedAt = new \DateTimeImmutable('now');
     }
 
     public function getId(): ?int
@@ -390,14 +390,14 @@ class OnlineBookingConfig implements ContentTranslatable
         return $this;
     }
 
-    public function getUpdatedAt(): \DateTime
+    public function getUpdatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
     }
 
-    public function setUpdatedAt(\DateTime $updatedAt): self
+    public function setUpdatedAt(\DateTimeInterface $updatedAt): self
     {
-        $this->updatedAt = $updatedAt;
+        $this->updatedAt = $updatedAt instanceof \DateTimeImmutable ? $updatedAt : \DateTimeImmutable::createFromInterface($updatedAt);
 
         return $this;
     }

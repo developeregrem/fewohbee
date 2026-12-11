@@ -17,8 +17,8 @@ class RegistrationBookEntry
     private $id;
     #[ORM\Column(type: 'string', length: 10)]
     private $number;
-    #[ORM\Column(type: 'datetime', nullable: false)]
-    private $date;
+    #[ORM\Column(type: 'datetime_immutable', nullable: false)]
+    private \DateTimeImmutable $date;
     #[ORM\Column(type: 'string', length: 20, nullable: true)]
     private $salutation;
     #[ORM\Column(type: 'string', length: 45, nullable: true)]
@@ -27,8 +27,8 @@ class RegistrationBookEntry
     private $lastname;
     #[ORM\Column(type: 'string', length: 255, nullable: true)]
     private $company;
-    #[ORM\Column(type: 'date', nullable: true)]
-    private $birthday;
+    #[ORM\Column(type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $birthday = null;
     #[ORM\Column(type: 'string', length: 150, nullable: true)]
     private $address;
     #[ORM\Column(type: 'string', length: 10, nullable: true)]
@@ -52,7 +52,7 @@ class RegistrationBookEntry
 
     public function __construct()
     {
-        $this->date = new \DateTime();
+        $this->date = new \DateTimeImmutable();
     }
 
     public function getId()
@@ -65,7 +65,7 @@ class RegistrationBookEntry
         return $this->number;
     }
 
-    public function getDate(): \DateTime
+    public function getDate(): \DateTimeImmutable
     {
         return $this->date;
     }
@@ -115,9 +115,9 @@ class RegistrationBookEntry
         $this->number = $number;
     }
 
-    public function setDate($date): void
+    public function setDate(\DateTimeInterface $date): void
     {
-        $this->date = $date;
+        $this->date = $date instanceof \DateTimeImmutable ? $date : \DateTimeImmutable::createFromInterface($date);
     }
 
     public function setSalutation($salutation): void
@@ -185,16 +185,9 @@ class RegistrationBookEntry
         $this->reservation = $reservation;
     }
 
-    /**
-     * Set birthday.
-     *
-     * @param \DateTime $birthday
-     *
-     * @return RegistrationBookEntry
-     */
-    public function setBirthday($birthday)
+    public function setBirthday(?\DateTimeInterface $birthday): self
     {
-        $this->birthday = $birthday;
+        $this->birthday = null === $birthday || $birthday instanceof \DateTimeImmutable ? $birthday : \DateTimeImmutable::createFromInterface($birthday);
 
         return $this;
     }
@@ -202,7 +195,7 @@ class RegistrationBookEntry
     /**
      * Get birthday.
      */
-    public function getBirthday(): ?\DateTime
+    public function getBirthday(): ?\DateTimeImmutable
     {
         return $this->birthday;
     }

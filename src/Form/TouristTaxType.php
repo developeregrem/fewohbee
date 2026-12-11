@@ -86,11 +86,13 @@ class TouristTaxType extends AbstractType
                 'required' => false,
             ])
             ->add('validFrom', DateType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'tourist_tax.field.valid_from',
                 'widget' => 'single_text',
                 'required' => false,
             ])
             ->add('validTo', DateType::class, [
+                'input' => 'datetime_immutable',
                 'label' => 'tourist_tax.field.valid_to',
                 'widget' => 'single_text',
                 'required' => false,

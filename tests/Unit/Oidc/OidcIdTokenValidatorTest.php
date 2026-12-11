@@ -40,7 +40,7 @@ final class OidcIdTokenValidatorTest extends TestCase
     {
         // Claim-validation tests use fast asymmetric EC signatures. RS256 is
         // covered separately with a stable pre-signed fixture below.
-        self::$signingKey ??= JWKFactory::createECKey('P-256', ['alg' => 'ES256', 'use' => 'sig', 'kid' => 'key-1']);
+        self::$signingKey ??= (new JWKFactory())->ec('P-256', ['alg' => 'ES256', 'use' => 'sig', 'kid' => 'key-1']);
         $this->clock = new MockClock('2026-08-28 12:00:00');
     }
 
@@ -107,8 +107,7 @@ final class OidcIdTokenValidatorTest extends TestCase
         }
 
         $builder = new JWSBuilder(new AlgorithmManager([new ES256(), new HS256()]));
-        $jws = $builder->create()
-            ->withPayload(json_encode($claims, \JSON_THROW_ON_ERROR))
+        $jws = $builder->withPayload(json_encode($claims, \JSON_THROW_ON_ERROR))
             ->addSignature($key ?? self::$signingKey, $header)
             ->build();
 
@@ -249,7 +248,7 @@ final class OidcIdTokenValidatorTest extends TestCase
      */
     public function testRejectsSymmetricAlgorithms(): void
     {
-        $hmacKey = JWKFactory::createFromSecret('s3cr3t-s3cr3t-s3cr3t-s3cr3t-s3cr3t', ['alg' => 'HS256']);
+        $hmacKey = (new JWKFactory())->fromSecret('s3cr3t-s3cr3t-s3cr3t-s3cr3t-s3cr3t', ['alg' => 'HS256']);
 
         $this->expectException(OidcConfigurationException::class);
         $this->expectExceptionMessageMatches('/Unsupported ID token signature algorithm/');
@@ -258,7 +257,7 @@ final class OidcIdTokenValidatorTest extends TestCase
 
     public function testRejectsASignatureFromAnUnknownKey(): void
     {
-        $attackerKey = JWKFactory::createECKey('P-256', ['alg' => 'ES256', 'use' => 'sig', 'kid' => 'key-1']);
+        $attackerKey = (new JWKFactory())->ec('P-256', ['alg' => 'ES256', 'use' => 'sig', 'kid' => 'key-1']);
 
         $this->expectException(OidcConfigurationException::class);
         $this->expectExceptionMessageMatches('/signature could not be verified/');
@@ -314,7 +313,7 @@ final class OidcIdTokenValidatorTest extends TestCase
      */
     public function testRefetchesTheKeySetForAnUnknownKeyId(): void
     {
-        $stale = new JWKSet([JWKFactory::createECKey('P-256', ['alg' => 'ES256', 'use' => 'sig', 'kid' => 'old-key'])->toPublic()]);
+        $stale = new JWKSet([(new JWKFactory())->ec('P-256', ['alg' => 'ES256', 'use' => 'sig', 'kid' => 'old-key'])->toPublic()]);
         $rotated = new JWKSet([self::$signingKey->toPublic()]);
 
         $claims = $this->validator([$stale, $rotated])->validate($this->token(), self::NONCE);

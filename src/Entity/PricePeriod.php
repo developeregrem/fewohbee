@@ -13,9 +13,11 @@ class PricePeriod
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
     private ?int $id = null;
-    #[ORM\Column(type: 'date')]
+    /** @var \DateTimeImmutable|null */
+    #[ORM\Column(type: 'date_immutable')]
     private ?\DateTimeInterface $start = null;
-    #[ORM\Column(type: 'date')]
+    /** @var \DateTimeImmutable|null */
+    #[ORM\Column(type: 'date_immutable')]
     private ?\DateTimeInterface $end = null;
     /** Optional label, e.g. the event the period was created for. */
     #[ORM\Column(type: 'string', length: 100, nullable: true)]
@@ -24,31 +26,42 @@ class PricePeriod
     #[ORM\JoinColumn(nullable: false)]
     private ?Price $price = null;
 
+    /** Normalize mutable dates stored by older versions in the session. */
+    public function __wakeup(): void
+    {
+        if ($this->start instanceof \DateTime) {
+            $this->start = \DateTimeImmutable::createFromMutable($this->start);
+        }
+        if ($this->end instanceof \DateTime) {
+            $this->end = \DateTimeImmutable::createFromMutable($this->end);
+        }
+    }
+
     public function getId(): ?int
     {
         return $this->id;
     }
 
-    public function getStart(): ?\DateTimeInterface
+    public function getStart(): ?\DateTimeImmutable
     {
         return $this->start;
     }
 
     public function setStart(\DateTimeInterface $start): self
     {
-        $this->start = $start;
+        $this->start = $start instanceof \DateTimeImmutable ? $start : \DateTimeImmutable::createFromInterface($start);
 
         return $this;
     }
 
-    public function getEnd(): ?\DateTimeInterface
+    public function getEnd(): ?\DateTimeImmutable
     {
         return $this->end;
     }
 
     public function setEnd(\DateTimeInterface $end): self
     {
-        $this->end = $end;
+        $this->end = $end instanceof \DateTimeImmutable ? $end : \DateTimeImmutable::createFromInterface($end);
 
         return $this;
     }

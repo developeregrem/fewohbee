@@ -83,8 +83,8 @@ class CalendarEntry
      * Set once staff acknowledges the day-before reminder for this date -
      * only relevant when the owning Calendar has requiresConfirmation set.
      */
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?\DateTime $confirmedAt = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $confirmedAt = null;
 
     /** Who acknowledged the reminder. */
     #[ORM\ManyToOne(targetEntity: User::class)]
@@ -186,14 +186,14 @@ class CalendarEntry
         return null === $this->sourceUid;
     }
 
-    public function getConfirmedAt(): ?\DateTime
+    public function getConfirmedAt(): ?\DateTimeImmutable
     {
         return $this->confirmedAt;
     }
 
-    public function setConfirmedAt(?\DateTime $confirmedAt): self
+    public function setConfirmedAt(?\DateTimeInterface $confirmedAt): self
     {
-        $this->confirmedAt = $confirmedAt;
+        $this->confirmedAt = null === $confirmedAt || $confirmedAt instanceof \DateTimeImmutable ? $confirmedAt : \DateTimeImmutable::createFromInterface($confirmedAt);
 
         return $this;
     }

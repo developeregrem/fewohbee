@@ -37,11 +37,11 @@ class TaxRate
     #[Assert\Length(max: 4)]
     private ?string $datevInputBuKey = null;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]
-    private ?\DateTime $validFrom = null;
+    #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $validFrom = null;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]
-    private ?\DateTime $validTo = null;
+    #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $validTo = null;
 
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     private bool $isDefault = false;
@@ -125,26 +125,26 @@ class TaxRate
         return $this;
     }
 
-    public function getValidFrom(): ?\DateTime
+    public function getValidFrom(): ?\DateTimeImmutable
     {
         return $this->validFrom;
     }
 
-    public function setValidFrom(?\DateTime $validFrom): self
+    public function setValidFrom(?\DateTimeInterface $validFrom): self
     {
-        $this->validFrom = $validFrom;
+        $this->validFrom = null === $validFrom || $validFrom instanceof \DateTimeImmutable ? $validFrom : \DateTimeImmutable::createFromInterface($validFrom);
 
         return $this;
     }
 
-    public function getValidTo(): ?\DateTime
+    public function getValidTo(): ?\DateTimeImmutable
     {
         return $this->validTo;
     }
 
-    public function setValidTo(?\DateTime $validTo): self
+    public function setValidTo(?\DateTimeInterface $validTo): self
     {
-        $this->validTo = $validTo;
+        $this->validTo = null === $validTo || $validTo instanceof \DateTimeImmutable ? $validTo : \DateTimeImmutable::createFromInterface($validTo);
 
         return $this;
     }

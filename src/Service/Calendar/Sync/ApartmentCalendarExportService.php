@@ -92,7 +92,7 @@ final class ApartmentCalendarExportService
      */
     private function addReservationEvent(VCalendar $calendar, Reservation $reservation, CalendarSync $sync): void
     {
-        $createdAt = \DateTimeImmutable::createFromMutable($reservation->getReservationDate())
+        $createdAt = $reservation->getReservationDate()
             ->setTimezone(new \DateTimeZone('UTC'));
 
         $event = $calendar->add('VEVENT', [

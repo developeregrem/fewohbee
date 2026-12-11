@@ -89,12 +89,12 @@ class GuestCheckInConfig implements ContentTranslatable
     #[ORM\JoinColumn(name: 'invitation_template_id', nullable: true, onDelete: 'SET NULL')]
     private ?Template $invitationTemplate = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private \DateTime $updatedAt;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private \DateTimeImmutable $updatedAt;
 
     public function __construct()
     {
-        $this->updatedAt = new \DateTime('now');
+        $this->updatedAt = new \DateTimeImmutable('now');
     }
 
     public static function translatableFields(): array
@@ -106,7 +106,7 @@ class GuestCheckInConfig implements ContentTranslatable
     #[ORM\PreUpdate]
     public function touch(): void
     {
-        $this->updatedAt = new \DateTime('now');
+        $this->updatedAt = new \DateTimeImmutable('now');
     }
 
     public function getId(): ?int
@@ -271,7 +271,7 @@ class GuestCheckInConfig implements ContentTranslatable
         return $this;
     }
 
-    public function getUpdatedAt(): \DateTime
+    public function getUpdatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
     }

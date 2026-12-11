@@ -38,8 +38,8 @@ class CalendarSyncImport
     #[ORM\Column(type: 'string', length: 50)]
     private string $conflictStrategy = self::CONFLICT_MARK;
 
-    #[ORM\Column(type: 'datetime', nullable: true)]
-    private ?\DateTimeInterface $lastSyncAt = null;
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $lastSyncAt = null;
 
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $lastSyncError = null;
@@ -135,7 +135,7 @@ class CalendarSyncImport
     }
 
     /** Return the last successful sync timestamp. */
-    public function getLastSyncAt(): ?\DateTimeInterface
+    public function getLastSyncAt(): ?\DateTimeImmutable
     {
         return $this->lastSyncAt;
     }
@@ -143,7 +143,7 @@ class CalendarSyncImport
     /** Set the last successful sync timestamp. */
     public function setLastSyncAt(?\DateTimeInterface $lastSyncAt): self
     {
-        $this->lastSyncAt = $lastSyncAt;
+        $this->lastSyncAt = null === $lastSyncAt || $lastSyncAt instanceof \DateTimeImmutable ? $lastSyncAt : \DateTimeImmutable::createFromInterface($lastSyncAt);
 
         return $this;
     }

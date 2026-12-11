@@ -184,10 +184,10 @@ class ReceiptBookingService
         $debit = $entry->getDebitAccount();
         $credit = $entry->getCreditAccount();
         if (null !== $credit && self::isPaymentAccount($credit)) {
-            return [$entry, \DateTimeImmutable::createFromMutable($entry->getDate()), $credit, true];
+            return [$entry, $entry->getDate(), $credit, true];
         }
         if (null !== $debit && self::isPaymentAccount($debit)) {
-            return [$entry, \DateTimeImmutable::createFromMutable($entry->getDate()), $debit, false];
+            return [$entry, $entry->getDate(), $debit, false];
         }
 
         throw new ReceiptBookingException('accounting.receipt_booking.error.entry_not_a_payment');
