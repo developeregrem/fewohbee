@@ -129,10 +129,10 @@ final class IcsFeedClientTest extends TestCase
     public function testRedirectToPrivateTargetIsRejectedWithoutRequestingIt(int $status): void
     {
         $transport = new MockHttpClient([
-            self::redirect($status, 'http://169.254.169.254/latest/meta-data/'),
+            self::redirect($status, 'https://192.168.1.21/calendar.ics'),
             new MockResponse('BEGIN:VCALENDAR'),
         ]);
-        // Only the listed NAS is approved; the metadata address stays blocked on every hop.
+        // Approving one NAS does not permit redirects to other private hosts.
         $client = new IcsFeedClient($transport, ['192.168.1.20']);
 
         try {
@@ -140,6 +140,23 @@ final class IcsFeedClientTest extends TestCase
             self::fail('Expected an IcsFeedException.');
         } catch (IcsFeedException $exception) {
             self::assertSame(IcsFeedFailure::Unreachable, $exception->failure);
+        }
+
+        self::assertSame(1, $transport->getRequestsCount());
+    }
+
+    public function testRedirectFromHttpsToHttpIsRejectedWithoutRequestingIt(): void
+    {
+        $transport = new MockHttpClient([
+            self::redirect(302, 'http://93.184.216.34/calendar.ics'),
+        ]);
+        $client = new IcsFeedClient($transport);
+
+        try {
+            $client->fetch('https://93.184.216.34/calendar.ics');
+            self::fail('Expected an IcsFeedException.');
+        } catch (IcsFeedException $exception) {
+            self::assertSame(IcsFeedFailure::Redirect, $exception->failure);
         }
 
         self::assertSame(1, $transport->getRequestsCount());

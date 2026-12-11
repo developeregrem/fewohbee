@@ -15,6 +15,7 @@ use App\Service\Calendar\Sync\ApartmentCalendarExportService;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -158,18 +159,14 @@ final class RoomBlockControllerTest extends WebTestCase
         self::assertSame('Editiert', $reloaded->getReason());
         self::assertSame('2031-11-02', $reloaded->getStartDate()->format('Y-m-d'));
 
-        // delete (CSRF-protected): the delete token lives inside the escaped data-bs-content
-        // popover attribute (not a DOM node). The decoded details HTML holds two _token inputs —
-        // the edit form's first, the delete popover's last.
-        $client->request('GET', sprintf('/reservation/blocks/%d', $block->getId()));
+        $crawler = $client->request('GET', sprintf('/reservation/blocks/%d', $block->getId()));
         self::assertResponseIsSuccessful();
-        $html = html_entity_decode((string) $client->getResponse()->getContent(), ENT_QUOTES);
-        self::assertGreaterThanOrEqual(2, preg_match_all('/name="_token"\s+value="([^"]+)"/', $html, $all));
-        $deleteToken = end($all[1]);
+        $popover = new Crawler($crawler->filter('[data-popover="delete"]')->attr('data-bs-content'));
+        $deleteToken = $popover->filter('input[name="_token"]')->attr('value');
         $client->request('DELETE', sprintf('/reservation/blocks/%d/delete', $block->getId()), ['_token' => $deleteToken]);
         self::assertResponseIsSuccessful();
-        $this->getEntityManager()->clear();
-        self::assertNull($this->getEntityManager()->getRepository(RoomBlock::class)->find($block->getId()));
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertNull($em->find(RoomBlock::class, $block->getId()));
     }
 
     public function testBulkDeleteRemovesSelectedBlocks(): void

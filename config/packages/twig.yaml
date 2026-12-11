@@ -1,6 +1,11 @@
+parameters:
+    app.twig_cache_version: !php/const Symfony\Component\HttpKernel\Kernel::VERSION_ID
+
 twig:
     file_name_pattern: '*.twig'
     default_path: '%kernel.project_dir%/templates'
+    # Symfony upgrades can change the compiled calls to Twig extensions.
+    cache: '%kernel.cache_dir%/twig-%app.twig_cache_version%'
     debug: '%kernel.debug%'
     strict_variables: '%kernel.debug%'
     form_themes: ['form/fewohbee_bootstrap_5_layout.html.twig']

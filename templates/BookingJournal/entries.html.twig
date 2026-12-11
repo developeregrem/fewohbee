@@ -118,7 +118,7 @@
                 </div>
             {% endif %}
         </div>
-        {% if entries|length == 0 %}
+        {% if entries.totalCount == 0 %}
             <twig:EmptyState icon="book-open" :title="'accounting.journal.entry.empty'|trans"/>
         {% else %}
         <div class="table-responsive">
@@ -236,7 +236,7 @@
         {% endif %}
         {# The count of the whole month (within the chosen book and search), as in the other lists #}
         <div class="data-footer">
-            <span>{{ 'accounting.journal.batch.entries.count'|trans({'%count%': entries|length}) }}</span>
+            <span>{{ 'accounting.journal.batch.entries.count'|trans({'%count%': entries.totalCount}) }}</span>
             {% include 'paginator.html.twig' with { 'url': path('journal.batch.entries', {'id': batch.id, 'filter': filter}), 'search': search } %}
         </div>
     </div>

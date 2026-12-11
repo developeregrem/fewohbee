@@ -188,8 +188,8 @@ final class BankImportControllerTest extends WebTestCase
         self::assertSame('-5.00', $recurringLine['splits'][1]['amount']);
         self::assertSame('-30.00', $recurringLine['splits'][2]['amount']);
 
-        $em = $this->getEntityManager();
-        $rule = $em->getRepository(BankImportRule::class)->find((int) $ruleResponse['ruleId']);
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $rule = $em->find(BankImportRule::class, (int) $ruleResponse['ruleId']);
         self::assertNotNull($rule);
         $em->remove($rule);
         $em->flush();

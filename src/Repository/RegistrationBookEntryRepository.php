@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use Doctrine\ORM\EntityRepository;
-use Doctrine\ORM\Tools\Pagination\Paginator;
+use Doctrine\ORM\Tools\Pagination\OffsetPaginator;
+use Doctrine\ORM\Tools\Pagination\Window;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 
 /**
  * Description of RegistrationBookRepository.
@@ -30,7 +32,8 @@ class RegistrationBookEntryRepository extends EntityRepository
         return $q->getSingleScalarResult();
     }
 
-    public function findByFilter($search, $page = 1, $limit = 20)
+    /** @return WindowPage<\App\Entity\RegistrationBookEntry> */
+    public function findByFilter(string $search, int|string $page = 1, int $limit = 20): WindowPage
     {
         $q = $this
             ->createQueryBuilder('c')
@@ -40,13 +43,10 @@ class RegistrationBookEntryRepository extends EntityRepository
             ->setParameter('search', '%'.$search.'%')
             ->addOrderBy('c.year', \SortDirection::Descending)
             ->addOrderBy('c.date', \SortDirection::Descending)
-            ->setFirstResult(($page - 1) * $limit)
-            ->setMaxResults($limit)
             ->getQuery();
 
-        $paginator = new Paginator($q, $fetchJoinCollection = false);
-
-        return $paginator;
+        return (new OffsetPaginator(fetchJoinCollection: false))
+            ->paginate($q, Window::fromPageNumberAndSize(max(1, (int) $page), $limit));
     }
 
     /**

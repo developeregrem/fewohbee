@@ -68,6 +68,18 @@ final class RoleAccessTest extends WebTestCase
         }
     }
 
+    public function testLogoutClearsTheAuthenticatedSession(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUserWithRoles(['ROLE_ADMIN']));
+
+        $client->request('GET', $this->generatePath('_logout_main'));
+
+        self::assertResponseRedirects($this->generatePath('dashboard.redirect'));
+        $client->request('GET', '/profile');
+        self::assertResponseRedirects('/login');
+    }
+
     /**
      * @param string[] $roleCodes
      */

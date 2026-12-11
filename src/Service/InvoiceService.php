@@ -1174,7 +1174,7 @@ class InvoiceService
             $invoice->setBuyerReference($address->getBuyerReference());
             $invoice->setCustomerIBAN($address->getCustomerIBAN());
         }
-        $requestStack->getSession()->set('newInvoice', $invoice);
+        $this->saveInvoiceInCreation($invoice, $requestStack);
     }
 
     /**
@@ -1202,6 +1202,11 @@ class InvoiceService
         }
 
         return $requestStack->getSession()->get('newInvoice');
+    }
+
+    public function saveInvoiceInCreation(Invoice $invoice, RequestStack $requestStack): void
+    {
+        $requestStack->getSession()->set('newInvoice', $invoice);
     }
 
     /**

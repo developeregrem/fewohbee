@@ -20,8 +20,6 @@ use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 
 final class BookingJournalControllerTest extends WebTestCase
 {
-    private EntityManagerInterface $em;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -356,8 +354,9 @@ final class BookingJournalControllerTest extends WebTestCase
 
         $this->deleteTaxRate($client, $rate);
 
+        $em = $this->getEntityManager();
         self::assertNotNull(
-            $em->getRepository(TaxRate::class)->find($rate->getId()),
+            $em->find(TaxRate::class, $rate->getId()),
             'a tax rate a workflow books with was deleted'
         );
         // Named as the workflow's doing, not the journal's: the way out differs.
@@ -366,13 +365,13 @@ final class BookingJournalControllerTest extends WebTestCase
         self::assertSame(['accounting.taxrates.flash.cannot_delete_in_workflow'], $session->getFlashBag()->peek('warning'));
 
         // Re-read: submitting the delete cleared the manager the entity came from.
-        $em->remove($em->getRepository(Workflow::class)->find($workflow->getId()));
+        $em->remove($em->find(Workflow::class, $workflow->getId()));
         $em->flush();
 
         $this->deleteTaxRate($client, $rate);
 
         self::assertNull(
-            $em->getRepository(TaxRate::class)->find($rate->getId()),
+            $this->getEntityManager()->find(TaxRate::class, $rate->getId()),
             'the rate stayed undeletable although nothing references it any more'
         );
     }
@@ -410,6 +409,9 @@ final class BookingJournalControllerTest extends WebTestCase
 
         // Last page of May: forward goes to June
         $crawler = $client->request('GET', '/journal/batch/'.$mayId.'?page=2');
+        self::assertResponseIsSuccessful();
+        self::assertCount(1, $crawler->filter('tbody tr'));
+        self::assertStringContainsString('41', $crawler->filter('.data-footer > span')->text());
         $next = (string) $crawler->filter('.period-pager-next')->attr('href');
         self::assertStringContainsString('/journal/batch/'.$juneId, $next);
         self::assertStringNotContainsString('page=', $next);
@@ -532,11 +534,7 @@ final class BookingJournalControllerTest extends WebTestCase
 
     private function getEntityManager(): EntityManagerInterface
     {
-        if (!isset($this->em)) {
-            $this->em = static::getContainer()->get(ManagerRegistry::class)->getManager();
-        }
-
-        return $this->em;
+        return static::getContainer()->get(EntityManagerInterface::class);
     }
 
     /**

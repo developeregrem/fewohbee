@@ -98,14 +98,13 @@ final class TaxRateRepositoryTest extends KernelTestCase
 
     public function testFindByRateWithDateReturnsValidMatch(): void
     {
-        $this->createTaxRate('Current 16', '16.00')
-            ->setValidFrom(new \DateTime('2025-01-01'));
+        $rate = $this->createTaxRate('Date lookup match', '16.37');
+        $rate->setValidFrom(new \DateTime('2025-01-01'));
         $this->em->flush();
 
-        $found = $this->repo->findByRate(16.0, new \DateTime('2025-06-15'));
+        $found = $this->repo->findByRate(16.37, new \DateTime('2025-06-15'));
 
-        self::assertNotNull($found);
-        self::assertSame('Current 16', $found->getName());
+        self::assertSame($rate, $found);
     }
 
     // ── createValidAtQueryBuilder ───────────────────────────────────

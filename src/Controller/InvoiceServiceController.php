@@ -73,9 +73,10 @@ class InvoiceServiceController extends AbstractController
         $page = $request->query->get('page', 1);
 
         $invoices = $em->getRepository(Invoice::class)->findByFilter($search, $page, $this->perPage);
+        $page = $invoices->getPageNumber();
 
         // calculate the number of pages for pagination
-        $pages = ceil($invoices->count() / $this->perPage);
+        $pages = ceil($invoices->getTotalCount() / $this->perPage);
 
         return $this->render(
             'Invoices/index.html.twig',
@@ -101,9 +102,10 @@ class InvoiceServiceController extends AbstractController
         $search = $request->request->get('search', '');
         $page = $request->request->get('page', 1);
         $invoices = $em->getRepository(Invoice::class)->findByFilter($search, $page, $this->perPage);
+        $page = $invoices->getPageNumber();
 
         // calculate the number of pages for pagination
-        $pages = ceil($invoices->count() / $this->perPage);
+        $pages = ceil($invoices->getTotalCount() / $this->perPage);
 
         $templateId = $ts->getTemplateId($doctrine, $requestStack, 'TEMPLATE_INVOICE_PDF', 'invoice-template-id');
 
@@ -309,6 +311,7 @@ class InvoiceServiceController extends AbstractController
         if (null === $invoice->getPaymentDueDate()) {
             $invoice->setPaymentDueDate($invoice->defaultPaymentDueDate($settings));
         }
+        $is->saveInvoiceInCreation($invoice, $requestStack);
 
         // The invoice needs at least one position (apartment or miscellaneous) to be billable;
         // number/date are auto-filled, so they no longer gate the continue button.
@@ -359,6 +362,7 @@ class InvoiceServiceController extends AbstractController
                 $invoice->setPaymentDueDate($dueDate);
             }
         }
+        $is->saveInvoiceInCreation($invoice, $requestStack);
 
         return new Response('', Response::HTTP_NO_CONTENT);
     }
@@ -370,7 +374,7 @@ class InvoiceServiceController extends AbstractController
     public function showChangeCustomerInvoiceFormAction(ManagerRegistry $doctrine, InvoiceService $is, EInvoiceReadinessService $readinessService, Request $request, RequestStack $requestStack)
     {
         $reservations = $is->getInvoiceReservationsInCreation($requestStack);
-        $invoice = $is->getInvoiceInCreation($requestStack);
+        $invoice = clone $is->getInvoiceInCreation($requestStack);
 
         $form = $this->createForm(InvoiceCustomerType::class, $invoice, [
             'action' => $this->generateUrl('invoices.show.change.customer'),
@@ -378,7 +382,8 @@ class InvoiceServiceController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            // no need to explicitly write back to session since reference to invoice is still there
+            $is->saveInvoiceInCreation($invoice, $requestStack);
+
             return $this->forward('App\Controller\InvoiceServiceController::showCreateInvoicePositionsFormAction');
         }
 
@@ -818,7 +823,7 @@ class InvoiceServiceController extends AbstractController
     public function createNewInvoiceAction(EntityManagerInterface $em, CSRFProtectionService $csrf, RequestStack $requestStack, InvoiceService $is, EventDispatcherInterface $eventDispatcher, InvoiceRepository $invoiceRepository, Request $request)
     {
         $error = false;
-        $invoice = $is->getInvoiceInCreation($requestStack);
+        $invoice = clone $is->getInvoiceInCreation($requestStack);
 
         $form = $this->createForm(InvoicePaymentRemarkType::class, $invoice, [
             'action' => $this->generateUrl('invoices.create.invoice'),
@@ -853,6 +858,7 @@ class InvoiceServiceController extends AbstractController
             $em->persist($invoice);
 
             foreach ($newInvoicePositionsAppartmentsArray as $appartmentPosition) {
+                $appartmentPosition = clone $appartmentPosition;
                 $appartmentPosition->setInvoice($invoice);
                 if (null !== ($ra = $appartmentPosition->getRevenueAccount())) {
                     $appartmentPosition->setRevenueAccount($em->getReference(AccountingAccount::class, $ra->getId()));
@@ -861,6 +867,7 @@ class InvoiceServiceController extends AbstractController
             }
 
             foreach ($newInvoicePositionsMiscellaneousArray as $miscellaneousPosition) {
+                $miscellaneousPosition = clone $miscellaneousPosition;
                 $miscellaneousPosition->setInvoice($invoice);
                 // Position lives in session between requests → its revenueAccount is detached.
                 // Re-attach via a managed reference so persist() doesn't treat it as a new entity.
@@ -876,6 +883,7 @@ class InvoiceServiceController extends AbstractController
             }
 
             $em->flush();
+            $is->unsetInvoiceInCreation($requestStack);
             $em->refresh($invoice);
 
             $eventDispatcher->dispatch(new InvoiceCreatedEvent($invoice));

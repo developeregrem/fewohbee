@@ -96,6 +96,10 @@ final class InvoiceReservationSelectionTest extends WebTestCase
         self::assertEqualsCanonicalizing($before['selection'], $invoice->getReservations()->map(static fn (Reservation $reservation): int => $reservation->getId())->toArray());
         self::assertCount($before['apartments'], $invoice->getAppartments());
         self::assertCount($before['miscellaneous'], $invoice->getPositions());
+        $session = $this->session();
+        self::assertFalse($session->has('newInvoice'));
+        self::assertFalse($session->has('invoicePositionsAppartments'));
+        self::assertFalse($session->has('invoicePositionsMiscellaneous'));
     }
 
     public function testTheCreationDialogStillRequiresAuthentication(): void

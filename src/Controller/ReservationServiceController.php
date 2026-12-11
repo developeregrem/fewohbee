@@ -372,7 +372,7 @@ class ReservationServiceController extends AbstractController
             $requestStack->getSession()->set('reservationInCreation', $newReservationsInformationArray);
             $requestStack->getSession()->set('customersInReservation', []);
             $requestStack->getSession()->remove('customersInReservation');    // unset
-            $requestStack->getSession()->remove('reservatioInCreationPrices');
+            $requestStack->getSession()->remove(ReservationService::SESSION_CREATION_PRICES);
         } else {
             $newReservationsInformationArray = $requestStack->getSession()->get('reservationInCreation', []);
         }
@@ -543,7 +543,7 @@ class ReservationServiceController extends AbstractController
             $newReservationsInformationArray = [];
             $requestStack->getSession()->set('reservationInCreation', $newReservationsInformationArray);
             $requestStack->getSession()->remove('customersInReservation');
-            $requestStack->getSession()->remove('reservatioInCreationPrices');
+            $requestStack->getSession()->remove(ReservationService::SESSION_CREATION_PRICES);
         } else {
             $newReservationsInformationArray = $requestStack->getSession()->get('reservationInCreation', []);
         }
@@ -708,9 +708,10 @@ class ReservationServiceController extends AbstractController
 
         $em = $doctrine->getManager();
         $customers = $em->getRepository(Customer::class)->getCustomersLike('%'.$search.'%', $page, $this->perPage);
+        $page = $customers->getPageNumber();
 
         // calculate the number of pages for pagination
-        $pages = ceil($customers->count() / $this->perPage);
+        $pages = ceil($customers->getTotalCount() / $this->perPage);
 
         return $this->render('Reservations/reservation_form_show_customers.html.twig', [
             'customers' => $customers,
@@ -799,6 +800,7 @@ class ReservationServiceController extends AbstractController
 
         $newReservationsInformationArray = $requestStack->getSession()->get('reservationInCreation');
         $rs->setCustomerInReservationInformationArray($newReservationsInformationArray, $booker);
+        $requestStack->getSession()->set('reservationInCreation', $newReservationsInformationArray);
 
         $reservations = $rs->createReservationsFromReservationInformationArray($newReservationsInformationArray);
 
@@ -825,7 +827,6 @@ class ReservationServiceController extends AbstractController
         }
 
         $rs->getMiscPricesInCreation($is, $reservations, $ps, $requestStack);
-        $pricesInCreation = $requestStack->getSession()->get('reservatioInCreationPrices', []);
         $guestCategoriesById = [];
         $gCategories = $em->getRepository(GuestCategory::class)->findBy([], ['sortOrder' => 'ASC', 'id' => 'ASC']);
         foreach ($gCategories as $gc) {
@@ -836,10 +837,6 @@ class ReservationServiceController extends AbstractController
         foreach ($reservations as $reservation) {
             $is->prefillAppartmentPositions($reservation, $requestStack);
 
-            // add selected misc prices to reservation
-            foreach ($pricesInCreation as $priceInCreation) {
-                $reservation->addPrice($priceInCreation);
-            }
         }
         $apartmentPricePositions = $requestStack->getSession()->get('invoicePositionsAppartments');
         // Re-read after prefillAppartmentPositions so the snapshot includes
@@ -926,7 +923,7 @@ class ReservationServiceController extends AbstractController
 
             $customersInReservation = $requestStack->getSession()->get('customersInReservation');
 
-            $pricesInCreation = $requestStack->getSession()->get('reservatioInCreationPrices', []);
+            $pricesInCreation = $rs->getPricesInCreation($requestStack);
             $groupUuid = count($reservations) > 1 ? Uuid::v4() : null;
 
             foreach ($reservations as $reservation) {
@@ -949,9 +946,7 @@ class ReservationServiceController extends AbstractController
                 }
 
                 // add selected misc prices to reservation
-                foreach ($pricesInCreation as $priceInCreation) {
-                    // we need to fetch the entity again because it is not managed anymore by the entitymanager when loading from the session
-                    $price = $em->getRepository(Price::class)->find($priceInCreation->getId());
+                foreach ($pricesInCreation as $price) {
                     $reservation->addPrice($price);
                 }
                 if (!$rs->isApartmentAvailable($reservation->getStartDate(), $reservation->getEndDate(), $reservation->getAppartment(), $reservation->getPersons())) {
@@ -1440,9 +1435,10 @@ class ReservationServiceController extends AbstractController
 
         $em = $doctrine->getManager();
         $customers = $em->getRepository(Customer::class)->getCustomersLike('%'.$request->request->get('lastname').'%', $page, $this->perPage);
+        $page = $customers->getPageNumber();
 
         // calculate the number of pages for pagination
-        $pages = ceil($customers->count() / $this->perPage);
+        $pages = ceil($customers->getTotalCount() / $this->perPage);
 
         return $this->render('Reservations/reservation_form_edit_show_customers.html.twig', [
             'customers' => $customers,

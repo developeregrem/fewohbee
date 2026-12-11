@@ -6,7 +6,9 @@ namespace App\Repository;
 
 use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\NoResultException;
-use Doctrine\ORM\Tools\Pagination\Paginator;
+use Doctrine\ORM\Tools\Pagination\OffsetPaginator;
+use Doctrine\ORM\Tools\Pagination\Window;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 
 /**
  * CashJournalRepository.
@@ -33,9 +35,9 @@ class CashJournalRepository extends EntityRepository
      * @param int|string $page Integer page number, including query-string values
      * @param int $limit
      *
-     * @return Paginator<\App\Entity\CashJournal>
+     * @return WindowPage<\App\Entity\CashJournal>
      */
-    public function findByFilter($search, $page = 1, $limit = 20)
+    public function findByFilter(int|string $search, int|string $page = 1, int $limit = 20): WindowPage
     {
         $q = $this
             ->createQueryBuilder('cj')
@@ -43,12 +45,10 @@ class CashJournalRepository extends EntityRepository
             ->where('cj.cashYear = :search')
             ->setParameter('search', $search)
             ->addOrderBy('cj.cashMonth', \SortDirection::Descending)
-            ->setFirstResult(($page - 1) * $limit)
-            ->setMaxResults($limit)
             ->getQuery();
-        $paginator = new Paginator($q, $fetchJoinCollection = false);
 
-        return $paginator;
+        return (new OffsetPaginator(fetchJoinCollection: false))
+            ->paginate($q, Window::fromPageNumberAndSize(max(1, (int) $page), $limit));
     }
 
     /** @return \App\Entity\CashJournal|null Journal for the latest year/month, or null when none exists */

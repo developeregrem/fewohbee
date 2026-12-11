@@ -24,17 +24,18 @@ use App\Event\ReservationStatusChangedEvent;
 use App\Exception\InvalidReservationPeriodException;
 use App\Repository\GuestCategoryRepository;
 use App\Service\Pricing\PricePromiseService;
-use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 class ReservationService
 {
     public const SESSION_SELECTED_RESERVATIONS = 'selectedReservationIds';
+    public const SESSION_CREATION_PRICES = 'reservatioInCreationPrices';
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -634,33 +635,64 @@ class ReservationService
         $session->getFlashBag()->add($type, $message);
     }
 
-    /**
-     * Toggles a selected or deselected price for reservations in creation and stores them in the session.
-     */
     public function toggleInCreationPrice(Price $price, RequestStack $requestStack): void
     {
         if (!$price->getActive()) {
             return;
         }
 
-        $prices = $requestStack->getSession()->get('reservatioInCreationPrices', new ArrayCollection());
-
-        $exists = $prices->exists(fn ($key, $value) => $value->getId() === $price->getId());
-
-        if (!$exists) {
-            $prices[] = $price;
+        $session = $requestStack->getSession();
+        $ids = $this->getCreationPriceIds($session);
+        $id = (int) $price->getId();
+        $index = array_search($id, $ids, true);
+        if (false === $index) {
+            $ids[] = $id;
         } else {
-            $toDeleteKeys = $prices->filter(fn ($element) => $element->getId() === $price->getId())
-            ->getKeys();
-            $prices->remove($toDeleteKeys[0]);
+            unset($ids[$index]);
         }
 
-        $requestStack->getSession()->set('reservatioInCreationPrices', $prices);
+        $session->set(self::SESSION_CREATION_PRICES, array_values($ids));
+    }
+
+    /** @return list<Price> */
+    public function getPricesInCreation(RequestStack $requestStack): array
+    {
+        $ids = $this->getCreationPriceIds($requestStack->getSession());
+        if ([] === $ids) {
+            return [];
+        }
+
+        $pricesById = [];
+        foreach ($this->em->getRepository(Price::class)->findBy(['id' => $ids]) as $price) {
+            $pricesById[$price->getId()] = $price;
+        }
+
+        $prices = [];
+        foreach ($ids as $id) {
+            if (isset($pricesById[$id])) {
+                $prices[] = $pricesById[$id];
+            }
+        }
+
+        return $prices;
+    }
+
+    /** @return list<int> */
+    private function getCreationPriceIds(SessionInterface $session): array
+    {
+        $selection = $session->get(self::SESSION_CREATION_PRICES, []);
+        // Older drafts store Doctrine entities. Keep their selection while detaching it from the entity graph.
+        if ($selection instanceof Collection) {
+            $selection = $selection->map(static fn (Price $price): int => (int) $price->getId())->getValues();
+            $session->set(self::SESSION_CREATION_PRICES, $selection);
+        }
+
+        return $selection;
     }
 
     /**
-     * Rebuilds and returns the miscellaneous invoice positions for reservations in creation.
-     * The session list is replaced on each call and also includes any tourist-tax positions.
+     * Rebuilds the draft's miscellaneous invoice positions, including any tourist-tax positions.
+     * The first preview preselects the active prices marked as default.
      *
      * @param array<Reservation> $reservations
      *
@@ -668,54 +700,24 @@ class ReservationService
      */
     public function getMiscPricesInCreation(InvoiceService $is, array $reservations, PriceService $ps, RequestStack $requestStack): array
     {
-        // prices will be filles based on already selected prices
-        if (null !== $requestStack->getSession()->get('reservatioInCreationPrices', null)) {
-            $prices = $requestStack->getSession()->get('reservatioInCreationPrices');
-            $prices = $prices->filter(static fn (Price $price) => $price->getActive());
-            $requestStack->getSession()->set('reservatioInCreationPrices', $prices);
-            $requestStack->getSession()->set('invoicePositionsMiscellaneous', []);
+        $session = $requestStack->getSession();
+        $prices = $session->has(self::SESSION_CREATION_PRICES)
+            ? array_filter($this->getPricesInCreation($requestStack), static fn (Price $price): bool => (bool) $price->getActive())
+            : $ps->getUniquePricesForReservations($reservations, 1)
+                ->filter(static fn (Price $price): bool => $price->getActive() && $price->getIsDefaultActiveInReservationCreation())
+                ->getValues();
 
-            // assign selected prices to reservations for getting the invoice price positions based on that prices
-            $reservations = $this->setPricesToReservations($prices, $reservations);
-            $is->prefillMiscPositionsWithReservations($reservations, $requestStack, true);
-
-            return $requestStack->getSession()->get('invoicePositionsMiscellaneous');
-        }
-
-        // On the first preview, fill prices from the price categories.
-        $prices = $ps->getUniquePricesForReservations($reservations, 1);
-        // prefill reservatioInCreationPrices session
-        foreach ($prices as $price) {
-            if ($price->getIsDefaultActiveInReservationCreation()) {
-                $this->toggleInCreationPrice($price, $requestStack);
-            }
-        }
-        $selectedPrices = $requestStack->getSession()->get('reservatioInCreationPrices', new ArrayCollection());
-        $requestStack->getSession()->set('invoicePositionsMiscellaneous', []);
-        $reservations = $this->setPricesToReservations($selectedPrices, $reservations);
-        $is->prefillMiscPositionsWithReservations($reservations, $requestStack, true);
-
-        return $requestStack->getSession()->get('invoicePositionsMiscellaneous');
-    }
-
-    /**
-     * Adds the given prices to the reservations.
-     * Preserves the reservation array's keys and entity instances.
-     *
-     * @param Collection<int, Price> $prices
-     * @param array<Reservation> $reservations
-     *
-     * @return array<Reservation>
-     */
-    private function setPricesToReservations(Collection $prices, array $reservations): array
-    {
+        $session->set(self::SESSION_CREATION_PRICES, array_values(array_map(static fn (Price $price): int => (int) $price->getId(), $prices)));
         foreach ($reservations as $reservation) {
             foreach ($prices as $price) {
                 $reservation->addPrice($price);
             }
         }
 
-        return $reservations;
+        $session->set('invoicePositionsMiscellaneous', []);
+        $is->prefillMiscPositionsWithReservations($reservations, $requestStack, true);
+
+        return $session->get('invoicePositionsMiscellaneous');
     }
 
     /**

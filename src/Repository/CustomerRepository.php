@@ -6,7 +6,9 @@ namespace App\Repository;
 
 use App\Entity\Customer;
 use Doctrine\ORM\EntityRepository;
-use Doctrine\ORM\Tools\Pagination\Paginator;
+use Doctrine\ORM\Tools\Pagination\OffsetPaginator;
+use Doctrine\ORM\Tools\Pagination\Window;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 
 /**
  * CustomerRepository.
@@ -46,9 +48,9 @@ class CustomerRepository extends EntityRepository
      * @param int|string $page Integer page number, including query-string values
      * @param int $limit
      *
-     * @return Paginator<Customer>
+     * @return WindowPage<Customer>
      */
-    public function getCustomersLike($lastname, $page, $limit)
+    public function getCustomersLike(string $lastname, int|string $page, int $limit): WindowPage
     {
         $q = $this
             ->createQueryBuilder('c')
@@ -58,23 +60,18 @@ class CustomerRepository extends EntityRepository
             ->setParameter('lastname', $lastname)
             ->addOrderBy('c.lastname', \SortDirection::Ascending)
             ->groupBy('c.id')
-            ->setFirstResult(($page - 1) * $limit)
-            ->setMaxResults($limit)
             ->getQuery();
 
-        $paginator = new Paginator($q, $fetchJoinCollection = false);
-
-        return $paginator;
+        return (new OffsetPaginator(fetchJoinCollection: false))
+            ->paginate($q, Window::fromPageNumberAndSize(max(1, (int) $page), $limit));
     }
 
     /**
      * @param string $search Search term wrapped in '%' by this query
-     * @param int|string $page Integer page number, including query-string values
-     * @param int $limit
      *
      * @return \Doctrine\ORM\Query<null, Customer>
      */
-    private function getQueryForFilter($search, $page, $limit)
+    private function getQueryForFilter(string $search): \Doctrine\ORM\Query
     {
         $q = $this
             ->createQueryBuilder('c')
@@ -85,8 +82,6 @@ class CustomerRepository extends EntityRepository
             ->leftJoin('c.customerAddresses', 'a')
             ->setParameter('search', '%'.$search.'%')
             ->addOrderBy('c.lastname', \SortDirection::Ascending)
-            ->setFirstResult(($page - 1) * $limit)
-            ->setMaxResults($limit)
             ->distinct()
             ->getQuery();
 
@@ -98,14 +93,13 @@ class CustomerRepository extends EntityRepository
      * @param int|string $page Integer page number, including query-string values
      * @param int $limit
      *
-     * @return Paginator<Customer>
+     * @return WindowPage<Customer>
      */
-    public function findByFilter($search, $page = 1, $limit = 20)
+    public function findByFilter(string $search, int|string $page = 1, int $limit = 20): WindowPage
     {
-        $q = $this->getQueryForFilter($search, $page, $limit);
-        $paginator = new Paginator($q, $fetchJoinCollection = true);
-
-        return $paginator;
+        $q = $this->getQueryForFilter($search);
+        return (new OffsetPaginator())
+            ->paginate($q, Window::fromPageNumberAndSize(max(1, (int) $page), $limit));
     }
 
     /**
@@ -117,9 +111,11 @@ class CustomerRepository extends EntityRepository
      */
     public function findByFilterToArray($search, $page = 1, $limit = 20)
     {
-        $q = $this->getQueryForFilter($search, $page, $limit);
+        $q = $this->getQueryForFilter($search);
 
-        return $q->getArrayResult();
+        return $q->setFirstResult(($page - 1) * $limit)
+            ->setMaxResults($limit)
+            ->getArrayResult();
     }
 
     /**

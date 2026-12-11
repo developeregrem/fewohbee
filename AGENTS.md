@@ -23,7 +23,7 @@ may have no ops team to recover from a failed update.
 
 | Area | Choice |
 |---|---|
-| Language / framework | PHP 8.4+, Symfony 8.1 |
+| Language / framework | PHP 8.4.1+, Symfony 8.2 |
 | Persistence | Doctrine ORM 3.x, MySQL / MariaDB, Doctrine Migrations |
 | UI | Twig, AssetMapper, Stimulus, Turbo, Bootstrap 5.3 (Materia) |
 | PDF / e-invoicing | mPDF, `horstoeko/zugferd` |

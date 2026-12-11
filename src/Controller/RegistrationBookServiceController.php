@@ -44,9 +44,10 @@ class RegistrationBookServiceController extends AbstractController
         $page = $request->query->get('page', 1);
 
         $entries = $em->getRepository(RegistrationBookEntry::class)->findByFilter($search, $page, $this->perPage);
+        $page = $entries->getPageNumber();
 
         // calculate the number of pages for pagination
-        $pages = ceil($entries->count() / $this->perPage);
+        $pages = ceil($entries->getTotalCount() / $this->perPage);
 
         // unset session variables that are usesd in modals on this page
         $requestStack->getSession()->remove('registrationbook.start');
@@ -67,9 +68,10 @@ class RegistrationBookServiceController extends AbstractController
         $search = $request->request->get('search', '');
         $page = $request->request->get('page', 1);
         $entries = $em->getRepository(RegistrationBookEntry::class)->findByFilter($search, $page, $this->perPage);
+        $page = $entries->getPageNumber();
 
         // calculate the number of pages for pagination
-        $pages = ceil($entries->count() / $this->perPage);
+        $pages = ceil($entries->getTotalCount() / $this->perPage);
 
         return $this->render('RegistrationBook/registrationbook_table.html.twig', [
             'bookEntries' => $entries,

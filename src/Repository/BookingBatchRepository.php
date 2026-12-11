@@ -6,7 +6,9 @@ namespace App\Repository;
 
 use App\Entity\BookingBatch;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\ORM\Tools\Pagination\Paginator;
+use Doctrine\ORM\Tools\Pagination\OffsetPaginator;
+use Doctrine\ORM\Tools\Pagination\Window;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -30,18 +32,17 @@ class BookingBatchRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    /** @return Paginator<BookingBatch> */
-    public function findByFilter(int $year, int $page = 1, int $limit = 20): Paginator
+    /** @return WindowPage<BookingBatch> */
+    public function findByFilter(int $year, int $page = 1, int $limit = 20): WindowPage
     {
         $q = $this->createQueryBuilder('b')
             ->where('b.year = :year')
             ->setParameter('year', $year)
             ->orderBy('b.month', \SortDirection::Descending)
-            ->setFirstResult(($page - 1) * $limit)
-            ->setMaxResults($limit)
             ->getQuery();
 
-        return new Paginator($q, false);
+        return (new OffsetPaginator(fetchJoinCollection: false))
+            ->paginate($q, Window::fromPageNumberAndSize(max(1, $page), $limit));
     }
 
     public function findByYearAndMonth(int $year, int $month): ?BookingBatch

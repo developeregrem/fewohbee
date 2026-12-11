@@ -51,9 +51,10 @@ class CustomerServiceController extends AbstractController
         $search = $request->query->get('search', '');
         $page = $request->query->get('page', 1);
         $customers = $em->getRepository(Customer::class)->findByFilter($search, $page, $this->perPage);
+        $page = $customers->getPageNumber();
 
         // calculate the number of pages for pagination
-        $pages = ceil($customers->count() / $this->perPage);
+        $pages = ceil($customers->getTotalCount() / $this->perPage);
 
         //        $customers2 = $em->getRepository(Customer::class)->findAll();
         //        /* @var $customer \Pensionsverwaltung\Database\Entity\Customer */
@@ -97,9 +98,10 @@ class CustomerServiceController extends AbstractController
         $search = $request->request->get('search', '');
         $page = $request->request->get('page', 1);
         $customers = $em->getRepository(Customer::class)->findByFilter($search, $page, $this->perPage);
+        $page = $customers->getPageNumber();
 
         // calculate the number of pages for pagination
-        $pages = ceil($customers->count() / $this->perPage);
+        $pages = ceil($customers->getTotalCount() / $this->perPage);
 
         return $this->render('Customers/customer_table.html.twig', [
             'customers' => $customers,

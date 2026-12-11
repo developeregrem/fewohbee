@@ -6,6 +6,7 @@ namespace App\Tests\Unit;
 
 use App\Entity\Price;
 use App\Entity\Reservation;
+use App\Repository\PriceRepository;
 use App\Service\InvoiceService;
 use App\Service\PriceService;
 use App\Service\ReservationService;
@@ -48,16 +49,7 @@ final class ReservationServiceMiscDefaultActivationTest extends TestCase
                 $stack->getSession()->set('invoicePositionsMiscellaneous', []);
             });
 
-        $reservationService = new ReservationService(
-            $this->createStub(EntityManagerInterface::class),
-            $requestStack,
-            $invoiceService,
-            $this->createStub(EventDispatcherInterface::class),
-            $this->createStub(\App\Repository\GuestCategoryRepository::class),
-            $this->createStub(\App\Service\AvailabilityService::class),
-            new \App\Service\ReservationPeriodService(),
-            $this->createStub(\App\Service\Pricing\PricePromiseService::class),
-        );
+        $reservationService = $this->service($this->createStub(EntityManagerInterface::class), $requestStack, $invoiceService);
 
         $reservationService->getMiscPricesInCreation(
             $invoiceService,
@@ -66,9 +58,41 @@ final class ReservationServiceMiscDefaultActivationTest extends TestCase
             $requestStack
         );
 
-        $selectedPrices = $requestStack->getSession()->get('reservatioInCreationPrices', new ArrayCollection());
-        self::assertCount(1, $selectedPrices);
-        self::assertSame(1, $selectedPrices[0]->getId());
+        self::assertSame([1], $requestStack->getSession()->get(ReservationService::SESSION_CREATION_PRICES));
+    }
+
+    public function testThePriceSelectionOfAnExistingDraftIsRestoredInItsOriginalOrder(): void
+    {
+        $requestStack = $this->createRequestStack();
+        $session = $requestStack->getSession();
+        $session->set(ReservationService::SESSION_CREATION_PRICES, new ArrayCollection([
+            $this->createPrice(2, true, false),
+            $this->createPrice(1, true, false),
+        ]));
+        $first = $this->createPrice(1, true, false);
+        $second = $this->createPrice(2, true, false);
+        $repository = $this->createMock(PriceRepository::class);
+        $repository->expects(self::once())->method('findBy')->with(['id' => [2, 1]])->willReturn([$first, $second]);
+        $em = $this->createStub(EntityManagerInterface::class);
+        $em->method('getRepository')->willReturn($repository);
+        $service = $this->service($em, $requestStack, $this->createStub(InvoiceService::class));
+
+        self::assertSame([$second, $first], $service->getPricesInCreation($requestStack));
+        self::assertSame([2, 1], $session->get(ReservationService::SESSION_CREATION_PRICES));
+    }
+
+    private function service(EntityManagerInterface $em, RequestStack $requestStack, InvoiceService $invoiceService): ReservationService
+    {
+        return new ReservationService(
+            $em,
+            $requestStack,
+            $invoiceService,
+            $this->createStub(EventDispatcherInterface::class),
+            $this->createStub(\App\Repository\GuestCategoryRepository::class),
+            $this->createStub(\App\Service\AvailabilityService::class),
+            new \App\Service\ReservationPeriodService(),
+            $this->createStub(\App\Service\Pricing\PricePromiseService::class),
+        );
     }
 
     private function createRequestStack(): RequestStack
