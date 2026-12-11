@@ -220,6 +220,18 @@ body.reservations-week-layout #reservation-table {
     vertical-align: middle;
 }
 
+/* A room's row is as high as one with a reservation bar (a line, the bar's padding and border,
+   the cell's padding and the row's border), booked or not: otherwise free and blocked rooms are
+   lower and, when the rows grow to fill the screen, stay lower (stretchRoomRows adds the same
+   share to every room). The bar's height comes from the same terms, so both round alike. */
+#reservation-table tbody tr[data-appartment] {
+    height: calc(var(--bs-body-line-height) * 1em + 1rem + var(--bs-border-width));
+}
+
+#reservation-table .reservation-inner {
+    height: calc(var(--bs-body-line-height) * 1em + 8px);
+}
+
 /* --week-bar-height is set per row by stretchRoomRows; the line height centres
    the text (padding 3px and border 1px on each side) */
 #reservation-table tr[style*="--week-bar-height"] .reservation-inner {
