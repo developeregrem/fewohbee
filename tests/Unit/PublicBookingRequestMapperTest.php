@@ -14,6 +14,8 @@ use App\Service\OnlineBooking\GuestCategoryAgeMapper;
 use App\Service\OnlineBooking\PublicBookingRequestMapper;
 use App\Service\ReservationPeriodService;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\ClockInterface;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -23,16 +25,16 @@ use Symfony\Component\HttpFoundation\Request;
 final class PublicBookingRequestMapperTest extends TestCase
 {
     /** @param array<string, mixed> $post */
-    private function map(array $post, ?Appartment $calendarRoom = null): \App\Dto\PublicBooking\PublicBookingRequest
+    private function map(array $post, ?Appartment $calendarRoom = null, ?ClockInterface $clock = null): \App\Dto\PublicBooking\PublicBookingRequest
     {
-        return $this->makeMapper()->map(new Request([], $post), $calendarRoom, 'DE');
+        return $this->makeMapper(clock: $clock)->map(new Request([], $post), $calendarRoom, 'DE');
     }
 
     /**
      * @param GuestCategory[]  $categories
      * @param array<int, int>  $mappedCounts result the age mapper returns for any input
      */
-    private function makeMapper(array $categories = [], array $mappedCounts = []): PublicBookingRequestMapper
+    private function makeMapper(array $categories = [], array $mappedCounts = [], ?ClockInterface $clock = null): PublicBookingRequestMapper
     {
         $repository = $this->createStub(GuestCategoryRepository::class);
         $repository->method('findActiveOrdered')->willReturn($categories);
@@ -40,7 +42,7 @@ final class PublicBookingRequestMapperTest extends TestCase
         $ageMapper = $this->createStub(GuestCategoryAgeMapper::class);
         $ageMapper->method('map')->willReturn($mappedCounts);
 
-        return new PublicBookingRequestMapper($repository, $ageMapper, new ReservationPeriodService());
+        return new PublicBookingRequestMapper($repository, $ageMapper, new ReservationPeriodService(), $clock ?? new MockClock());
     }
 
     /** @return array<string, string> a request that passes date validation */
@@ -155,6 +157,22 @@ final class PublicBookingRequestMapperTest extends TestCase
         ]);
     }
 
+    /**
+     * Today is the server's date, the same the booking page offers as the earliest
+     * arrival — whatever zone its clock runs in.
+     */
+    public function testJudgesArrivalByTheServersDate(): void
+    {
+        $clock = new MockClock('2026-11-30 01:00:00', new \DateTimeZone('Pacific/Kiritimati'));
+
+        $booking = $this->map(['dateFrom' => '2026-11-30', 'dateTo' => '2026-12-01'], clock: $clock);
+        self::assertSame('2026-11-30', $booking->dateFrom->format('Y-m-d'));
+
+        $this->expectException(PublicBookingException::class);
+        $this->expectExceptionMessage('online_booking.error.arrival_must_be_future');
+        $this->map(['dateFrom' => '2026-11-29', 'dateTo' => '2026-12-01'], clock: $clock);
+    }
+
     /** Missing dates are rejected before anything else is looked at. */
     public function testRejectsMissingDates(): void
     {
@@ -174,6 +192,15 @@ final class PublicBookingRequestMapperTest extends TestCase
             'dateFrom' => (new \DateTimeImmutable('+3 days'))->format('Y-m-d'),
             'dateTo' => (new \DateTimeImmutable('+1 day'))->format('Y-m-d'),
         ]);
+    }
+
+    public function testRejectsDepartureOnArrivalDay(): void
+    {
+        $this->expectException(PublicBookingException::class);
+        $this->expectExceptionMessage('online_booking.error.departure_after_arrival');
+
+        $day = (new \DateTimeImmutable('+3 days'))->format('Y-m-d');
+        $this->map(['dateFrom' => $day, 'dateTo' => $day]);
     }
 
     /** Excessive public booking periods are rejected before pricing work starts. */

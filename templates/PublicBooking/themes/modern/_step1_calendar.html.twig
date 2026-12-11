@@ -14,6 +14,8 @@
      data-fhb-calendar="{{ path('public.booking.calendar_data') }}"
      data-fhb-calendar-labels="{{ calendarLabels|json_encode }}"
      data-fhb-calendar-locale="{{ app.request.locale }}"
+     data-fhb-calendar-now="{{ serverNow }}"
+     data-fhb-calendar-timezone="{{ serverTimeZone }}"
      data-fhb-calendar-months="{{ calendarHorizonMonths|default(12) }}">
     <div class="fhb-cal-head">
         <span class="fhb-section-title mb-0">
@@ -78,11 +80,11 @@
 <div class="fhb-search-grid" data-fhb-date-fallback>
     <div class="fhb-field">
         <label class="fhb-label" for="dateFrom">{{ 'online_booking.public.arrival'|trans }}</label>
-        <input class="form-control" type="date" id="dateFrom" name="dateFrom" min="{{ minArrivalDate }}" value="{{ search.dateFrom }}">
+        <input class="form-control" type="date" id="dateFrom" name="dateFrom" min="{{ minArrivalDate }}"{% if maxDepartureDate %} max="{{ maxDepartureDate|date_modify('-1 day')|date('Y-m-d') }}"{% endif %} value="{{ search.dateFrom }}">
     </div>
     <div class="fhb-field">
         <label class="fhb-label" for="dateTo">{{ 'online_booking.public.departure'|trans }}</label>
-        <input class="form-control" type="date" id="dateTo" name="dateTo" min="{{ minArrivalDate }}" value="{{ search.dateTo }}">
+        <input class="form-control" type="date" id="dateTo" name="dateTo" min="{{ minArrivalDate|date_modify('+1 day')|date('Y-m-d') }}"{% if maxDepartureDate %} max="{{ maxDepartureDate }}"{% endif %} value="{{ search.dateTo }}">
     </div>
 </div>
 

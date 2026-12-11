@@ -11,6 +11,7 @@ use App\Exception\InvalidReservationPeriodException;
 use App\Exception\PublicBookingException;
 use App\Repository\GuestCategoryRepository;
 use App\Service\ReservationPeriodService;
+use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -29,6 +30,7 @@ class PublicBookingRequestMapper
         private readonly GuestCategoryRepository $guestCategoryRepository,
         private readonly GuestCategoryAgeMapper $ageMapper,
         private readonly ReservationPeriodService $reservationPeriodService,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -102,12 +104,15 @@ class PublicBookingRequestMapper
         }
         $dateFrom = $period->start;
         $dateTo = $period->end;
+        if ($dateTo <= $dateFrom) {
+            throw new PublicBookingException('online_booking.error.departure_after_arrival');
+        }
 
         $persons = max(1, (int) $request->request->get('persons', 1));
         $roomsCount = max(1, (int) $request->request->get('roomsCount', 1));
-        $minArrivalDate = new \DateTimeImmutable('today');
-
-        if ($dateFrom < $minArrivalDate) {
+        // Compare calendar days, not instants: today is the server's date, which is
+        // also what the booking page offers as the earliest arrival.
+        if ($dateFrom->format('Y-m-d') < $this->clock->now()->format('Y-m-d')) {
             throw new PublicBookingException('online_booking.error.arrival_must_be_future');
         }
 

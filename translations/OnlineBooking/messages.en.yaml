@@ -169,6 +169,7 @@ online_booking:
     summary_title: "Summary"
     selected_categories: "Selected categories"
     select_salutation: "Select salutation"
+    select_placeholder: "Please choose"
     name: "Name"
     email: "Email"
     phone: "Phone"
@@ -228,6 +229,7 @@ online_booking:
     guest_plural: "guests"
     selection:
       hint: "{1} Use “+” to choose the room you would like to book.|]1,Inf] Use “+” to choose %count% rooms in total."
+      price_period: "{1} Prices for 1 night.|]1,Inf] Prices for %count% nights."
       preselected: "The selection matching your search is already filled in. Use “+” and “−” to change it."
       none: "Please use “+” above to choose a room."
       rooms_missing: "Please choose the remaining rooms."

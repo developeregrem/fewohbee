@@ -58,7 +58,7 @@ class PublicBookingController extends AbstractController
         $view['bookingUrlParameters'] = $urlParameters;
 
         if ('POST' !== $request->getMethod() || null !== $error) {
-            return $this->render($template, $view);
+            return $this->renderPage($template, $view);
         }
 
         $intent = PublicBookingRequestMapper::readIntent($request);
@@ -131,7 +131,26 @@ class PublicBookingController extends AbstractController
             $view = $viewFactory->applyErrorState($view, $e, $request, $intent, $booking, $calendarRoom);
         }
 
-        return $this->render($template, $view);
+        return $this->renderPage($template, $view);
+    }
+
+    /**
+     * Render a booking page the browser must not keep.
+     *
+     * Each page carries the moment it was rendered: the server's time the calendar
+     * counts days from, and the abuse-protection timestamp. Back/forward navigation
+     * and restored tabs re-run a stored copy's scripts against that stale moment —
+     * a calendar would offer days that have since passed. Without a stored copy the
+     * browser fetches the page afresh.
+     *
+     * @param array<string, mixed> $view
+     */
+    private function renderPage(string $template, array $view): Response
+    {
+        $response = $this->render($template, $view);
+        $response->headers->addCacheControlDirective('no-store');
+
+        return $response;
     }
 
     /**
