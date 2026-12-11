@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { Offcanvas } from 'bootstrap';
 import { enableDeletePopover } from '../js/utils.js';
+import { send, serializeForm } from '../js/http.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -43,7 +44,7 @@ export default class extends Controller {
         Offcanvas.getOrCreateInstance(this.offcanvasTarget).show();
 
         try {
-            const response = await fetch(button.dataset.url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            const response = await send(button.dataset.url);
             this.offcanvasBodyTarget.innerHTML = await response.text();
             this.formLoaded();
         } catch {
@@ -59,11 +60,7 @@ export default class extends Controller {
         if (submit) submit.disabled = true;
 
         try {
-            const response = await fetch(form.action, {
-                method: 'POST',
-                body: new FormData(form),
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            });
+            const response = await send(form.action, { method: 'POST', data: serializeForm(form), csrfForm: form });
             if (response.status === 204) {
                 window.location.reload();
                 return;
@@ -115,11 +112,7 @@ export default class extends Controller {
             return;
         }
 
-        const response = await fetch(form.dataset.previewUrl, {
-            method: 'POST',
-            body: new FormData(form),
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        });
+        const response = await send(form.dataset.previewUrl, { method: 'POST', data: serializeForm(form), csrfForm: form });
         if (response.ok) {
             target.innerHTML = await response.text();
         }

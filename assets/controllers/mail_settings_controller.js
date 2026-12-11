@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
-import { generateCsrfHeaders, generateCsrfToken, removeCsrfToken } from '../js/csrf_protection.js';
+import { removeCsrfToken } from '../js/csrf_protection.js';
+import { send, serializeForm } from '../js/http.js';
 
 export default class extends Controller {
     static targets = ['button', 'result'];
@@ -18,16 +19,8 @@ export default class extends Controller {
         this.resultTarget.className = 'small text-body-secondary';
         this.resultTarget.textContent = '';
 
-        generateCsrfToken(form);
-
-        fetch(this.testUrlValue, {
-            method: 'POST',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                ...generateCsrfHeaders(form),
-            },
-            body: new FormData(form),
-        })
+        // serializeForm() creates the CSRF token, csrfForm sends it as header too
+        send(this.testUrlValue, { method: 'POST', data: serializeForm(form), csrfForm: form })
             .then((response) => response.json().then((payload) => ({ response, payload })))
             .then(({ response, payload }) => {
                 this.resultTarget.className = response.ok ? 'small text-success' : 'small text-danger';

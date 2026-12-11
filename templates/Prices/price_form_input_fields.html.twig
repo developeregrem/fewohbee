@@ -53,7 +53,7 @@
                     <div class="row">
                         <label for="revenue-account-{{ price.id }}" class="col-sm-4 col-form-label text-sm-end">
                             {{ 'price.revenue_account'|trans }}
-                            <span class="text-muted ms-1" style="cursor: help;"
+                            <span class="text-muted ms-1"
                                   tabindex="0"
                                   data-bs-container="body" data-bs-toggle="popover" data-bs-placement="top"
                                   data-bs-trigger="hover focus" data-bs-html="true"
@@ -414,7 +414,7 @@
         {% set isMiscPriceType = price.type != 2 %}
         {% set configuredTaxRates = taxRates|default([]) %}
         {% set hasTaxRates = configuredTaxRates|length > 0 %}
-        <div class="accordion-item" id="package-wrap-{{ price.id }}"{% if not isMiscPriceType %} style="display:none"{% endif %}>
+        <div class="accordion-item{% if not isMiscPriceType %} d-none{% endif %}" id="package-wrap-{{ price.id }}">
             <h2 class="accordion-header" id="headingFour-{{ price.id }}">
                 <button type="button" class="accordion-button collapsed" data-bs-toggle="collapse" data-bs-target="#collapseFour-{{ price.id }}" aria-expanded="false" aria-controls="collapseFour-{{ price.id }}">
                     {{ 'price.collapsable.group.4.description'|trans }}
@@ -457,7 +457,7 @@
                                         <th>{{ 'price.package.col.value'|trans }}</th>
                                         <th>
                                             {{ 'price.package.col.revenue_account'|trans }}
-                                            <span class="text-muted ms-1" style="cursor: help;"
+                                            <span class="text-muted ms-1"
                                                   tabindex="0"
                                                   data-bs-container="body" data-bs-toggle="popover" data-bs-placement="top"
                                                   data-bs-trigger="hover focus" data-bs-html="true"
@@ -465,7 +465,7 @@
                                         </th>
                                         <th class="text-start" colspan="2">
                                             {{ 'price.package.col.remainder'|trans }}
-                                            <span class="text-muted ms-1" style="cursor: help;"
+                                            <span class="text-muted ms-1"
                                                   tabindex="0"
                                                   data-bs-container="body" data-bs-toggle="popover" data-bs-placement="top"
                                                   data-bs-trigger="hover focus" data-bs-html="true"

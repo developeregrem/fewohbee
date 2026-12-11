@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { send } from '../js/http.js';
 
 /**
  * Pages through a server-rendered log table in place: paginator links inside
@@ -25,7 +26,7 @@ export default class extends Controller {
         // `url` is the server-rendered log route plus a validated numeric page,
         // never a URL derived from document.location. The returned fragment is
         // Twig-rendered with autoescaping enabled.
-        fetch(url)
+        send(url)
             .then(r => (r.ok ? r.text() : Promise.reject(r)))
             .then(html => { this.element.innerHTML = html; })
             .catch(() => {});

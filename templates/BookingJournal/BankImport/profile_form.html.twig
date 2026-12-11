@@ -37,8 +37,7 @@
 {% macro section(label, help = null) %}
     <div class="row mt-3 mb-2">
         <div class="col-12">
-            <h6 class="text-muted text-uppercase small fw-semibold border-bottom pb-1 mb-0"
-                style="letter-spacing: .04em;">
+            <h6 class="text-muted text-uppercase small fw-semibold border-bottom pb-1 mb-0">
                 {{ label|trans }}
             </h6>
             {% if help %}<p class="text-muted small mb-0 mt-1">{{ help|trans }}</p>{% endif %}
@@ -92,19 +91,19 @@
                         'accounting.bank_import.profile.section.columns.help'
                     ) }}
 
-                    <div class="text-muted small fw-semibold mt-2 mb-1 text-uppercase" style="letter-spacing:.04em">
+                    <div class="text-muted small fw-semibold mt-2 mb-1 text-uppercase">
                         {{ 'accounting.bank_import.profile.col.group.required'|trans }}
                     </div>
                     {{ ui.field(form.col_bookDate, {'width': '5rem'}) }}
                     {{ ui.field(form.col_amount, {"width": "5rem"}) }}
 
-                    <div class="text-muted small fw-semibold mt-3 mb-1 text-uppercase" style="letter-spacing:.04em">
+                    <div class="text-muted small fw-semibold mt-3 mb-1 text-uppercase">
                         {{ 'accounting.bank_import.profile.col.group.separate'|trans }}
                     </div>
                     {{ ui.field(form.col_amountDebit, {"width": "5rem"}) }}
                     {{ ui.field(form.col_amountCredit, {"width": "5rem"}) }}
 
-                    <div class="text-muted small fw-semibold mt-3 mb-1 text-uppercase" style="letter-spacing:.04em">
+                    <div class="text-muted small fw-semibold mt-3 mb-1 text-uppercase">
                         {{ 'accounting.bank_import.profile.col.group.context'|trans }}
                     </div>
                     {{ ui.field(form.col_valueDate, {"width": "5rem"}) }}
@@ -112,7 +111,7 @@
                     {{ ui.field(form.col_counterpartyName, {"width": "5rem"}) }}
                     {{ ui.field(form.col_counterpartyIban, {"width": "5rem"}) }}
 
-                    <div class="text-muted small fw-semibold mt-3 mb-1 text-uppercase" style="letter-spacing:.04em">
+                    <div class="text-muted small fw-semibold mt-3 mb-1 text-uppercase">
                         {{ 'accounting.bank_import.profile.col.group.optional'|trans }}
                     </div>
                     {{ ui.field(form.col_endToEndId, {"width": "5rem"}) }}

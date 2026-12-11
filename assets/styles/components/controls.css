@@ -126,6 +126,11 @@ details[open] > summary > .fhb-details-chevron {
     --bs-popover-max-width: 420px;
 }
 
+/* A hint that explains itself on hover or focus (a popover with trigger "hover focus") */
+[data-bs-toggle="popover"][data-bs-trigger~="hover"]:not(a, button) {
+    cursor: help;
+}
+
 /* ------------------------------------------------------------------ Colours chosen by the operator */
 
 /* Reservation status (StatusBadge): fill and text colour come from the status */

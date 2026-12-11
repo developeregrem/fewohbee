@@ -1,5 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
-import { request as httpRequest } from '../js/http.js';
+import { request as httpRequest, send } from '../js/http.js';
 
 /**
  * Manages the dynamic workflow create/edit form.
@@ -558,7 +558,7 @@ export default class extends Controller {
         // `url` is the server-rendered workflow log route (plus a validated
         // numeric page), never a URL derived from document.location. The
         // returned fragment is Twig-rendered with autoescaping enabled.
-        fetch(url)
+        send(url)
             .then(r => r.text())
             .then(html => { this.logContainerTarget.innerHTML = html; })
             .catch(() => { this.logContainerTarget.innerHTML = ''; });

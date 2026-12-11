@@ -29,7 +29,7 @@
 							{# Names are escaped before joining, the popover renders the <br> separators as HTML. #}
 							{% set boundLines = boundTemplates|map(t => ((t.paymentMeans.name|trans) ~ ' → ' ~ t.name)|e)|join('<br>') %}
 							<div class="form-text">
-								<span class="text-muted" style="cursor: help;"
+								<span class="text-muted"
 									  tabindex="0"
 									  data-bs-container="body" data-bs-toggle="popover" data-bs-placement="top"
 									  data-bs-trigger="hover focus" data-bs-html="true" data-bs-custom-class="popover-wide"

@@ -50,7 +50,7 @@
                        data-action="change->room-blocks#toggleAllRooms" data-block-room-all>
                 <label class="form-check-label fw-semibold" for="block-room-all">{{ 'roomblock.select_all'|trans }}</label>
             </div>
-            <div class="border rounded p-2" style="max-height: 40vh; overflow-y: auto;" data-block-room-list>
+            <div class="border rounded p-2 scroll-list" data-block-room-list>
                 {% for subsidiaryName, rooms in roomsBySubsidiary %}
                     <div class="mb-2" data-block-subsidiary-group>
                         {% if roomsBySubsidiary|length > 1 %}

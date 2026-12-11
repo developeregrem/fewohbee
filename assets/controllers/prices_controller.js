@@ -225,7 +225,7 @@ export default class extends Controller {
         }
         const packageWrapper = this.element.querySelector(`#package-wrap-${priceId}`);
         if (packageWrapper) {
-            packageWrapper.style.display = isMisc ? '' : 'none';
+            packageWrapper.classList.toggle('d-none', !isMisc);
             if (!isMisc) {
                 const packageCheckbox = this.element.querySelector(`#is-package-${priceId}`);
                 if (packageCheckbox) {

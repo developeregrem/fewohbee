@@ -43,6 +43,16 @@ test('a POST request sends its data as form body', async () => {
     assert.match(calls[0].options.headers['Content-Type'], /^application\/x-www-form-urlencoded/);
 });
 
+test('URLSearchParams are sent as they are', async () => {
+    const data = new URLSearchParams();
+    data.append('indices[]', '1');
+    data.append('indices[]', '2');
+
+    await send('/bank-import/bulk', { method: 'POST', data });
+
+    assert.equal(calls[0].options.body, 'indices%5B%5D=1&indices%5B%5D=2');
+});
+
 test('a form with a file stays multipart and gets its content type from the browser', async () => {
     const data = new FormData();
     data.append('title', 'Front');
@@ -52,6 +62,15 @@ test('a form with a file stays multipart and gets its content type from the brow
 
     assert.ok(calls[0].options.body instanceof FormData);
     assert.equal(calls[0].options.headers['Content-Type'], undefined);
+});
+
+test('json goes as JSON body, and further headers are added to the AJAX marker', async () => {
+    await send('/settings/rooms/categories/1/images/reorder', { method: 'POST', json: { order: [3, 1] }, headers: { Accept: 'application/json' } });
+
+    assert.equal(calls[0].options.body, '{"order":[3,1]}');
+    assert.equal(calls[0].options.headers['Content-Type'], 'application/json');
+    assert.equal(calls[0].options.headers.Accept, 'application/json');
+    assert.equal(calls[0].options.headers['X-Requested-With'], 'XMLHttpRequest');
 });
 
 test('send() resolves with the response whatever its status', async () => {

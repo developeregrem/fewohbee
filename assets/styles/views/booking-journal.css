@@ -170,17 +170,39 @@
 .bi-table {
     table-layout: fixed;
     /* Below this the bank's text would be too narrow; the table then scrolls after all */
-    min-width: 68rem;
+    min-width: 72rem;
 }
 
 .bi-table .col-select  { width: 2.25rem; }
-.bi-table .col-status  { width: 4.5rem; }
-.bi-table .col-date    { width: 5.5rem; }
+/* Wide enough for a one-word heading with its sort icon ("Steuersatz", "Rechnungs-" before the
+   break at its hyphen), with room for wider system fonts */
+.bi-table .col-status  { width: 5.75rem; }
+.bi-table .col-date    { width: 6rem; }
 .bi-table .col-amount  { width: 6.25rem; }
-.bi-table .col-invoice { width: 6.25rem; }
+.bi-table .col-invoice { width: 7.75rem; }
 .bi-table .col-account { width: 8.5rem; }
-.bi-table .col-tax     { width: 7rem; }
+.bi-table .col-tax     { width: 7.75rem; }
 .bi-table .col-actions { width: 7.75rem; }
+
+/* With room to spare (a wide screen, the side bar folded) the invoice column widens, so its
+   heading stays on one line; the bank's text keeps room for its own heading (15.75rem) */
+.table-responsive:has(> .bi-table) {
+    container-type: inline-size;
+}
+
+@container (min-width: 78rem) {
+    .bi-table .col-invoice {
+        width: 9.5rem;
+    }
+}
+
+/* Otherwise a heading wraps within its fixed column instead of running into the next one; a single
+   word too long for it (Greek) is hyphenated, or broken as a last resort */
+.bi-table .sort-header {
+    white-space: normal;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+}
 
 .bi-booking .bi-counterparty {
     overflow-wrap: anywhere;

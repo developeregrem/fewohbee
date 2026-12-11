@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { Offcanvas } from 'bootstrap';
 import { enableDeletePopover } from '../js/utils.js';
+import { send, serializeForm } from '../js/http.js';
 
 const SCROLL_KEY = 'booking-rules:scroll-target';
 
@@ -57,9 +58,7 @@ export default class extends Controller {
         Offcanvas.getOrCreateInstance(this.offcanvasTarget).show();
 
         try {
-            const response = await fetch(button.dataset.url, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            });
+            const response = await send(button.dataset.url);
             this.offcanvasBodyTarget.innerHTML = await response.text();
             this.refresh();
         } catch {
@@ -80,11 +79,7 @@ export default class extends Controller {
         if (submit) submit.disabled = true;
 
         try {
-            const response = await fetch(form.action, {
-                method: 'POST',
-                body: new FormData(form),
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            });
+            const response = await send(form.action, { method: 'POST', data: serializeForm(form), csrfForm: form });
 
             if (response.status === 204) {
                 this.rememberScrollTarget(form, response.headers.get('X-Booking-Rule-Id'));
@@ -201,9 +196,7 @@ export default class extends Controller {
         });
         const focusSelector = trigger ? this.focusSelectorFor(trigger) : null;
 
-        const response = await fetch(`${this.calendarUrlValue}?${params}`, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        });
+        const response = await send(this.calendarUrlValue, { data: params.toString() });
         if (!response.ok) {
             return;
         }

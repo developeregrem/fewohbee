@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { isAbort, send } from '../js/http.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -98,13 +99,10 @@ export default class extends Controller {
             this.request = new AbortController();
             this.setBusy(true);
             try {
-                const response = await fetch(url, {
-                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    signal: this.request.signal,
-                });
+                const response = await send(url, { headers: { Accept: 'application/json' }, signal: this.request.signal });
                 items = response.ok ? await response.json() : [];
             } catch (error) {
-                if (error.name === 'AbortError') {
+                if (isAbort(error)) {
                     return;
                 }
                 items = [];

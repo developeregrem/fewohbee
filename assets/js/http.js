@@ -11,6 +11,9 @@ export function serializeData(data) {
     if (typeof data === 'string') {
         return data;
     }
+    if (data instanceof URLSearchParams) {
+        return data.toString();
+    }
     if (data instanceof FormData) {
         // A form with an actual file selected has to stay multipart - flattening
         // it to a query string would coerce the File value to a useless
@@ -76,17 +79,22 @@ function addCsrfHeaders(headers, csrfForm) {
 /**
  * Sends a request to the app the way its controllers expect it: marked as AJAX request
  * (isXmlHttpRequest()), `data` as query string for GET or as form body otherwise (multipart when
- * it carries a file), with the CSRF headers of `csrfForm`.
+ * it carries a file), with the CSRF headers of `csrfForm`. `json` is sent as JSON body instead of
+ * `data`; `headers` adds to the headers (e.g. Accept).
  *
  * Resolves with the Response whatever its status; rejects when the network fails or `signal`
  * aborts the request (see isAbort()).
  */
-export function send(url, { method = 'GET', data = null, csrfForm = null, signal = null } = {}) {
+export function send(url, { method = 'GET', data = null, json = undefined, headers = {}, csrfForm = null, signal = null } = {}) {
     const serialized = serializeData(data);
-    const options = { method: method.toUpperCase(), headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal };
+    const options = { method: method.toUpperCase(), headers: { 'X-Requested-With': 'XMLHttpRequest', ...headers }, signal };
     let finalUrl = url;
 
-    if (options.method === 'GET') {
+    if (json !== undefined) {
+        options.headers['Content-Type'] = 'application/json';
+        options.body = JSON.stringify(json);
+        addCsrfHeaders(options.headers, csrfForm);
+    } else if (options.method === 'GET') {
         if (serialized) {
             finalUrl += (finalUrl.includes('?') ? '&' : '?') + serialized;
         }

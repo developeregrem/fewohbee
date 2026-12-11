@@ -12,6 +12,7 @@
  */
 
 import { autocompletion } from '@codemirror/autocomplete';
+import { send } from './http.js';
 
 /**
  * Create the autocomplete CodeMirror extension for template variables.
@@ -30,7 +31,7 @@ export function templateAutocomplete({ schemaUrl }) {
     function ensureSchema() {
         if (schema) return Promise.resolve(schema);
         if (schemaPromise) return schemaPromise;
-        schemaPromise = fetch(schemaUrl)
+        schemaPromise = send(schemaUrl)
             .then(r => r.json())
             .then(data => { schema = data; return data; })
             .catch(() => { schema = {}; return schema; });

@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { Offcanvas } from 'bootstrap';
 import { enableDeletePopover } from '../js/utils.js';
+import { send } from '../js/http.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -68,12 +69,8 @@ export default class extends Controller {
         if (!this.hasBatchTableTarget || !this.hasBatchesUrlValue) return;
 
         const year = this.hasYearSelectTarget ? this.yearSelectTarget.value : '';
-        const url = this.batchesUrlValue + '?year=' + encodeURIComponent(year) + '&page=' + encodeURIComponent(page);
-
         try {
-            const response = await fetch(url, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            });
+            const response = await send(this.batchesUrlValue, { data: { year, page } });
             this.batchTableTarget.innerHTML = await response.text();
         } catch {
             // silent
@@ -94,9 +91,7 @@ export default class extends Controller {
         offcanvas.show();
 
         try {
-            const response = await fetch(url, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            });
+            const response = await send(url);
             this.offcanvasBodyTarget.innerHTML = await response.text();
         } catch {
             this.offcanvasBodyTarget.innerHTML = '<div class="alert alert-danger">Error loading form.</div>';

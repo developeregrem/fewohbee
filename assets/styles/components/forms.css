@@ -247,3 +247,14 @@ input::-webkit-date-and-time-value {
     border-radius: var(--feb-radius-sm);
     background-color: var(--feb-primary);
 }
+
+/* A list of checkboxes in a box that scrolls once it grows long (rooms, categories) */
+.scroll-list {
+    max-height: min(16rem, 40vh);
+    overflow-y: auto;
+}
+
+/* A field in a row of filters that wraps: wide enough for its label and a name */
+.filter-field {
+    min-width: 11.25rem;
+}

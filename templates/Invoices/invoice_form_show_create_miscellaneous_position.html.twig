@@ -17,6 +17,6 @@
                 {% else %}
                 data-action="click->invoices#showInvoiceAction" data-url="{{ path('invoices.get.invoice', {'id': invoiceId}) }}" data-edit="true"
                 {% endif %}>&larr; {{ 'button.back'|trans }}</a>
-        <input type="submit" value="{{ 'button.save'|trans }}" class="btn btn-primary" style="margin-top: inherit;"/>
+        <input type="submit" value="{{ 'button.save'|trans }}" class="btn btn-primary"/>
     </div>
 {{ form_end(form) }}

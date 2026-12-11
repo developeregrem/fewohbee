@@ -70,7 +70,7 @@
         <fieldset class="mb-3" data-scope>
             <legend class="form-label small fw-semibold">{{ 'price_rules.section.subsidiaries'|trans }}</legend>
             {{ form_widget(form.allSubsidiaries, {attr: {'data-scope-all': ''}}) }}
-            <div class="border rounded p-2" style="max-height:10rem;overflow:auto" data-scope-list>
+            <div class="border rounded p-2 scroll-list" data-scope-list>
                 {% for subsidiary in form.subsidiaries %}{{ form_widget(subsidiary) }}{% endfor %}
             </div>
             {{ form_errors(form.subsidiaries) }}
@@ -85,7 +85,7 @@
     <fieldset class="mb-3" data-scope>
         <legend class="form-label small fw-semibold">{{ 'price_rules.section.categories'|trans }}</legend>
         {{ form_widget(form.allCategories, {attr: {'data-scope-all': ''}}) }}
-        <div class="border rounded p-2" style="max-height:10rem;overflow:auto" data-scope-list>
+        <div class="border rounded p-2 scroll-list" data-scope-list>
             {% for category in form.categories %}{{ form_widget(category) }}{% endfor %}
         </div>
         {{ form_errors(form.categories) }}

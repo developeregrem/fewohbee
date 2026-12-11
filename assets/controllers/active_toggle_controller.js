@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { send, serializeForm } from '../js/http.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -16,11 +17,7 @@ export default class extends Controller {
         const form = this.element;
         let response;
         try {
-            response = await fetch(form.action, {
-                method: 'POST',
-                body: new FormData(form),
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            });
+            response = await send(form.action, { method: 'POST', data: serializeForm(form), csrfForm: form });
         } catch {
             return;
         }

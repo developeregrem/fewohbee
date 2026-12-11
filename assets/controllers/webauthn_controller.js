@@ -6,6 +6,7 @@ import {
     startAuthentication,
     WebAuthnAbortService,
 } from '@simplewebauthn/browser';
+import { send } from '../js/http.js';
 
 export default class extends Controller {
     static values = {
@@ -46,11 +47,7 @@ export default class extends Controller {
 
             const credential = await startRegistration({ optionsJSON: options });
 
-            const response = await fetch(this.resultUrlValue, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify(credential),
-            });
+            const response = await send(this.resultUrlValue, { method: 'POST', json: credential, headers: { Accept: 'application/json' } });
 
             if (!response.ok) {
                 this._dispatchEvent('webauthn:registration:verify:error', { response });
@@ -95,11 +92,7 @@ export default class extends Controller {
                 ...startOptions,
             });
 
-            const response = await fetch(this.resultUrlValue, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify(credential),
-            });
+            const response = await send(this.resultUrlValue, { method: 'POST', json: credential, headers: { Accept: 'application/json' } });
 
             if (!response.ok) {
                 this._dispatchEvent('webauthn:authentication:error', { response });
@@ -121,11 +114,7 @@ export default class extends Controller {
 
     async _fetchOptions(body = {}) {
         try {
-            const response = await fetch(this.optionsUrlValue, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify(body),
-            });
+            const response = await send(this.optionsUrlValue, { method: 'POST', json: body, headers: { Accept: 'application/json' } });
 
             if (!response.ok) return false;
 

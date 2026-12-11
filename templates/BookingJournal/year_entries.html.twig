@@ -76,7 +76,7 @@
                 {% if batch.closed %}
                     <tr class="text-muted" title="{{ 'accounting.journal.year_view.closed_month'|trans }}">
                 {% else %}
-                    <tr role="button" style="cursor: pointer"
+                    <tr role="button"
                         data-action="click->booking-journal#openOffcanvas"
                         data-url="{{ path('journal.entry.edit', {'id': entry.id, 'return': 'year'}) }}"
                         data-offcanvas-title="{{ 'accounting.journal.entry.edit'|trans }}">

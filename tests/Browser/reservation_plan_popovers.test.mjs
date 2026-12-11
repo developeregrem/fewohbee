@@ -109,10 +109,13 @@ uiTest('the payment status of an invoice changes in the summary', page, async (p
         await page.waitFor(`${summary} .invoice-status-popover-menu`);
         assert.equal(await page.attribute(`${summary} .js-invoice-status`, 'aria-expanded'), 'true');
         const reloaded = await nextTable(page);
+        await page.evaluate((sel) => { document.querySelector(sel).dataset.oldSummary = ''; }, summary);
         await page.click(`${summary} .js-invoice-status-option[data-status="${status}"]`);
         await page.waitFor(`${summary} .js-invoice-status.invoice-status-is-${status}`);
         await reloaded();
-        // The old table's summary went with it
+        // The old table's summary went with it (the mouse resting on the new table may show another)
+        await page.waitFor(() => document.querySelector('[data-old-summary]') === null, { message: 'the summary of the old table stays' });
+        await moveAway(page);
         await noPopover(page);
     };
 

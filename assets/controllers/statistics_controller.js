@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import Chart from 'chart.js/auto';
+import { send } from '../js/http.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -145,7 +146,7 @@ export default class extends Controller {
         }
 
         try {
-            const response = await fetch(`${url}?${params.toString()}`);
+            const response = await send(url, { data: params.toString() });
             const data = await response.json();
             // Stack the forecast on the invoices only while the two are disjoint. With
             // "include reservations with an invoice" the forecast repeats what the invoice bar
@@ -269,7 +270,7 @@ export default class extends Controller {
 
         try {
             const params = this.utilizationParams(yearOnly);
-            const response = await fetch(`${url}?${params.toString()}`);
+            const response = await send(url, { data: params.toString() });
             const data = await response.json();
 
             const cfg = {
@@ -355,7 +356,7 @@ export default class extends Controller {
 
         try {
             const params = this.originParams(yearOnly);
-            const response = await fetch(`${url}?${params.toString()}`);
+            const response = await send(url, { data: params.toString() });
             const data = await response.json();
             // Chart.js uses these colors for pie slices when no colors are provided.
             const palette = [
@@ -434,7 +435,7 @@ export default class extends Controller {
     async drawSnapshot(force = false) {
         if (!this.snapshotUrlValue) return;
         const params = this.snapshotParams(force);
-        const response = await fetch(`${this.snapshotUrlValue}?${params.toString()}`);
+        const response = await send(this.snapshotUrlValue, { data: params.toString() });
         const data = await response.json();
         this.currentSnapshotId = data.id || null;
         const countryNames = data.countryNames || {};
@@ -852,11 +853,7 @@ export default class extends Controller {
         }
 
         const baseUrl = this.snapshotIgnoreUrlValue.replace(/\/0$/, '');
-        await fetch(`${baseUrl}/${this.currentSnapshotId}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: params.toString(),
-        });
+        await send(`${baseUrl}/${this.currentSnapshotId}`, { method: 'POST', data: params.toString() });
     }
 
     // ----- Month/Year navigation -----

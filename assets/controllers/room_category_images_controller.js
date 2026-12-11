@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { enableDeletePopover } from '../js/utils.js';
 import { LONG_PRESS } from '../js/swipe.js';
+import { send } from '../js/http.js';
 
 /**
  * Stimulus controller for managing room category images in the admin modal.
@@ -51,11 +52,7 @@ export default class extends Controller {
         }
 
         try {
-            const response = await fetch(this.uploadUrlValue, {
-                method: 'POST',
-                body: formData,
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            });
+            const response = await send(this.uploadUrlValue, { method: 'POST', data: formData });
 
             if (!response.ok) {
                 const err = await response.json().catch(() => ({}));
@@ -80,10 +77,7 @@ export default class extends Controller {
         const card = event.target.closest('[data-image-id]');
         const url = card.dataset.primaryUrl;
 
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        });
+        const response = await send(url, { method: 'POST' });
 
         if (response.ok) {
             // One main image: its tile is marked (is-primary), its star pressed
@@ -235,14 +229,7 @@ export default class extends Controller {
             el => parseInt(el.dataset.imageId)
         );
 
-        await fetch(this.reorderUrlValue, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            body: JSON.stringify({ order }),
-        });
+        await send(this.reorderUrlValue, { method: 'POST', json: { order } });
     }
 
     /**

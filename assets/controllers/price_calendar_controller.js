@@ -1,5 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { Offcanvas } from 'bootstrap';
+import { generateCsrfToken } from '../js/csrf_protection.js';
+import { send } from '../js/http.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -28,7 +30,7 @@ export default class extends Controller {
         Offcanvas.getOrCreateInstance(this.offcanvasTarget).show();
 
         try {
-            const response = await fetch(button.dataset.url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            const response = await send(button.dataset.url);
             this.offcanvasBodyTarget.innerHTML = await response.text();
         } catch {
             this.offcanvasBodyTarget.innerHTML = `<div class="alert alert-danger mb-0">${this.element.dataset.priceCalendarLoadError || ''}</div>`;
@@ -70,18 +72,15 @@ export default class extends Controller {
         event.preventDefault();
         const form = event.currentTarget;
         // Collected before the buttons are disabled: a disabled submitter would not be sent,
-        // and "back to automatic" would save instead.
+        // and "back to automatic" would save instead. The CSRF token first, so that it is sent.
+        generateCsrfToken(form);
         const body = new FormData(form, event.submitter);
         const buttons = form.querySelectorAll('button[type="submit"]');
         const error = form.querySelector('[data-price-calendar-error]');
         buttons.forEach((button) => { button.disabled = true; });
 
         try {
-            const response = await fetch(form.getAttribute('action'), {
-                method: 'POST',
-                body,
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            });
+            const response = await send(form.getAttribute('action'), { method: 'POST', data: body, csrfForm: form });
             if (response.status === 204) {
                 window.location.reload();
                 return;

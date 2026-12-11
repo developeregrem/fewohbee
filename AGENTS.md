@@ -188,9 +188,8 @@ part of the implementation, not follow-up work.
 - Bind input through Symfony forms or explicit DTOs/field mappings; never hydrate an entity from
   `$request->request->all()`.
 - Forms use stateless CSRF protection (`config/packages/csrf.yaml`, token ID `submit`). Normal and
-  Turbo submissions use `assets/js/csrf_protection.js`. For `fetch()`, call
-  `generateCsrfToken(form)` and add `generateCsrfHeaders(form)` to the request headers; see
-  `assets/controllers/mail_settings_controller.js`.
+  Turbo submissions use `assets/js/csrf_protection.js`. A form sent with `send()` passes
+  `data: serializeForm(form)` and `csrfForm: form`; see `assets/controllers/mail_settings_controller.js`.
 - Hand-built forms/AJAX mutations without a Symfony form must validate an action-specific token
   with `$this->isCsrfTokenValid(...)`. Do not use the legacy `CSRFProtectionService` in new code.
 - Uploads go through `FileUploader` / storage services. Validate MIME type and size; never trust

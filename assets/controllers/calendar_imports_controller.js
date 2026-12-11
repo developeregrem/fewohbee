@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { enableDeletePopover } from '../js/utils.js';
+import { send } from '../js/http.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -74,11 +75,7 @@ export default class extends Controller {
         body.append('_token', this.previewTokenValue);
 
         try {
-            const response = await fetch(this.previewUrlValue, {
-                method: 'POST',
-                headers: {'X-Requested-With': 'XMLHttpRequest'},
-                body,
-            });
+            const response = await send(this.previewUrlValue, { method: 'POST', data: body });
             const payload = await response.json();
             if (!response.ok || !payload.success) {
                 throw new Error(payload.message || this.genericError(section));

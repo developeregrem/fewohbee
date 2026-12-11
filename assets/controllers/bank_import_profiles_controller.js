@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { Offcanvas } from 'bootstrap';
 import { enableDeletePopover } from '../js/utils.js';
+import { send } from '../js/http.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -28,9 +29,7 @@ export default class extends Controller {
         offcanvas.show();
 
         try {
-            const response = await fetch(url, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            });
+            const response = await send(url);
             this.offcanvasBodyTarget.innerHTML = await response.text();
         } catch {
             const alert = document.createElement('div');
