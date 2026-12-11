@@ -16,6 +16,7 @@ use App\Repository\BookingEntryRepository;
 use App\Repository\InvoiceRepository;
 use App\Repository\TaxRateRepository;
 use App\Service\BookingJournal\BookingJournalService;
+use App\Service\BookingJournal\Receipt\ReceiptProposalService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -45,6 +46,7 @@ final class BankStatementCommitter
         private readonly InvoiceRepository $invoiceRepo,
         private readonly TaxRateRepository $taxRateRepo,
         private readonly BankImportDraftStore $drafts,
+        private readonly ReceiptProposalService $receiptProposals,
     ) {
     }
 
@@ -72,6 +74,8 @@ final class BankStatementCommitter
             $duplicates = 0;
             $redated = 0;
             $statementEntryYears = [];
+            /** @var list<array{proposalId: int, entries: list<BookingEntry>}> $proposalConsumptions */
+            $proposalConsumptions = [];
 
             foreach ($state->lines as $line) {
                 $isForcedDuplicate = true === ($line['isDuplicate'] ?? false)
@@ -109,7 +113,8 @@ final class BankStatementCommitter
                     ? $this->entryRepo->findBy(['invoiceId' => (int) $line['matchedInvoiceId']])
                     : [];
 
-                if (!$hasExternalInvoiceNumber && null !== ($line['matchedInvoiceId'] ?? null) && [] === ($line['splits'] ?? [])) {
+                if (!$hasExternalInvoiceNumber && null !== ($line['matchedInvoiceId'] ?? null) && [] === ($line['splits'] ?? [])
+                    && null === ($line['appliedProposalId'] ?? null)) {
                     if ([] !== $existing && true === ($line['matchedInvoiceAmountMatches'] ?? false)) {
                         $this->updateExistingInvoiceEntries($existing, $line, $valueDate, $bankAccount);
                         $fingerprint->setBookingEntry($existing[0]);
@@ -150,6 +155,12 @@ final class BankStatementCommitter
                 // appears on the journal page anyway.
                 $fingerprint->setBookingEntry($newEntries[0]);
                 $this->em->persist($fingerprint);
+                // A receipt proposal the user accepted on this line is marked
+                // booked once the entries have ids (after the flush below).
+                $appliedProposalId = $line['appliedProposalId'] ?? null;
+                if (null !== $appliedProposalId) {
+                    $proposalConsumptions[] = ['proposalId' => (int) $appliedProposalId, 'entries' => $newEntries];
+                }
                 ++$committed;
             }
 
@@ -161,6 +172,13 @@ final class BankStatementCommitter
             $this->em->flush();
             if ([] !== $statementEntryYears) {
                 $this->journal->recalculateDocumentNumbersForYears(...array_values(array_unique($statementEntryYears)));
+            }
+            // The entries now have ids; mark the accepted receipt proposals booked.
+            foreach ($proposalConsumptions as $consumption) {
+                $this->receiptProposals->markBookedFromImport($consumption['proposalId'], $consumption['entries'], $user);
+            }
+            if ([] !== $proposalConsumptions) {
+                $this->em->flush();
             }
             $this->drafts->discard($state->sessionImportId);
             $this->em->commit();

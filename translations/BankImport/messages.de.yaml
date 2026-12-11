@@ -148,6 +148,16 @@ accounting:
         confirm: Regelzuordnungen in dieser Vorschau werden zurückgesetzt und mit den aktuell aktiven Regeln neu bewertet. Duplikate, ignorierte Zeilen und manuell bearbeitete Zeilen ohne Regel bleiben unverändert. Fortfahren?
         flash:
           done: '%count% regelbefüllte Zeilen wurden neu bewertet.'
+      proposal:
+        match_badge: 'Belegvorschlag: %supplier%'
+        match_help: 'Ein per KI übergebener Beleg passt zu dieser Zeile (Positionen: %count%). Zum Übernehmen auf das Beleg-Symbol klicken.'
+        applied_badge: 'Beleg: %supplier%'
+        applied_help: Dieser Beleg wird beim Buchen dieser Zeile übernommen und als gebucht markiert.
+        apply: Belegvorschlag übernehmen
+        detach: Belegvorschlag lösen
+        applied: Belegvorschlag übernommen.
+        detached: Belegvorschlag wieder gelöst.
+        gone: Der Belegvorschlag ist nicht mehr offen.
 
     commit:
       button: Jetzt buchen

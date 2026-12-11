@@ -302,6 +302,20 @@
                                     <i class="fas fa-link"></i> {{ line.matchedInvoiceNumber }}
                                 </span>
                             {% endif %}
+                            {% if line.appliedProposalId|default(null) %}
+                                <span class="badge text-success-emphasis bg-success-subtle mt-1"
+                                      data-bs-toggle="tooltip"
+                                      title="{{ 'accounting.bank_import.preview.proposal.applied_help'|trans }}">
+                                    <i class="fas fa-receipt"></i> {{ 'accounting.bank_import.preview.proposal.applied_badge'|trans({'%supplier%': line.matchedProposalSupplier|default('')}) }}
+                                </span>
+                            {% elseif line.matchedProposalId|default(null) %}
+                                <span class="badge text-info-emphasis bg-info-subtle mt-1"
+                                      data-bs-toggle="tooltip"
+                                      title="{{ 'accounting.bank_import.preview.proposal.match_help'|trans }}">
+                                    <i class="fas fa-receipt"></i>
+                                    {{ 'accounting.bank_import.preview.proposal.match_badge'|trans({'%supplier%': line.matchedProposalSupplier|default(''), '%count%': line.matchedProposalLineCount|default(0)}) }}
+                                </span>
+                            {% endif %}
                             <div class="mt-1">
                                 {% if invoiceManaged %}
                                     <div class="small text-body-secondary"
@@ -422,6 +436,28 @@
                                         </button>
                                     </form>
                                 {% else %}
+                                    {% if line.appliedProposalId|default(null) %}
+                                        <form method="post" class="d-inline"
+                                              action="{{ path('bank_import.line.detach_proposal', {'sessionImportId': state.sessionImportId, 'idx': line.idx}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('bank_import_line_' ~ state.sessionImportId) }}">
+                                            <button type="submit" class="btn btn-icon text-body-secondary"
+                                                    title="{{ 'accounting.bank_import.preview.proposal.detach'|trans }}"
+                                                    aria-label="{{ 'accounting.bank_import.preview.proposal.detach'|trans }}">
+                                                <i class="fas fa-unlink" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    {% elseif line.matchedProposalId|default(null) %}
+                                        <form method="post" class="d-inline"
+                                              action="{{ path('bank_import.line.apply_proposal', {'sessionImportId': state.sessionImportId, 'idx': line.idx}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('bank_import_line_' ~ state.sessionImportId) }}">
+                                            <input type="hidden" name="proposalId" value="{{ line.matchedProposalId }}">
+                                            <button type="submit" class="btn btn-icon text-info-emphasis"
+                                                    title="{{ 'accounting.bank_import.preview.proposal.apply'|trans }}"
+                                                    aria-label="{{ 'accounting.bank_import.preview.proposal.apply'|trans }}">
+                                                <i class="fas fa-receipt" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    {% endif %}
                                     <twig:IconButton icon="code-branch" :label="'accounting.bank_import.split.title'|trans"
                                                      data-action="click->bank-import-preview#openSplit"/>
                                     <twig:IconButton icon="bolt" :label="'accounting.bank_import.rule.title'|trans"

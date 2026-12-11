@@ -190,6 +190,10 @@ final class ImportState
                 'matchedInvoiceId' => null,
                 'matchedInvoiceNumber' => null,
                 'matchedInvoiceAmountMatches' => false,
+                'matchedProposalId' => null,
+                'matchedProposalSupplier' => null,
+                'matchedProposalLineCount' => 0,
+                'appliedProposalId' => null,
                 'splits'           => [],
             ];
         }

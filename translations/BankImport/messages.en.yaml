@@ -148,6 +148,16 @@ accounting:
         confirm: Rule-filled rows in this preview will be reset and evaluated against the currently active rules. Duplicates, ignored rows, and manually edited rows without a rule stay unchanged. Continue?
         flash:
           done: '%count% rule-filled rows were re-evaluated.'
+      proposal:
+        match_badge: 'Receipt proposal: %supplier%'
+        match_help: 'A receipt handed in by AI matches this line (parts: %count%). Click the receipt icon to apply it.'
+        applied_badge: 'Receipt: %supplier%'
+        applied_help: This receipt is applied when the line is posted and marked as booked.
+        apply: Apply receipt proposal
+        detach: Release receipt proposal
+        applied: Receipt proposal applied.
+        detached: Receipt proposal released again.
+        gone: The receipt proposal is no longer open.
 
     commit:
       button: Commit now

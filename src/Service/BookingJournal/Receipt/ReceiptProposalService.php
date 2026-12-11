@@ -264,6 +264,26 @@ class ReceiptProposalService
         }
     }
 
+    /**
+     * Marks a proposal booked as part of a bank-statement import that already created the entries.
+     *
+     * Unlike book(), this does not create any booking: the import's committer has written the
+     * entries (the statement line itself, possibly split) and only hands them over so the proposal
+     * leaves the open list. Must be called inside the committer's transaction; the proposal is
+     * locked and a proposal decided in the meantime is skipped. The entries must already have ids.
+     *
+     * @param list<BookingEntry> $entries
+     */
+    public function markBookedFromImport(int $proposalId, array $entries, ?User $user): void
+    {
+        $proposal = $this->em->find(ReceiptProposal::class, $proposalId, LockMode::PESSIMISTIC_WRITE);
+        if (!$proposal instanceof ReceiptProposal || !$proposal->isOpen()) {
+            return;
+        }
+
+        $proposal->markBooked(array_map(static fn (BookingEntry $entry): int => (int) $entry->getId(), $entries), $user, $this->clock->now());
+    }
+
     public function discard(ReceiptProposal $proposal, ?User $user): void
     {
         $this->em->wrapInTransaction(function () use ($proposal, $user): void {
