@@ -1,14 +1,19 @@
 {# Check-in column of the frontdesk: print the registration form and, with the online check-in
    on, the check-in state with what can be done about it. One group of fixed width, so the print
    button sits in the same place on every row. After an action the server sends this cell again
-   (frontdesk-checkin controller). #}
+   (frontdesk-checkin controller). Also used by the check-in overview.
+   canInvite offers to mail the invitation (GuestCheckInInvitationService decides); notice is the
+   outcome of sending it (GuestCheckInInvitationOutcome), shown at the top of the menu, which
+   then opens again. #}
 {% set state = checkInState ? checkInState.status.value : 'open' %}
 {% set atDesk = checkInState ? checkInState.atDesk : false %}
+{% set notice = notice|default(null) %}
 <div class="btn-group btn-group-sm" role="group"
      {%- if guestCheckInEnabled %}
      data-controller="frontdesk-checkin"
      data-frontdesk-checkin-url-value="{{ path('operations.frontdesk.checkin', {'id': reservation.id}) }}"
      data-frontdesk-checkin-token-value="{{ csrf_token('frontdesk-checkin-' ~ reservation.id) }}"
+     {%- if notice %} data-frontdesk-checkin-notice-value="true"{% endif %}
      {%- endif %}>
     <a class="btn btn-secondary" href="{{ path('correspondence.registration.download', {'id': reservation.id}) }}"
        target="_blank" rel="noopener" title="{{ 'operations.frontdesk.registration.print'|trans }}">
@@ -29,11 +34,19 @@
                 {%- endfor -%}
             </span>
         </button>
-        <ul class="dropdown-menu dropdown-menu-end">
+        <ul class="dropdown-menu dropdown-menu-end fd-checkin-menu">
+            {% if notice %}
+                <li><span class="dropdown-item-text small {{ notice.type == 'success' ? 'text-success' : 'text-danger' }}" role="status">
+                    <i class="fas {{ notice.type == 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation' }} me-1" aria-hidden="true"></i>{{ notice.messageKey|trans(notice.parameters) }}</span></li>
+            {% endif %}
             <li><span class="dropdown-item-text small text-body-secondary">{{ description }}</span></li>
             {% if state == 'open' %}
                 <li><button type="button" class="dropdown-item" data-action="frontdesk-checkin#send" data-frontdesk-checkin-intent-param="mark">
                     <i class="fas fa-check me-2" aria-hidden="true"></i>{{ 'guest_checkin.frontdesk.mark'|trans }}</button></li>
+                {% if canInvite|default(false) and reservation.booker %}
+                    <li><button type="button" class="dropdown-item" data-action="frontdesk-checkin#send" data-frontdesk-checkin-intent-param="invite">
+                        <i class="fas fa-paper-plane me-2" aria-hidden="true"></i>{{ 'guest_checkin.frontdesk.invite'|trans }}</button></li>
+                {% endif %}
             {% elseif atDesk %}
                 <li><button type="button" class="dropdown-item" data-action="frontdesk-checkin#send" data-frontdesk-checkin-intent-param="undo">
                     <i class="fas fa-rotate-left me-2" aria-hidden="true"></i>{{ 'guest_checkin.frontdesk.undo'|trans }}</button></li>

@@ -131,7 +131,6 @@ final class RoleAccessTest extends WebTestCase
         yield 'operations' => [['ROLE_OPERATIONS'], 'operations.frontdesk'];
         yield 'customers' => [['ROLE_CUSTOMERS'], 'customers.overview'];
         yield 'invoices' => [['ROLE_INVOICES'], 'invoices.overview'];
-        yield 'registrationbook' => [['ROLE_REGISTRATIONBOOK'], 'registrationbook.overview'];
         yield 'statistics' => [['ROLE_STATISTICS'], 'statistics.utilization'];
         yield 'cashjournal' => [['ROLE_CASHJOURNAL'], 'journal.overview'];
         yield 'reservations ro' => [['ROLE_RESERVATIONS_RO'], 'start'];
@@ -149,10 +148,10 @@ final class RoleAccessTest extends WebTestCase
         yield 'reservation correspondence' => ['ROLE_RESERVATIONS', '/correspondence/get/reservations'];
         yield 'housekeeping' => ['ROLE_OPERATIONS', '/operations/housekeeping'];
         yield 'frontdesk' => ['ROLE_OPERATIONS', '/operations/frontdesk'];
+        yield 'check-ins' => ['ROLE_OPERATIONS', '/operations/checkins'];
         yield 'operations reports' => ['ROLE_OPERATIONS', '/operations/reports'];
         yield 'customers' => ['ROLE_CUSTOMERS', '/customers/'];
         yield 'invoices' => ['ROLE_INVOICES', '/invoices/'];
-        yield 'registrationbook' => ['ROLE_REGISTRATIONBOOK', '/registrationbook/'];
         yield 'statistics' => ['ROLE_STATISTICS', '/statistics/utilization'];
         yield 'cashjournal' => ['ROLE_CASHJOURNAL', '/journal'];
         yield 'admin' => ['ROLE_ADMIN', '/settings/users'];

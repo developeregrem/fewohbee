@@ -15,12 +15,10 @@ use App\Service\GuestCheckIn\GuestCheckInInvitationMailer;
 use App\Service\GuestCheckIn\GuestCheckInLinkService;
 use App\Service\GuestCheckIn\GuestCheckInNoGuestSlotException;
 use Doctrine\ORM\EntityManagerInterface;
-use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -124,22 +122,13 @@ final class GuestCheckInController extends AbstractController
 
     /** Sends the invitation template from the check-in settings to the booker. */
     #[Route('/invite', name: 'reservations.guest_checkin.invite', methods: ['POST'])]
-    public function invite(Request $request, Reservation $reservation, GuestCheckInInvitationMailer $mailer, LoggerInterface $logger): Response
+    public function invite(Request $request, Reservation $reservation, GuestCheckInInvitationMailer $mailer): Response
     {
         if (!$this->isCsrfTokenValid(self::tokenId($reservation), $request->request->getString('_token'))) {
             $this->addFlash('warning', 'guest_checkin.tab.invalid_token');
         } else {
-            try {
-                $mailer->send($reservation, $request->request->getString('email') ?: null);
-                $this->addFlash('success', 'guest_checkin.invite.sent');
-            } catch (TransportExceptionInterface $e) {
-                // The transport message may name the recipient, so it stays out of the log.
-                $logger->error('Online check-in invitation could not be sent', ['reservation_id' => $reservation->getId(), 'exception' => $e::class]);
-                $this->addFlash('danger', 'guest_checkin.invite.failed');
-            } catch (\RuntimeException $e) {
-                // WorkflowSkippedException and template errors both carry a message meant for the user.
-                $this->addFlash('warning', $this->translator->trans('guest_checkin.invite.not_sent', ['%reason%' => $e->getMessage()]));
-            }
+            $outcome = $mailer->send($reservation, $request->request->getString('email') ?: null);
+            $this->addFlash($outcome->type, $this->translator->trans($outcome->messageKey, $outcome->parameters));
         }
 
         return $this->showReservation($reservation);

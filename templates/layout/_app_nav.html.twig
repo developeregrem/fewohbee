@@ -22,6 +22,7 @@
         id: 'operations', label: 'nav.operations'|trans, icon: 'fa-concierge-bell', prefixes: ['operations.'], open: true,
         children: [
             { label: 'nav.operations.frontdesk'|trans, tab: 'nav.short.frontdesk'|trans, icon: 'fa-concierge-bell', href: path('operations.frontdesk'), prefixes: ['operations.frontdesk'] },
+            { label: 'nav.operations.checkins'|trans, icon: 'fa-id-card', href: path('operations.checkins'), prefixes: ['operations.checkins'] },
             { label: 'nav.housekeeping'|trans, icon: 'fa-broom', href: path('operations.housekeeping'), prefixes: ['operations.housekeeping'] },
             { label: 'nav.operations.reports'|trans, icon: 'fa-clipboard-list', href: path('operations.reports'), prefixes: ['operations.reports'] },
         ],
@@ -37,12 +38,6 @@
     {% set items = items|merge([{
         label: 'nav.short.invoices'|trans, tab: 'nav.short.invoices'|trans, icon: 'fa-file-invoice',
         href: path('invoices.overview'), prefixes: ['invoices'],
-    }]) %}
-{% endif %}
-{% if is_granted('ROLE_REGISTRATIONBOOK') %}
-    {% set items = items|merge([{
-        label: 'nav.registrationbook'|trans, icon: 'fa-book',
-        href: path('registrationbook.overview'), prefixes: ['registrationbook'],
     }]) %}
 {% endif %}
 {% if is_granted('ROLE_CASHJOURNAL') %}

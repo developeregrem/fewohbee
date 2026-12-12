@@ -22,6 +22,16 @@
     visibility: hidden;
 }
 
+/* Check-in menu: the state and the outcome of an action wrap instead of widening the menu past
+   the edge of a narrow phone */
+.fd-checkin-menu {
+    max-width: min(18rem, calc(100vw - 1rem));
+}
+
+.fd-checkin-menu .dropdown-item-text {
+    white-space: normal;
+}
+
 /* Checklist table: ten columns side by side next to the sidebar, so the cells keep less room
    around them and the status keeps the width of its longest name */
 .frontdesk-table > thead > tr > th,

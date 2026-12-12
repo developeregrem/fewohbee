@@ -18,7 +18,6 @@ ROLE_ADMIN: Διαχειριστής
 ROLE_RESERVATIONS: Κρατήσεις
 ROLE_CUSTOMERS: Επισκέπτες
 ROLE_INVOICES: Τιμολόγια
-ROLE_REGISTRATIONBOOK: Μητρώο επισκεπτών
 ROLE_STATISTICS: Στατιστικά
 ROLE_CASHJOURNAL: Βιβλίο ταμείου
 ROLE_RESERVATIONS_RO: Κρατήσεις (μόνο ανάγνωση)

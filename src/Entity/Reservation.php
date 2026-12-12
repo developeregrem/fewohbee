@@ -49,9 +49,6 @@ class Reservation
     private Collection $customers;
     #[ORM\ManyToOne(targetEntity: Customer::class, inversedBy: 'bookedReservations')]
     private ?Customer $booker = null;
-    /** @var Collection<int, RegistrationBookEntry> */
-    #[ORM\OneToMany(targetEntity: RegistrationBookEntry::class, mappedBy: 'reservation')]
-    private Collection $registrationBookEntries;
     #[ORM\ManyToOne(targetEntity: ReservationOrigin::class, inversedBy: 'reservations')]
     private ?ReservationOrigin $reservationOrigin = null;
 
@@ -165,7 +162,6 @@ class Reservation
     public function __construct()
     {
         $this->reservationDate = new \DateTimeImmutable('now');
-        $this->registrationBookEntries = new ArrayCollection();
         $this->customers = new ArrayCollection();
         $this->correspondences = new ArrayCollection();
         $this->invoices = new ArrayCollection();
@@ -290,24 +286,6 @@ class Reservation
         $this->customers = $customers;
     }
 
-    /** @param Collection<int, RegistrationBookEntry> $registrationBookEntries */
-    public function setRegistrationBookEntries(Collection $registrationBookEntries): void
-    {
-        $this->registrationBookEntries = $registrationBookEntries;
-    }
-
-    public function addRegistrationBookEntry(RegistrationBookEntry $registrationBookEntry): static
-    {
-        $this->registrationBookEntries[] = $registrationBookEntry;
-
-        return $this;
-    }
-
-    public function removeRegistrationBookEntry(RegistrationBookEntry $registrationBookEntry): void
-    {
-        $this->registrationBookEntries->removeElement($registrationBookEntry);
-    }
-
     public function addCustomer(Customer $customers): static
     {
         $this->customers[] = $customers;
@@ -324,12 +302,6 @@ class Reservation
     public function getCustomers(): Collection
     {
         return $this->customers;
-    }
-
-    /** @return Collection<int, RegistrationBookEntry> */
-    public function getRegistrationBookEntries(): Collection
-    {
-        return $this->registrationBookEntries;
     }
 
     public function setBooker(?Customer $booker = null): static

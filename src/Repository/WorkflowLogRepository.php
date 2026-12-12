@@ -60,31 +60,42 @@ class WorkflowLogRepository extends ServiceEntityRepository
     }
 
     /**
-     * When one of the workflows last ran successfully for the entity, e.g. when an invitation mail
-     * went out; null if none did.
+     * When one of the workflows last ran successfully for each of the entities, e.g. when an
+     * invitation mail went out, in one query. Entities none ran for are left out.
      *
      * @param list<int> $workflowIds
+     * @param list<int> $entityIds
+     *
+     * @return array<int, \DateTimeImmutable> keyed by entity id
      */
-    public function findLastSuccessfulExecutionAt(array $workflowIds, string $entityClass, int $entityId): ?\DateTimeImmutable
+    public function findLastSuccessfulExecutionsAt(array $workflowIds, string $entityClass, array $entityIds): array
     {
-        if ([] === $workflowIds) {
-            return null;
+        if ([] === $workflowIds || [] === $entityIds) {
+            return [];
         }
 
-        $executedAt = $this->createQueryBuilder('l')
-            ->select('MAX(l.executedAt)')
+        $rows = $this->createQueryBuilder('l')
+            ->select('l.entityId AS entityId', 'MAX(l.executedAt) AS executedAt')
             ->where('l.workflow IN (:workflowIds)')
             ->andWhere('l.entityClass = :entityClass')
-            ->andWhere('l.entityId = :entityId')
+            ->andWhere('l.entityId IN (:entityIds)')
             ->andWhere('l.status = :status')
+            ->groupBy('l.entityId')
             ->setParameter('workflowIds', $workflowIds)
             ->setParameter('entityClass', $entityClass)
-            ->setParameter('entityId', $entityId)
+            ->setParameter('entityIds', $entityIds)
             ->setParameter('status', 'success')
             ->getQuery()
-            ->getSingleScalarResult();
+            ->getArrayResult();
 
-        return \is_string($executedAt) ? new \DateTimeImmutable($executedAt) : null;
+        $executedAt = [];
+        foreach ($rows as $row) {
+            if (\is_string($row['executedAt'])) {
+                $executedAt[(int) $row['entityId']] = new \DateTimeImmutable($row['executedAt']);
+            }
+        }
+
+        return $executedAt;
     }
 
     /**

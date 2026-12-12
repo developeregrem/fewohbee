@@ -5,12 +5,13 @@ import { baseUrl, closeDialog, confirmDeletePopover, controllersLoaded, dialogCl
 import { markFreeBlock, nextTable, openPlan, reservationIds } from './plan.mjs';
 
 /**
- * Selects `days` free days of a room in the plan and makes them a reservation for the guest of the
- * sample data. Resolves with its id and the days once the plan shows it.
+ * Selects `days` free days of a room in the plan, from `earliest` on if given (see
+ * markFreeBlock()), and makes them a reservation for the guest of the sample data. Resolves with
+ * its id and the days once the plan shows it.
  */
-export async function createReservation(page, { days = 3 } = {}) {
+export async function createReservation(page, { days = 3, earliest = null } = {}) {
     await openPlan(page);
-    const free = await markFreeBlock(page, { days });
+    const free = await markFreeBlock(page, { days, earliest });
     assert.ok(free, `no room with ${days} free days in a row`);
     const before = await reservationIds(page);
     await page.drag('[data-select-from]', '[data-select-to]');

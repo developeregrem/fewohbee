@@ -438,9 +438,8 @@ Check the parts relevant to the change and report any gaps:
 
 ## 14. Scope boundaries
 
-Do not add features to the registration book module; it is slated for removal. Do not commit
-runtime-generated artifacts, environment files containing secrets, dumps, personal data or local
-setup notes. Avoid unrelated refactors and cleanup in a feature change.
+Do not commit runtime-generated artifacts, environment files containing secrets, dumps, personal
+data or local setup notes. Avoid unrelated refactors and cleanup in a feature change.
 
 ## 15. When you are unsure
 

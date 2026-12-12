@@ -20,6 +20,9 @@
                                         {% if reservations is empty %}
                                             <p class="text-muted small p-3 mb-0">{{ 'customer.reservation.history.empty'|trans }}</p>
                                         {% else %}
+                                            {# Check-in column while the online check-in is on, or for stays that have one #}
+                                            {% set checkInStates = checkInStates|default({}) %}
+                                            {% set showCheckIn = guestCheckInEnabled|default(false) or checkInStates is not empty %}
                                             <div data-controller="paged-rows" data-paged-rows-per-page-value="10">
                                             <div class="table-responsive">
                                                 <table class="table table-sm table-hover mb-0">
@@ -27,9 +30,10 @@
                                                         <tr>
                                                             <th>{{ 'housekeeping.summary.arrive'|trans({}, 'Housekeeping') }}</th>
                                                             <th>{{ 'housekeeping.summary.depart'|trans({}, 'Housekeeping') }}</th>
-                                                            <th>{{ 'registrationbook.stays'|trans }}</th>
+                                                            <th>{{ 'reservation.persons'|trans }}</th>
                                                             <th>{{ 'statistics.tourism.room_label'|trans }}</th>
                                                             <th>{{ 'reservation.status'|trans }}</th>
+                                                            {% if showCheckIn %}<th>{{ 'guest_checkin.frontdesk.header'|trans }}</th>{% endif %}
                                                             <th>{{ 'invoice.number.short'|trans }}</th>
                                                             <th></th>
                                                         </tr>
@@ -39,9 +43,26 @@
                                                         <tr class="{{ res.reservationStatus and res.reservationStatus.code == 'canceled_noshow' ? 'text-muted' : '' }}">
                                                             <td>{{ res.startDate|date('d.m.y') }}</td>
                                                             <td>{{ res.visibleEndDate|date('d.m.y') }}</td>
-                                                            <td>{{ res.amount }}</td>
+                                                            <td>{{ res.persons }}</td>
                                                             <td>{{ res.appartment ? res.appartment.number ~ ' ' ~ res.appartment.description : '–' }}</td>
                                                             <td>{{ res.reservationStatus ? res.reservationStatus|display_name : '–' }}</td>
+                                                            {% if showCheckIn %}
+                                                                <td>
+                                                                    {% set checkIn = checkInStates[res.id] ?? null %}
+                                                                    {% if checkIn %}
+                                                                        {% set state = checkIn.status.value %}
+                                                                        <a href="#" class="badge text-decoration-none {{ {'open': 'text-secondary-emphasis bg-secondary-subtle', 'submitted': 'text-primary-emphasis bg-primary-subtle', 'applied': 'text-success-emphasis bg-success-subtle'}[state] }}"
+                                                                           data-action="click->remote-dialog#open"
+                                                                           data-url="{{ path('reservations.get.reservation', {id: res.id, tab: 'checkin'}) }}"
+                                                                           data-title="{{ 'reservation.details'|trans }}"
+                                                                           title="{{ ('guest_checkin.frontdesk.' ~ (checkIn.atDesk ? 'desk' : state))|trans }}">
+                                                                            {{- ('guest_checkin.frontdesk.state.' ~ state)|trans -}}
+                                                                        </a>
+                                                                    {% else %}
+                                                                        <span class="text-muted">–</span>
+                                                                    {% endif %}
+                                                                </td>
+                                                            {% endif %}
                                                             <td>
                                                                 {% if res.invoices is empty %}
                                                                     <span class="text-muted">–</span>

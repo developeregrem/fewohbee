@@ -70,7 +70,6 @@ security:
             - ROLE_RESERVATIONS
             - ROLE_CUSTOMERS
             - ROLE_INVOICES
-            - ROLE_REGISTRATIONBOOK
             - ROLE_STATISTICS
             - ROLE_CASHJOURNAL
             - ROLE_OPERATIONS
@@ -92,10 +91,10 @@ security:
         - { path: ^/correspondence, allow_if: "is_granted('ROLE_RESERVATIONS') or is_granted('ROLE_OPERATIONS')" }
         - { path: ^/operations/housekeeping, roles: ROLE_OPERATIONS }
         - { path: ^/operations/frontdesk, roles: ROLE_OPERATIONS }
+        - { path: ^/operations/checkins, roles: ROLE_OPERATIONS }
         - { path: ^/operations/reports, roles: ROLE_OPERATIONS }
         - { path: ^/customers, roles: ROLE_CUSTOMERS }
         - { path: ^/invoices, roles: ROLE_INVOICES }
-        - { path: ^/registrationbook, roles: ROLE_REGISTRATIONBOOK }
         - { path: ^/statistics, roles: ROLE_STATISTICS }
         - { path: ^/cashjournal, roles: ROLE_CASHJOURNAL }
         - { path: ^/settings, roles: ROLE_ADMIN }

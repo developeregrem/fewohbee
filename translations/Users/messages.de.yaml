@@ -21,7 +21,6 @@ ROLE_ADMIN: Admin
 ROLE_RESERVATIONS: Reservierungen
 ROLE_CUSTOMERS: Gäste
 ROLE_INVOICES: Rechnungen
-ROLE_REGISTRATIONBOOK: Meldebuch
 ROLE_STATISTICS: Statistik
 ROLE_CASHJOURNAL: Kassenbuch
 ROLE_RESERVATIONS_RO: 'Reservierungsübersicht lesend'

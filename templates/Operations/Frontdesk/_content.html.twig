@@ -82,7 +82,7 @@
                     </select>
                 </td>
                 <td class="text-center">
-                    {{ include('Operations/Frontdesk/_checkin_cell.html.twig', {'checkInState': checkInStates[reservation.id] ?? null, 'guestCheckInEnabled': guestCheckInEnabled|default(false)}) }}
+                    {{ include('Operations/Frontdesk/_checkin_cell.html.twig', {'checkInState': checkInStates[reservation.id] ?? null, 'guestCheckInEnabled': guestCheckInEnabled|default(false), 'canInvite': invitable[reservation.id] is defined}) }}
                 </td>
                 <td class="text-center">
                     {% if reservation.invoices|length > 0 %}
@@ -212,7 +212,7 @@
                 {# Two fixed lines, whatever the width of the phone: registration form and check-in,
                    then invoice, e-mail and note as three equal buttons (views/frontdesk.css) #}
                 <div class="frontdesk-card-checkin">
-                    {{ include('Operations/Frontdesk/_checkin_cell.html.twig', {'checkInState': checkInStates[reservation.id] ?? null, 'guestCheckInEnabled': guestCheckInEnabled|default(false)}) }}
+                    {{ include('Operations/Frontdesk/_checkin_cell.html.twig', {'checkInState': checkInStates[reservation.id] ?? null, 'guestCheckInEnabled': guestCheckInEnabled|default(false), 'canInvite': invitable[reservation.id] is defined}) }}
                 </div>
                 <div class="frontdesk-card-actions">
                     {% if reservation.invoices|length > 0 %}

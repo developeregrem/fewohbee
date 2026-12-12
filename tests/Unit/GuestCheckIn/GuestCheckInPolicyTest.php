@@ -33,12 +33,13 @@ final class GuestCheckInPolicyTest extends TestCase
     {
         yield 'weeks before' => ['2026-09-20 12:00', GuestCheckInLinkState::EDITABLE];
         yield 'arrival day late evening' => ['2026-10-10 23:59', GuestCheckInLinkState::EDITABLE];
-        yield 'day after arrival' => ['2026-10-11 00:01', GuestCheckInLinkState::LOCKED];
-        yield 'departure day' => ['2026-10-12 18:00', GuestCheckInLinkState::LOCKED];
+        // Told about the check-in only after arriving, the guest can still do it.
+        yield 'day after arrival' => ['2026-10-11 00:01', GuestCheckInLinkState::EDITABLE];
+        yield 'departure day' => ['2026-10-12 18:00', GuestCheckInLinkState::EDITABLE];
         yield 'after departure' => ['2026-10-13 08:00', GuestCheckInLinkState::UNAVAILABLE];
     }
 
-    public function testAppliedCheckInIsLockedBeforeArrival(): void
+    public function testAppliedCheckInIsLocked(): void
     {
         $reservation = $this->reservation();
         $checkIn = new GuestCheckIn($reservation, 'selector');
@@ -105,7 +106,7 @@ final class GuestCheckInPolicyTest extends TestCase
     /** @return iterable<string, array{0: string, 1: GuestCheckInLinkState}> */
     public static function eventTimelineCases(): iterable
     {
-        yield 'last day' => ['2026-10-11 18:00', GuestCheckInLinkState::LOCKED];
+        yield 'last day' => ['2026-10-11 18:00', GuestCheckInLinkState::EDITABLE];
         yield 'stored day after' => ['2026-10-12 08:00', GuestCheckInLinkState::UNAVAILABLE];
     }
 

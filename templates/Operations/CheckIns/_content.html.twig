@@ -1,0 +1,153 @@
+{# The list of the check-in overview: chips, month, stays and paging. Reloaded on its own when
+   searching (checkins_controller.js); everything else is a link. #}
+{% set view = filter.view.value %}
+{% set searching = filter.search is not empty %}
+{% set total = stays.totalCount %}
+
+{% if guestCheckInEnabled or (view == 'all' and not searching) %}
+    <div class="d-flex flex-wrap align-items-center gap-2 p-3">
+        {% if guestCheckInEnabled %}
+            <nav class="d-flex flex-wrap gap-2" aria-label="{{ 'guest_checkin.overview.views_label'|trans }}">
+                {% for option in views %}
+                    {% set active = option.value == view %}
+                    <a href="{{ path('operations.checkins', {'view': option.value}) }}"
+                       class="btn btn-sm btn-secondary filter-chip{% if active %} active{% endif %}"
+                       {%- if active %} aria-current="page"{% endif %}>
+                        {{ option.labelKey|trans }}
+                        {% if counts[option.value] is defined %}
+                            <span class="badge ms-1 {{ option.value == 'review' and counts.review > 0 ? 'text-primary-emphasis bg-primary-subtle' : 'text-body bg-body-secondary' }}">{{ counts[option.value] }}</span>
+                        {% endif %}
+                    </a>
+                {% endfor %}
+            </nav>
+        {% endif %}
+        {% if view == 'all' and not searching %}
+            {% set previousMonthUrl = path('operations.checkins', {'view': 'all', 'month': previousMonth}) %}
+            {% set nextMonthUrl = path('operations.checkins', {'view': 'all', 'month': nextMonth}) %}
+            <twig:Pager links id="checkins-month" class="ms-auto"
+                        :previousHref="previousMonthUrl" :previousLabel="'guest_checkin.overview.month.previous'|trans"
+                        :nextHref="nextMonthUrl" :nextLabel="'guest_checkin.overview.month.next'|trans">
+                <span class="input-group-text">{{ monthLabel }}</span>
+            </twig:Pager>
+        {% endif %}
+    </div>
+{% endif %}
+
+{% if total == 0 %}
+    {% if searching %}
+        <twig:EmptyState icon="magnifying-glass" :title="'guest_checkin.overview.empty.search'|trans">
+            {{- 'guest_checkin.overview.empty.search_hint'|trans -}}
+        </twig:EmptyState>
+    {% elseif view == 'review' %}
+        <twig:EmptyState icon="circle-check" :title="'guest_checkin.overview.empty.review'|trans">
+            {{- 'guest_checkin.overview.empty.review_hint'|trans -}}
+        </twig:EmptyState>
+    {% elseif view == 'pending' %}
+        {% set pendingDays = constant('App\\Service\\GuestCheckIn\\GuestCheckInOverviewFilter::PENDING_DAYS') %}
+        <twig:EmptyState icon="circle-check" :title="'guest_checkin.overview.empty.pending'|trans">
+            {{- 'guest_checkin.overview.empty.pending_hint'|trans({'%days%': pendingDays}) -}}
+        </twig:EmptyState>
+    {% else %}
+        <twig:EmptyState icon="id-card" :title="'guest_checkin.overview.empty.all'|trans"/>
+    {% endif %}
+{% else %}
+    {% set canOpen = is_granted('ROLE_RESERVATIONS_RO') %}
+    {% import 'Reservations/_macros.html.twig' as stay %}
+    {% import _self as list %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle data-table data-table-stack" data-controller="row-link" data-action="click->row-link#open">
+            <thead>
+            <tr>
+                <th>{{ 'guest_checkin.overview.guests'|trans }}</th>
+                <th>{{ 'guest_checkin.overview.stay'|trans }}</th>
+                <th>{{ 'guest_checkin.overview.room'|trans }}</th>
+                <th class="data-table-actions text-end">{{ 'guest_checkin.frontdesk.header'|trans }}</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for reservation in stays %}
+                {# The guests staying, else the booker; an import without names shows its number #}
+                {% set people = reservation.customers.toArray|filter(c => (c.lastname ~ c.firstname)|trim != '') %}
+                {% if people is empty and reservation.booker and (reservation.booker.lastname ~ reservation.booker.firstname)|trim != '' %}
+                    {% set people = [reservation.booker] %}
+                {% endif %}
+                {% set main = people|first %}
+                {% set mainName = main ? list.name(main) : 'guest_checkin.overview.no_name'|trans({'%id%': reservation.id}) %}
+                {% set gaps = missingData[reservation.id] ?? null %}
+                <tr>
+                    <td>
+                        {% if canOpen %}
+                            <a href="#" class="data-table-link" data-row-link-target="link"
+                               data-action="click->remote-dialog#open"
+                               data-url="{{ path('reservations.get.reservation', {'id': reservation.id, 'tab': 'checkin'}) }}"
+                               data-title="{{ 'reservation.details'|trans }}">
+                                <span class="data-table-link-text">{{ mainName }}</span>
+                            </a>
+                        {% else %}
+                            <span class="fw-semibold">{{ mainName }}</span>
+                        {% endif %}
+                        {% if main and gaps %}{{ list.missing(gaps.fieldsOf(main)) }}{% endif %}
+                        {% for guest in people|slice(1) %}
+                            <div class="small text-body-secondary">{{ list.name(guest) }}</div>
+                            {% if gaps %}{{ list.missing(gaps.fieldsOf(guest)) }}{% endif %}
+                        {% endfor %}
+                        {% if gaps and gaps.lacksGuests %}
+                            {# A gap only where the settings ask for every guest; elsewhere a plain count #}
+                            <div class="small {{ gaps.allGuestsRequired ? 'text-warning-emphasis' : 'text-body-secondary' }}">
+                                <i class="fas fa-user-plus me-1" aria-hidden="true"></i>
+                                {{- 'guest_checkin.overview.recorded'|trans({'%count%': gaps.bookedGuests, '%recorded%': gaps.recordedGuests}) -}}
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td class="cell-meta">
+                        <span class="text-nowrap">{{ stay.dates(reservation) }}</span>
+                        <span class="text-nowrap text-body-secondary">· {{ stay.length(reservation) }}</span>
+                        {% if reservation.arrivalTime %}
+                            <div class="small text-body-secondary"><i class="fas fa-clock me-1" aria-hidden="true"></i>{{ 'guest_checkin.overview.arrival_time'|trans({'%time%': reservation.arrivalTime|date('H:i')}) }}</div>
+                        {% endif %}
+                        {% if invitedAt[reservation.id] is defined %}
+                            <div class="small text-body-secondary" data-invited-at="{{ invitedAt[reservation.id]|date('Y-m-d') }}"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>{{ 'guest_checkin.overview.invited'|trans({'%date%': invitedAt[reservation.id]|date('d.m.Y')}) }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="cell-meta">
+                        {% if reservation.appartment %}
+                            <span class="fw-semibold">{{ reservation.appartment.number }}</span>
+                            <span class="text-body-secondary">{{ reservation.appartment.description }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="cell-actions cell-actions-below data-table-actions text-end">
+                        {{ include('Operations/Frontdesk/_checkin_cell.html.twig', {
+                            'checkInState': checkInStates[reservation.id] ?? null,
+                            'guestCheckInEnabled': guestCheckInEnabled,
+                            'canInvite': invitable[reservation.id] is defined,
+                        }) }}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}
+<div class="data-footer">
+    <span>{{ 'guest_checkin.overview.count'|trans({'%count%': total}) }}</span>
+    {# In a month a swipe pages the months (the Pager above), elsewhere the pages #}
+    {% include 'paginator.html.twig' with {
+        'url': path('operations.checkins', {'view': view, 'month': currentMonth}),
+        'search': filter.search,
+        'swipe_nav': not (view == 'all' and not searching),
+    } %}
+</div>
+
+{% macro name(customer) -%}
+    {{ (customer.lastname ~ (customer.firstname ? ', ' ~ customer.firstname : ''))|trim }}
+{%- endmacro %}
+
+{# What a guest lacks by the check-in settings, labelled as the settings label their fields #}
+{% macro missing(fields) -%}
+    {%- if fields is not empty -%}
+        <div class="small text-warning-emphasis" title="{{ 'guest_checkin.overview.missing_hint'|trans }}">
+            <i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>
+            {{- 'guest_checkin.overview.missing'|trans({'%fields%': fields|map(field => ('guest_checkin.settings.field.' ~ field ~ 'Mode')|trans)|join(', ')}) -}}
+        </div>
+    {%- endif -%}
+{%- endmacro %}

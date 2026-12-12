@@ -32,14 +32,14 @@ final class BottomNavTest extends WebTestCase
         self::assertResponseIsSuccessful();
         // In menu order; a long name needs a wider screen, and what never fits below lg gets 1000
         $expected = [
-            '/operations/housekeeping' => 460, '/operations/reports' => 520, '/registrationbook/' => 600,
+            '/operations/checkins' => 440, '/operations/housekeeping' => 520, '/operations/reports' => 600,
             '/journal' => 700, '/statistics/utilization' => 780, '/statistics/origin' => 920,
             '/statistics/turnover' => 1000, '/statistics/tourism' => 1000, '/settings' => 1000,
         ];
         self::assertSame($expected, $this->fits($crawler, '.app-bottomnav > a', 'app-bottomnav-from'));
         // The sheet shows loose pages first, then the groups
         $sheet = $this->fits($crawler, '#appMoreSheet li', 'app-more-until');
-        self::assertSame(['/registrationbook/', '/journal', '/settings'], array_slice(array_keys($sheet), 0, 3));
+        self::assertSame(['/journal', '/settings'], array_slice(array_keys($sheet), 0, 2));
         ksort($sheet);
         ksort($expected);
         self::assertSame($expected, $sheet);
@@ -49,7 +49,7 @@ final class BottomNavTest extends WebTestCase
         // "More" stays while something is left for it; a group leaves the sheet with its last tile
         self::assertCount(1, $crawler->filter('.app-bottomnav > button.app-more-until-1000[data-bs-target="#appMoreSheet"]'));
         self::assertSame(
-            ['app-more-until-1000', 'app-more-until-520', 'app-more-until-1000'],
+            ['app-more-until-1000', 'app-more-until-600', 'app-more-until-1000'],
             $crawler->filter('#appMoreSheet .app-more-section')->each(
                 static fn (Crawler $section): string => (string) preg_replace('/^.*(app-more-until-\d+).*$/', '$1', (string) $section->attr('class')),
             ),

@@ -31,9 +31,6 @@ class Customer
     /** @var Collection<int, Reservation> */
     #[ORM\ManyToMany(targetEntity: Reservation::class, mappedBy: 'customers')]
     private Collection $reservations;
-    /** @var Collection<int, RegistrationBookEntry> */
-    #[ORM\OneToMany(mappedBy: 'customer', targetEntity: RegistrationBookEntry::class)]
-    private Collection $registrationBookEntries;
     /** @var Collection<int, Reservation> */
     #[ORM\OneToMany(mappedBy: 'booker', targetEntity: Reservation::class)]
     private Collection $bookedReservations;
@@ -62,7 +59,6 @@ class Customer
     public function __construct()
     {
         $this->reservations = new ArrayCollection();
-        $this->registrationBookEntries = new ArrayCollection();
         $this->bookedReservations = new ArrayCollection();
         $this->customerAddresses = new ArrayCollection();
     }
@@ -156,30 +152,6 @@ class Customer
     public function setRemark(?string $remark): void
     {
         $this->remark = $remark;
-    }
-
-    /** @return Collection<int, RegistrationBookEntry> */
-    public function getRegistrationBookEntries(): ArrayCollection|Collection
-    {
-        return $this->registrationBookEntries;
-    }
-
-    /** @param Collection<int, RegistrationBookEntry> $registrationBookEntries */
-    public function setRegistrationBookEntries(Collection $registrationBookEntries): void
-    {
-        $this->registrationBookEntries = $registrationBookEntries;
-    }
-
-    public function addRegistrationBookEntry(RegistrationBookEntry $registrationBookEntry): static
-    {
-        $this->registrationBookEntries[] = $registrationBookEntry;
-
-        return $this;
-    }
-
-    public function removeRegistrationBookEntry(RegistrationBookEntry $registrationBookEntry): void
-    {
-        $this->registrationBookEntries->removeElement($registrationBookEntry);
     }
 
     /**

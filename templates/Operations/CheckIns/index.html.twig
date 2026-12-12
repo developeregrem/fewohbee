@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ parent() }} - {{ 'nav.operations.checkins'|trans }}{% endblock %}
+
+{% block description %}{{ parent() }} - {{ 'nav.operations.checkins'|trans }}{% endblock %}
+
+{% block page_title %}{{ 'nav.operations.checkins'|trans }}{% endblock %}
+
+{% block content %}
+    {# Chips, month and pages are links; typing in the search field reloads the list only (checkins_controller.js) #}
+    <div class="container" data-controller="checkins swipe-nav"
+         data-checkins-url-value="{{ path('operations.checkins') }}">
+        <twig:PageHeader :title="'nav.operations.checkins'|trans"/>
+
+        {% if not guestCheckInEnabled %}
+            <div class="alert alert-info">
+                {{ 'guest_checkin.overview.disabled'|trans }}
+                {% if is_granted('ROLE_ADMIN') %}
+                    <a href="{{ path('settings.guest_checkin.index') }}" class="alert-link d-block mt-1">{{ 'guest_checkin.overview.disabled_link'|trans }}</a>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <twig:DataCard>
+            <twig:block name="toolbar">
+                <twig:SearchField :placeholder="'guest_checkin.overview.search.placeholder'|trans" :value="filter.search"
+                                  action="{{ path('operations.checkins') }}" method="get"
+                                  data-checkins-target="searchForm"
+                                  data-action="submit->checkins#submit"
+                                  input:data-checkins-target="searchInput"
+                                  input:data-action="input->checkins#search"/>
+                {% if subsidiaries|length > 1 %}
+                    <form action="{{ path('operations.checkins') }}" method="get">
+                        <select name="subsidiary" class="form-select" aria-label="{{ 'guest_checkin.overview.subsidiary'|trans }}"
+                                data-action="change->checkins#submitClosest">
+                            <option value="all">{{ 'housekeeping.subsidiary.all'|trans({}, 'Housekeeping') }}</option>
+                            {% for subsidiary in subsidiaries %}
+                                <option value="{{ subsidiary.id }}"{% if selectedSubsidiaryId == subsidiary.id ~ '' %} selected{% endif %}>{{ subsidiary.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                {% endif %}
+            </twig:block>
+            <div data-checkins-target="content">
+                {% include 'Operations/CheckIns/_content.html.twig' %}
+            </div>
+        </twig:DataCard>
+    </div>
+{% endblock %}

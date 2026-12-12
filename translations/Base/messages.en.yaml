@@ -1,6 +1,7 @@
 autocomplete.empty: No matches
 base.action: Action
 base.inactive: 'Not active'
+base.delete.ask: Delete this item?
 button.accept: Accept
 button.add: Add
 button.back: Back
@@ -87,6 +88,7 @@ nav.customers: Guests
 nav.housekeeping: Housekeeping
 nav.operations: Operations
 nav.operations.frontdesk: Frontdesk checklist
+nav.operations.checkins: Check-ins
 nav.operations.reports: Reports
 operations.filter.title: Filter
 operations.frontdesk.empty: 'Nothing to do on this day'
@@ -130,7 +132,6 @@ nav.object.overview: Branch Overview
 nav.origin: Reservation Origin
 nav.price.add: Add Price
 nav.prices: Prices
-nav.registrationbook: Registration Book
 nav.reservation.edit: Edit Reservation
 nav.reservation.overview: Reservation Overview
 nav.reservationorigin: Reservation Origin

@@ -16,10 +16,13 @@ namespace App\Controller;
 use App\Entity\Customer;
 use App\Entity\CustomerAddresses;
 use App\Entity\Enum\IDCardType;
+use App\Entity\Reservation;
 use App\Entity\Template;
+use App\Repository\GuestCheckInRepository;
 use App\Repository\ReservationRepository;
 use App\Service\CSRFProtectionService;
 use App\Service\CustomerService;
+use App\Service\GuestCheckIn\GuestCheckInConfigService;
 use App\Service\TemplatesService;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -121,6 +124,8 @@ class CustomerServiceController extends AbstractController
         ManagerRegistry $doctrine,
         CSRFProtectionService $csrf,
         ReservationRepository $reservationRepo,
+        GuestCheckInRepository $guestCheckInRepository,
+        GuestCheckInConfigService $guestCheckInConfigService,
         $id
     ) {
         $em = $doctrine->getManager();
@@ -134,6 +139,12 @@ class CustomerServiceController extends AbstractController
             'customer' => $customer,
             'token' => $csrf->getCSRFTokenForForm(),
             'reservations' => $reservations,
+            // The check-in of every stay in one query, for the reservation history
+            'checkInStates' => $guestCheckInRepository->findStatesForReservations(array_values(array_map(
+                static fn (Reservation $reservation): int => (int) $reservation->getId(),
+                $reservations,
+            ))),
+            'guestCheckInEnabled' => $guestCheckInConfigService->isEnabled(),
         ]);
     }
 

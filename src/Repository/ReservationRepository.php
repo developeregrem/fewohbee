@@ -6,16 +6,24 @@ namespace App\Repository;
 
 use App\Entity\Appartment;
 use App\Entity\CalendarSyncImport;
+use App\Entity\Enum\GuestCheckInStatus;
 use App\Entity\Enum\InvoiceStatus;
+use App\Entity\GuestCheckIn;
 use App\Entity\Reservation;
 use App\Entity\ReservationStatus;
 use App\Entity\RoomCategory;
 use App\Entity\Subsidiary;
+use App\Service\GuestCheckIn\GuestCheckInOverviewFilter;
+use App\Service\GuestCheckIn\GuestCheckInOverviewView;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\NoResultException;
+use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Tools\Pagination\OffsetPaginator;
+use Doctrine\ORM\Tools\Pagination\Window;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Component\Uid\Uuid;
 
@@ -723,6 +731,111 @@ class ReservationRepository extends ServiceEntityRepository
             ->distinct()
             ->getQuery()
             ->getResult();
+    }
+
+    /**
+     * One page of stays for the check-in overview, with room, booker and guests fetched along.
+     *
+     * @return WindowPage<Reservation>
+     */
+    public function findForCheckInOverview(GuestCheckInOverviewFilter $filter, int $page, int $perPage): WindowPage
+    {
+        $qb = $this->createCheckInOverviewQueryBuilder($filter)
+            ->addSelect('room', 'booker', 'guest')
+            ->leftJoin('r.appartment', 'room')
+            ->leftJoin('r.booker', 'booker')
+            ->leftJoin('r.customers', 'guest')
+            // A search usually asks for a past stay, so the latest comes first.
+            ->orderBy('r.startDate', $filter->isSearch() ? \SortDirection::Descending : \SortDirection::Ascending)
+            ->addOrderBy('r.id', \SortDirection::Ascending);
+
+        return (new OffsetPaginator())->paginate($qb, Window::fromPageNumberAndSize(max(1, $page), $perPage));
+    }
+
+    /** Number of stays the check-in overview lists for this filter, e.g. for a chip. */
+    public function countForCheckInOverview(GuestCheckInOverviewFilter $filter): int
+    {
+        return (int) $this->createCheckInOverviewQueryBuilder($filter)
+            ->select('COUNT(DISTINCT r.id)')
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
+     * Stays of the check-in overview without ordering or selection. Only blocking statuses: a
+     * cancelled stay needs no check-in. The check-in is joined by hand because only GuestCheckIn
+     * maps the relation.
+     */
+    private function createCheckInOverviewQueryBuilder(GuestCheckInOverviewFilter $filter): QueryBuilder
+    {
+        $qb = $this->createQueryBuilder('r')
+            ->leftJoin(GuestCheckIn::class, 'g', Join::ON, 'g.reservation = r');
+        $this->applyBlockingStatusFilter($qb, 'r');
+
+        if (null !== $filter->subsidiary) {
+            $qb->join('r.appartment', 'filterRoom')
+                ->andWhere('filterRoom.object = :subsidiary')
+                ->setParameter('subsidiary', $filter->subsidiary);
+        }
+
+        switch ($filter->view) {
+            case GuestCheckInOverviewView::REVIEW:
+                // Same rule as GuestCheckInRepository::countAwaitingReview().
+                $qb->andWhere('g.status = :submitted AND g.payload IS NOT NULL')
+                    ->setParameter('submitted', GuestCheckInStatus::SUBMITTED);
+                break;
+            case GuestCheckInOverviewView::PENDING:
+                // Arriving soon or already in the house, and nothing sent or confirmed yet.
+                $qb->andWhere('r.endDate > :today AND r.startDate <= :until')
+                    ->andWhere('g.id IS NULL OR g.status = :open')
+                    ->setParameter('today', $filter->today, Types::DATE_IMMUTABLE)
+                    ->setParameter('until', $filter->pendingUntil(), Types::DATE_IMMUTABLE)
+                    ->setParameter('open', GuestCheckInStatus::OPEN);
+                break;
+            case GuestCheckInOverviewView::ALL:
+                if ($filter->isSearch()) {
+                    $this->applyCheckInOverviewSearch($qb, $filter->search);
+                } else {
+                    // Every stay with a night in the month; the departure day is not a night.
+                    $qb->andWhere('r.startDate < :monthEnd AND r.endDate > :monthStart')
+                        ->setParameter('monthStart', $filter->month, Types::DATE_IMMUTABLE)
+                        ->setParameter('monthEnd', $filter->month->modify('first day of next month'), Types::DATE_IMMUTABLE);
+                }
+                break;
+        }
+
+        return $qb;
+    }
+
+    /**
+     * Every word must appear in the first or last name of the booker or of one guest; a number
+     * also finds the reservation with that id. Filtered in a subquery, so the guests fetched with
+     * the page stay complete.
+     */
+    private function applyCheckInOverviewSearch(QueryBuilder $qb, string $search): void
+    {
+        $sub = $this->getEntityManager()->createQueryBuilder()
+            ->select('searchRes.id')
+            ->from(Reservation::class, 'searchRes')
+            ->leftJoin('searchRes.customers', 'searchGuest')
+            ->leftJoin('searchRes.booker', 'searchBooker');
+
+        $words = preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        foreach ($words as $i => $word) {
+            $sub->andWhere(sprintf(
+                'searchGuest.firstname LIKE :word%1$d OR searchGuest.lastname LIKE :word%1$d OR searchBooker.firstname LIKE :word%1$d OR searchBooker.lastname LIKE :word%1$d',
+                $i
+            ));
+            $qb->setParameter('word'.$i, '%'.addcslashes($word, '%_\\').'%');
+        }
+
+        $condition = $qb->expr()->in('r.id', $sub->getDQL());
+        if (ctype_digit($search)) {
+            $qb->andWhere($qb->expr()->orX($condition, 'r.id = :searchId'))
+                ->setParameter('searchId', (int) $search);
+        } else {
+            $qb->andWhere($condition);
+        }
     }
 
     /**

@@ -156,7 +156,8 @@
 /*
  * data-table-stack: below md each row becomes a block of its own instead of a line of cells -
  * the name first, the cells marked cell-meta as muted lines beneath it, the actions at the
- * right. Cells without content take no room; cell-wide only shows in the table layout.
+ * right (with cell-actions-below on a line of their own). Cells without content take no room;
+ * cell-wide only shows in the table layout.
  */
 @media (max-width: 767.98px) {
     .data-table-stack {
@@ -218,6 +219,13 @@
         grid-row: 1 / span 6;
         grid-column: 2;
         width: auto;
+    }
+
+    /* Actions too wide to sit beside the name (a button group) take a line of their own below */
+    .data-table-stack > tbody > tr > .cell-actions.cell-actions-below {
+        grid-row: auto;
+        grid-column: 1 / -1;
+        margin-top: .5rem;
     }
 }
 

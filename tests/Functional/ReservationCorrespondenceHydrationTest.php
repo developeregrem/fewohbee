@@ -71,7 +71,6 @@ final class ReservationCorrespondenceHydrationTest extends KernelTestCase
                 $reservation->getCustomers(),
                 $reservation->getInvoices(),
                 $reservation->getCorrespondences(),
-                $reservation->getRegistrationBookEntries(),
                 $reservation->getPrices(),
                 $mail->getChildren(),
                 $file->getParents(),

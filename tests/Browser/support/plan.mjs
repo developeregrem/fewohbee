@@ -38,12 +38,13 @@ export function germanDate(isoDay) {
 /**
  * Finds `days` free days, the same in `rooms` neighbouring rooms, and marks the cell to start
  * a selection on (data-select-from: first day, first room) and the one to end it on
- * (data-select-to: last day, last room).
+ * (data-select-to: last day, last room). With `earliest` (YYYY-MM-DD) the block starts on that
+ * day or later, e.g. today for a stay that has not ended.
  *
  * @returns {Promise<?{rooms: string[], from: string, to: string}>}
  */
-export function markFreeBlock(page, { days = 4, rooms = 1 } = {}) {
-    return page.evaluate((days, rooms) => {
+export function markFreeBlock(page, { days = 4, rooms = 1, earliest = null } = {}) {
+    return page.evaluate((days, rooms, earliest) => {
         document.querySelectorAll('[data-select-from], [data-select-to]').forEach((cell) => {
             delete cell.dataset.selectFrom;
             delete cell.dataset.selectTo;
@@ -63,7 +64,8 @@ export function markFreeBlock(page, { days = 4, rooms = 1 } = {}) {
         const rows = [...document.querySelectorAll('.table-reservation tbody tr[data-appartment]')];
         for (let first = 0; first + rooms <= rows.length; first++) {
             const block = rows.slice(first, first + rooms);
-            const candidates = [...new Set([...block[0].querySelectorAll('.td-empty')].map((td) => td.dataset.day))];
+            const candidates = [...new Set([...block[0].querySelectorAll('.td-empty')].map((td) => td.dataset.day))]
+                .filter((day) => earliest === null || day >= earliest);
             for (const from of candidates) {
                 const to = addDays(from, days - 1);
                 const cells = block.map((row) => freeCells(row, from, to));
@@ -76,7 +78,7 @@ export function markFreeBlock(page, { days = 4, rooms = 1 } = {}) {
             }
         }
         return null;
-    }, days, rooms);
+    }, days, rooms, earliest);
 }
 
 /**

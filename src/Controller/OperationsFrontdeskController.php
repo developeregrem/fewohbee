@@ -10,6 +10,8 @@ use App\Entity\Subsidiary;
 use App\Repository\GuestCheckInRepository;
 use App\Service\GuestCheckIn\GuestCheckInConfigService;
 use App\Service\GuestCheckIn\GuestCheckInDeskService;
+use App\Service\GuestCheckIn\GuestCheckInInvitationMailer;
+use App\Service\GuestCheckIn\GuestCheckInInvitationService;
 use App\Service\FrontdeskViewService;
 use App\Service\HousekeepingViewService;
 use App\Service\OperationsFilterService;
@@ -42,6 +44,7 @@ class OperationsFrontdeskController extends AbstractController
         FrontdeskViewService $frontdeskViewService,
         GuestCheckInRepository $guestCheckInRepository,
         GuestCheckInConfigService $guestCheckInConfigService,
+        GuestCheckInInvitationService $guestCheckInInvitations,
     ): Response {
         $session = $request->getSession();
         $em = $doctrine->getManager();
@@ -85,6 +88,11 @@ class OperationsFrontdeskController extends AbstractController
 
         $items = $frontdeskViewService->buildItems($dayView['rows'] ?? [], $selectedDate, $selectedCategories);
 
+        // One query for the whole list, not one per row.
+        $checkInStates = $guestCheckInRepository->findStatesForReservations(
+            array_values(array_map(static fn (array $item): int => (int) $item['reservation']->getId(), $items))
+        );
+
         $viewData = [
             'subsidiaries' => $subsidiaries,
             'selectedSubsidiaryId' => $subsidiaryId,
@@ -92,11 +100,12 @@ class OperationsFrontdeskController extends AbstractController
             'selectedCategories' => $selectedCategories,
             'selectedStatusIds' => $selectedStatusIds,
             'frontdeskItems' => $items,
-            // One query for the whole list, not one per row.
-            'checkInStates' => $guestCheckInRepository->findStatesForReservations(
-                array_values(array_map(static fn (array $item): int => (int) $item['reservation']->getId(), $items))
-            ),
+            'checkInStates' => $checkInStates,
             'guestCheckInEnabled' => $guestCheckInConfigService->isEnabled(),
+            'invitable' => $guestCheckInInvitations->invitableReservations(
+                array_map(static fn (array $item): Reservation => $item['reservation'], $items),
+                $checkInStates,
+            ),
             'reservationStatuses' => $reservationStatuses,
         ];
 
@@ -109,8 +118,9 @@ class OperationsFrontdeskController extends AbstractController
     }
 
     /**
-     * Marks the guest as checked in at the desk (intent "mark") or takes that back ("undo"), and
-     * answers with the row's check-in cell, which replaces the old one in place.
+     * Marks the guest as checked in at the desk (intent "mark"), takes that back ("undo") or mails
+     * the check-in invitation to the booker ("invite"), and answers with the row's check-in cell,
+     * which replaces the old one in place. The check-in overview uses the same cell.
      */
     #[Route('/reservation/{id}/checkin', name: 'operations.frontdesk.checkin', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function checkInAction(
@@ -119,13 +129,19 @@ class OperationsFrontdeskController extends AbstractController
         GuestCheckInDeskService $deskService,
         GuestCheckInRepository $guestCheckInRepository,
         GuestCheckInConfigService $guestCheckInConfigService,
+        GuestCheckInInvitationService $invitations,
+        GuestCheckInInvitationMailer $mailer,
     ): Response {
         if (!$this->isCsrfTokenValid('frontdesk-checkin-'.$reservation->getId(), $request->request->getString('_token'))) {
             return new Response('invalid token', Response::HTTP_BAD_REQUEST);
         }
 
-        if ('undo' === $request->request->getString('intent')) {
+        $notice = null;
+        $intent = $request->request->getString('intent');
+        if ('undo' === $intent) {
             $deskService->undo($reservation);
+        } elseif ('invite' === $intent) {
+            $notice = $mailer->send($reservation);
         } else {
             $deskService->markCheckedIn($reservation);
         }
@@ -134,6 +150,8 @@ class OperationsFrontdeskController extends AbstractController
             'reservation' => $reservation,
             'checkInState' => $guestCheckInRepository->findStatesForReservations([(int) $reservation->getId()])[(int) $reservation->getId()] ?? null,
             'guestCheckInEnabled' => $guestCheckInConfigService->isEnabled(),
+            'canInvite' => null === $invitations->invitationBlocker($reservation),
+            'notice' => $notice,
         ]);
     }
 

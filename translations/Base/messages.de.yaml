@@ -1,6 +1,7 @@
 autocomplete.empty: Keine Treffer
 base.action: Aktion
 base.inactive: 'Nicht aktiv'
+base.delete.ask: 'Eintrag wirklich löschen?'
 button.accept: Übernehmen
 button.add: Hinzufügen
 button.back: Zurück
@@ -85,6 +86,7 @@ nav.customers: Gäste
 nav.housekeeping: Housekeeping
 nav.operations: Betrieb
 nav.operations.frontdesk: 'Rezeption Checkliste'
+nav.operations.checkins: Check-ins
 nav.operations.reports: Berichte
 operations.filter.title: Filter
 operations.frontdesk.empty: 'An diesem Tag ist nichts zu tun'
@@ -128,7 +130,6 @@ nav.object.overview: 'Niederlassungs Übersicht'
 nav.origin: Reservierungsherkunft
 nav.price.add: 'Preis hinzufügen'
 nav.prices: Preisliste
-nav.registrationbook: Meldebuch
 nav.reservation.edit: 'Reservierung bearbeiten'
 nav.reservation.overview: Reservierungsübersicht
 nav.reservationorigin: Reservierungsherkunft

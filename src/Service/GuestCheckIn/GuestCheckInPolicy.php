@@ -30,8 +30,9 @@ class GuestCheckInPolicy
     /**
      * - unavailable: feature off, reservation not saved or without room, non-blocking status
      *   (e.g. cancelled), or the departure day is over;
-     * - locked: the arrival day is over or the hotelier took the data over;
-     * - editable: otherwise.
+     * - locked: the hotelier took the data over;
+     * - editable: otherwise, during the stay too: a guest told about the check-in only after
+     *   arriving can still do it.
      */
     public function linkState(Reservation $reservation, ?GuestCheckIn $checkIn, bool $enabled): GuestCheckInLinkState
     {
@@ -49,7 +50,7 @@ class GuestCheckInPolicy
             return GuestCheckInLinkState::UNAVAILABLE;
         }
 
-        if ($today > $reservation->getStartDate()->format('Y-m-d') || GuestCheckInStatus::APPLIED === $checkIn?->getStatus()) {
+        if (GuestCheckInStatus::APPLIED === $checkIn?->getStatus()) {
             return GuestCheckInLinkState::LOCKED;
         }
 

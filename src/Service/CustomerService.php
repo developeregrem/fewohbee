@@ -131,7 +131,6 @@ class CustomerService
         $customer = $this->em->getRepository(Customer::class)->find($id);
 
         $reservations = $customer->getReservations();
-        $registrationBookEntries = $customer->getRegistrationBookEntries();
         $bookedReservations = $customer->getBookedReservations();
         $reservationsArray = new ArrayCollection(
             array_merge($reservations->toArray(), $bookedReservations->toArray())
@@ -167,11 +166,6 @@ class CustomerService
             foreach ($bookedReservations as $reservation) {
                 $reservation->setBooker($deletedCustomer);
                 $this->em->persist($reservation);
-            }
-            // assign all registration book entries to our anonym user
-            foreach ($registrationBookEntries as $entry) {
-                $entry->setCustomer($deletedCustomer);
-                $this->em->persist($entry);
             }
 
             // Online check-in data of these stays names the deleted guest as well.
