@@ -179,8 +179,12 @@ final class OidcLoginTest extends WebTestCase
         $this->configureOidc(enabled: true, enforce: true);
         $client = static::createClient();
 
-        $client->request('GET', '/reset-password/');
+        foreach (['/reset-password/', '/reset-password/check-email', '/reset-password/reset'] as $path) {
+            $client->request('GET', $path);
+            self::assertResponseStatusCodeSame(404);
+        }
 
+        $client->request('POST', '/reset-password/');
         self::assertResponseStatusCodeSame(404);
     }
 

@@ -4,20 +4,17 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Entity\User;
+use App\EventSubscriber\PasswordResetSubscriber;
 use App\Form\ChangePasswordFormType;
 use App\Form\ResetPasswordRequestFormType;
-use App\Service\MailService;
 use App\Service\Oidc\OidcConfiguration;
 use App\Service\UserService;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Contracts\Translation\TranslatorInterface;
 use SymfonyCasts\Bundle\ResetPassword\Controller\ResetPasswordControllerTrait;
 use SymfonyCasts\Bundle\ResetPassword\Exception\ResetPasswordExceptionInterface;
 use SymfonyCasts\Bundle\ResetPassword\ResetPasswordHelperInterface;
@@ -54,7 +51,7 @@ class ResetPasswordController extends AbstractController
      * Display & process form to request a password reset.
      */
     #[Route('/', name: 'app_forgot_password_request', methods: ['GET', 'POST'])]
-    public function request(Request $request, MailService $mailer, TranslatorInterface $translator): Response
+    public function request(Request $request, PasswordResetSubscriber $passwordReset): Response
     {
         $this->assertPasswordLoginEnabled();
 
@@ -62,11 +59,10 @@ class ResetPasswordController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            return $this->processSendingPasswordResetEmail(
-                $form->get('email')->getData(),
-                $mailer,
-                $translator
-            );
+            $response = $this->redirectToRoute('app_check_email');
+            $passwordReset->defer($response, $form->get('email')->getData(), $request->getLocale());
+
+            return $response;
         }
 
         return $this->render('reset_password/request.html.twig', [
@@ -82,14 +78,8 @@ class ResetPasswordController extends AbstractController
     {
         $this->assertPasswordLoginEnabled();
 
-        // We prevent users from directly accessing this page
-        if (null === ($resetToken = $this->getTokenObjectFromSession())) {
-            return $this->redirectToRoute('app_forgot_password_request');
-        }
-
-        return $this->render('reset_password/check_email.html.twig', [
-            'resetToken' => $resetToken,
-        ]);
+        // A session token would make the confirmation depend on whether an account exists.
+        return $this->render('reset_password/check_email.html.twig');
     }
 
     /**
@@ -151,44 +141,5 @@ class ResetPasswordController extends AbstractController
         return $this->render('reset_password/reset.html.twig', [
             'resetForm' => $form->createView(),
         ]);
-    }
-
-    private function processSendingPasswordResetEmail(string $emailFormData, MailService $mailService, TranslatorInterface $translator): RedirectResponse
-    {
-        $user = $this->doctrine->getRepository(User::class)->findOneBy([
-            'email' => $emailFormData,
-        ]);
-
-        // Do not reveal whether a user account was found or not.
-        if (!$user) {
-            return $this->redirectToRoute('app_check_email');
-        }
-
-        try {
-            $resetToken = $this->resetPasswordHelper->generateResetToken($user);
-        } catch (ResetPasswordExceptionInterface $e) {
-            // If you want to tell the user why a reset email was not sent, uncomment
-            // the lines below and change the redirect to 'app_forgot_password_request'.
-            // Caution: This may reveal if a user is registered or not.
-            //
-            // $this->addFlash('reset_password_error', sprintf(
-            //     'There was a problem handling your password reset request - %s',
-            //     $e->getReason()
-            // ));
-
-            return $this->redirectToRoute('app_check_email');
-        }
-
-        $mailService->sendTemplatedMail(
-            $user->getEmail(),
-            $translator->trans('login.pwforgotten.mail.subject'),
-            'reset_password/email.html.twig',
-            ['resetToken' => $resetToken]
-        );
-
-        // Store the token object in session for retrieval in check-email route.
-        $this->setTokenObjectInSession($resetToken);
-
-        return $this->redirectToRoute('app_check_email');
     }
 }
