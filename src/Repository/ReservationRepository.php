@@ -712,14 +712,14 @@ class ReservationRepository extends ServiceEntityRepository
     }
 
     /**
-     * Alle Reservierungen eines Gastes – als Buchender (booker)
-     * oder als Mitreisender – dedupliziert, nach Anreise absteigend.
+     * One page of a guest's stays, as booker or as fellow guest, the latest first; with room,
+     * status and invoices fetched along (the reservation history of the guest dialog).
      *
-     * @return Reservation[]
+     * @return WindowPage<Reservation>
      */
-    public function loadAllReservationsForCustomer(\App\Entity\Customer $customer): array
+    public function findPageForCustomer(\App\Entity\Customer $customer, int $page, int $perPage): WindowPage
     {
-        return $this->createQueryBuilder('r')
+        $qb = $this->createQueryBuilder('r')
             ->select('r', 'a', 'rs', 'i')
             ->leftJoin('r.appartment', 'a')
             ->leftJoin('r.reservationStatus', 'rs')
@@ -728,9 +728,9 @@ class ReservationRepository extends ServiceEntityRepository
             ->orWhere(':customer MEMBER OF r.customers')
             ->setParameter('customer', $customer)
             ->orderBy('r.startDate', \SortDirection::Descending)
-            ->distinct()
-            ->getQuery()
-            ->getResult();
+            ->addOrderBy('r.id', \SortDirection::Descending);
+
+        return (new OffsetPaginator())->paginate($qb, Window::fromPageNumberAndSize(max(1, $page), $perPage));
     }
 
     /**

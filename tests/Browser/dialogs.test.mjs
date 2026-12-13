@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
 import { addListEntry, baseUrl, closeDialog, deleteListEntry, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
+import { detailsReady } from './support/reservation.mjs';
 
 let browserPage;
 before(async () => {
@@ -96,20 +97,31 @@ uiTest('a dialog takes the size its opener asks for, and only for itself', page,
     await closeDialog(page);
 });
 
-uiTest('an invoice in a guest\'s reservation history opens in the same dialog', page, async (page) => {
-    // A guest of the sample data with an invoice
+/** Opens the reservation history of a guest of the sample data with an invoice */
+async function openHistory(page) {
     await page.goto(`${baseUrl}/customers/`);
     await page.fill('#search', 'Mustermann');
     await page.waitFor(() => [...document.querySelectorAll('[data-row-link-target="link"]')].some((link) => link.textContent.includes('Mustermann')));
     await page.click('[data-row-link-target="link"]');
     await waitForDialog(page);
     await page.click('#modal-content-ajax [data-bs-target="#reservationHistoryCollapse"]');
-    await page.waitFor('#reservationHistoryCollapse.show [data-action="click->remote-dialog#open"]');
-    const number = await page.text('#reservationHistoryCollapse [data-action="click->remote-dialog#open"]');
+    await page.waitFor('#reservationHistoryCollapse.show tbody tr');
+}
 
-    await page.click('#reservationHistoryCollapse [data-action="click->remote-dialog#open"]');
+uiTest('a guest\'s reservation history opens a stay on a tap of its row and an invoice, in the same dialog', page, async (page) => {
+    await openHistory(page);
+    const invoice = '#reservationHistoryCollapse td.cell-wide a[data-url*="/invoices/get/"]';
+    const number = await page.text(invoice);
+    await page.click(invoice);
     await page.waitFor(`() => !document.getElementById('reservationHistoryCollapse') && document.getElementById('modal-content-ajax').textContent.includes(${JSON.stringify(number)})`);
     await waitForDialog(page);
+    await closeDialog(page);
+
+    await openHistory(page);
+    // The room's cell: no link of its own, the row opens the stay
+    await page.click('#reservationHistoryCollapse tbody tr:first-child td.cell-meta');
+    await page.waitFor(() => !document.getElementById('reservationHistoryCollapse'));
+    await detailsReady(page);
     await closeDialog(page);
 });
 

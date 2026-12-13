@@ -66,3 +66,4 @@ customer.accountIBAN.hint: 'Die IBAN und Mandatsreferenznummer muss bei der Zahl
 customer.mandateReference.label: Mandatsreferenznr.
 customer.reservation.history: Reservierungshistorie
 customer.reservation.history.empty: 'Keine Reservierungen vorhanden.'
+customer.reservation.history.period: Zeitraum

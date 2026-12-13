@@ -21,7 +21,7 @@
         <li class="page-item{% if page == 1 %} disabled{% endif %}">
             <a class="page-link" data-page="{{ leftpage }}" {% if dataAction %}data-action="{{ dataAction }}"{% endif %}
                {% if swipeNav and page > 1 %}data-swipe-nav-target="previous"{% endif %}
-               href="{{ url }}{{ querySeparator }}{{ {'page': leftpage, 'search': search}|url_encode }}" aria-label="Previous">
+               href="{{ url }}{{ querySeparator }}{{ {'page': leftpage, 'search': search}|url_encode }}" aria-label="{{ 'pagination.previous'|trans }}">
                 <span aria-hidden="true">&laquo;</span>
             </a>
         </li>
@@ -86,7 +86,7 @@
         <li class="page-item{% if page == pages %} disabled{% endif %}">
             <a class="page-link" data-page="{{ rightpage }}" {% if dataAction %}data-action="{{ dataAction }}"{% endif %}
                {% if swipeNav and page < pages %}data-swipe-nav-target="next"{% endif %}
-               href="{{ url }}{{ querySeparator }}{{ {'page': rightpage, 'search': search}|url_encode }}" aria-label="Next">
+               href="{{ url }}{{ querySeparator }}{{ {'page': rightpage, 'search': search}|url_encode }}" aria-label="{{ 'pagination.next'|trans }}">
                 <span aria-hidden="true">&raquo;</span>
             </a>
         </li>

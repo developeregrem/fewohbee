@@ -22,8 +22,8 @@ use App\Repository\GuestCheckInRepository;
 use App\Repository\ReservationRepository;
 use App\Service\CSRFProtectionService;
 use App\Service\CustomerService;
-use App\Service\GuestCheckIn\GuestCheckInConfigService;
 use App\Service\TemplatesService;
+use Doctrine\ORM\Tools\Pagination\WindowPage;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -38,6 +38,9 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[Route(path: '/customers')]
 class CustomerServiceController extends AbstractController
 {
+    /** Stays on one page of a guest's reservation history */
+    private const HISTORY_PER_PAGE = 10;
+
     /** @var int */
     private $perPage = 20;
     /** @var list<string> */
@@ -125,27 +128,63 @@ class CustomerServiceController extends AbstractController
         CSRFProtectionService $csrf,
         ReservationRepository $reservationRepo,
         GuestCheckInRepository $guestCheckInRepository,
-        GuestCheckInConfigService $guestCheckInConfigService,
         $id
     ) {
         $em = $doctrine->getManager();
         $customer = $em->getRepository(Customer::class)->find($id);
 
-        $reservations = $customer
-            ? $reservationRepo->loadAllReservationsForCustomer($customer)
-            : [];
-
         return $this->render('Customers/customer_form_show.html.twig', [
             'customer' => $customer,
             'token' => $csrf->getCSRFTokenForForm(),
-            'reservations' => $reservations,
-            // The check-in of every stay in one query, for the reservation history
+            'history' => $customer
+                ? $this->reservationHistory($customer, 1, $reservationRepo, $guestCheckInRepository)
+                : null,
+        ]);
+    }
+
+    /** Another page of a guest's reservation history, in place in the guest dialog */
+    #[Route('/{id}/reservations', name: 'customers.reservations', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function reservationHistoryAction(
+        int $id,
+        Request $request,
+        ManagerRegistry $doctrine,
+        ReservationRepository $reservationRepo,
+        GuestCheckInRepository $guestCheckInRepository,
+    ): Response {
+        $customer = $doctrine->getRepository(Customer::class)->find($id) ?? throw $this->createNotFoundException();
+
+        return $this->render('Customers/_reservation_history_list.html.twig', $this->reservationHistory(
+            $customer,
+            max(1, $request->query->getInt('page', 1)),
+            $reservationRepo,
+            $guestCheckInRepository,
+        ));
+    }
+
+    /**
+     * @return array{
+     *     customer: Customer,
+     *     stays: WindowPage<Reservation>,
+     *     checkInStates: array<int, array{status: \App\Entity\Enum\GuestCheckInStatus, atDesk: bool}>,
+     * }
+     */
+    private function reservationHistory(
+        Customer $customer,
+        int $page,
+        ReservationRepository $reservationRepo,
+        GuestCheckInRepository $guestCheckInRepository,
+    ): array {
+        $stays = $reservationRepo->findPageForCustomer($customer, $page, self::HISTORY_PER_PAGE);
+
+        return [
+            'customer' => $customer,
+            'stays' => $stays,
+            // The check-in of every stay on the page in one query
             'checkInStates' => $guestCheckInRepository->findStatesForReservations(array_values(array_map(
                 static fn (Reservation $reservation): int => (int) $reservation->getId(),
-                $reservations,
+                $stays->getItems(),
             ))),
-            'guestCheckInEnabled' => $guestCheckInConfigService->isEnabled(),
-        ]);
+        ];
     }
 
     /**

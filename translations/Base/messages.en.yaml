@@ -30,6 +30,8 @@ date.next_week: 'Next week'
 date.previous_day: 'Previous day'
 date.previous_week: 'Previous week'
 pagination.position: 'Page %page% of %pages%'
+pagination.previous: 'Previous page'
+pagination.next: 'Next page'
 save.state.failed: 'Not saved'
 save.state.saved: Saved
 save.state.saving: 'Saving…'

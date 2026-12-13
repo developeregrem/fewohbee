@@ -74,3 +74,4 @@ customer.accountIBAN.hint: >-
 customer.mandateReference.label: Mandate Reference Number
 customer.reservation.history: "Reservation history"
 customer.reservation.history.empty: "No reservations found."
+customer.reservation.history.period: "Period"

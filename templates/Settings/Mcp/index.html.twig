@@ -111,10 +111,10 @@
                                 :title="'mcp.settings.section.log'|trans"
                                 :description="'mcp.settings.log.desc'|trans"/>
             {# A swipe on the log pages it, as the arrows do; only there, not on the form above #}
-            <div data-controller="log-pagination swipe-nav"
-                 data-log-pagination-url-value="{{ path('settings.mcp.logs') }}"
+            <div data-controller="fragment-pagination swipe-nav"
+                 data-fragment-pagination-url-value="{{ path('settings.mcp.logs') }}"
                  data-swipe-nav-local-value="true"
-                 data-action="click->log-pagination#paginate">
+                 data-action="click->fragment-pagination#paginate">
                 {% include 'Settings/Mcp/_log_table.html.twig' with logPage %}
             </div>
         </section>

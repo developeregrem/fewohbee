@@ -1,0 +1,97 @@
+{# One page of a guest's stays (customer_reservation_history.html.twig), reloaded on its own when
+   paging. A row opens the stay in the same dialog, its check-in and invoices open theirs. Four
+   columns, so the dialog needs no sideways scrolling: the persons below the room, the check-in
+   below the status. On phones the rows stack: the period, room and persons beneath it in one
+   line, then status, check-in and invoices in one line. #}
+{% import 'Reservations/_macros.html.twig' as stay %}
+{% import _self as history %}
+<div class="table-responsive">
+    <table class="table table-hover align-middle data-table data-table-stack mb-0" data-controller="row-link" data-action="click->row-link#open">
+        <thead>
+        <tr>
+            <th>{{ 'customer.reservation.history.period'|trans }}</th>
+            <th>{{ 'reservation.appartment.name'|trans }}</th>
+            <th>{{ 'reservation.status'|trans }}</th>
+            <th>{{ 'invoice.number.short'|trans }}</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for reservation in stays %}
+            {% set status = reservation.reservationStatus %}
+            {% set checkIn = checkInStates[reservation.id] ?? null %}
+            <tr{% if status and status.code == 'canceled_noshow' %} class="is-inactive"{% endif %}>
+                <td>
+                    <a href="#" class="data-table-link" data-row-link-target="link"
+                       data-action="click->remote-dialog#open"
+                       data-url="{{ path('reservations.get.reservation', {'id': reservation.id}) }}"
+                       data-title="{{ 'reservation.details'|trans }}"
+                       title="{{ 'button.details'|trans }}">
+                        <span class="data-table-link-text text-nowrap">{{ stay.dates(reservation) }}</span>
+                    </a>
+                </td>
+                <td class="cell-meta">
+                    {% if reservation.appartment %}
+                        <span class="fw-semibold">{{ reservation.appartment.number }}</span>
+                        <span class="text-body-secondary">{{ reservation.appartment.description }}</span>
+                    {% endif %}
+                    <span class="d-inline d-md-block text-body-secondary text-nowrap">
+                        {%- if reservation.appartment %}<span class="d-md-none">· </span>{% endif -%}
+                        {{ 'reservation.summary.persons'|trans({'%count%': reservation.persons}) -}}
+                    </span>
+                </td>
+                <td class="cell-meta">
+                    <span class="d-inline-flex flex-wrap flex-md-column align-items-center align-items-md-start gap-1">
+                        {% if status %}<twig:StatusBadge :status="status"/>{% endif %}
+                        {% if checkIn %}{{ history.check_in(reservation, checkIn) }}{% endif %}
+                        {% for invoice in reservation.invoices %}<span class="cell-narrow">{{ history.invoice(invoice) }}</span>{% endfor %}
+                    </span>
+                </td>
+                <td class="cell-wide">
+                    {% for invoice in reservation.invoices %}
+                        {{ history.invoice(invoice) }}{% if not loop.last %}<br>{% endif %}
+                    {% else %}
+                        <span class="text-body-secondary">–</span>
+                    {% endfor %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if stays.pageCount > 1 %}
+    <div class="data-footer">
+        <span></span>
+        {% include 'paginator.html.twig' with {
+            url: path('customers.reservations', {'id': customer.id}),
+            page: stays.pageNumber,
+            pages: stays.pageCount,
+            search: '',
+        } %}
+    </div>
+{% endif %}
+
+{# The state of the stay's online check-in, marked with the check-in's icons of the front desk
+   (no column of its own names it); opens the stay at its check-in #}
+{% macro check_in(reservation, checkIn) -%}
+    {%- set state = checkIn.status.value -%}
+    <a href="#" class="badge text-decoration-none {{ {'open': 'text-secondary-emphasis bg-secondary-subtle', 'submitted': 'text-primary-emphasis bg-primary-subtle', 'applied': 'text-success-emphasis bg-success-subtle'}[state] }}"
+       data-action="click->remote-dialog#open"
+       data-url="{{ path('reservations.get.reservation', {'id': reservation.id, 'tab': 'checkin'}) }}"
+       data-title="{{ 'reservation.details'|trans }}"
+       title="{{ ('guest_checkin.frontdesk.' ~ (checkIn.atDesk ? 'desk' : state))|trans }}">
+        <i class="fas {{ state == 'applied' ? 'fa-circle-check' : 'fa-id-card' }} me-1" aria-hidden="true"></i>
+        {#- -#}<span class="visually-hidden">{{ 'guest_checkin.frontdesk.header'|trans }}: </span>
+        {{- ('guest_checkin.frontdesk.state.' ~ state)|trans -}}
+    </a>
+{%- endmacro %}
+
+{# An invoice's number with its payment status; opens the invoice #}
+{% macro invoice(invoice) -%}
+    {%- import 'Reservations/_macros.html.twig' as stay -%}
+    <span class="text-nowrap">
+        {#- -#}<a href="#" data-action="click->remote-dialog#open"
+           data-url="{{ path('invoices.get.invoice', {'id': invoice.id}) }}"
+           data-title="{{ 'invoice.details'|trans }}">{{ invoice.number ?: '–' }}</a>
+        {{ stay.invoice_status(invoice, false) -}}
+    </span>
+{%- endmacro %}
