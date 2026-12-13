@@ -90,7 +90,10 @@
                 </ul>
             </section>
 
-            <section class="mt-4">
+            {# Saved in the session before the preview loads anew or is left (new_details.js), so it
+               keeps them, e.g. after an extra price #}
+            <section class="mt-4" data-details-url="{{ path('reservations.create.details') }}"
+                     data-details-token="{{ csrf_token('reservation-new-details') }}">
                 <div class="d-flex align-items-center mb-2">
                     <h2 class="small text-uppercase fw-semibold text-body-secondary me-auto mb-0">{{ 'reservation.details.stay'|trans }}</h2>
                 </div>

@@ -34,6 +34,20 @@ async function selectInPlan(page) {
     return free;
 }
 
+/** Marks the preview shown; the returned function waits for the one that replaces it */
+async function nextPreview(page) {
+    await page.evaluate(() => { document.querySelector('#modal-content-ajax .modal-body').dataset.browserTestOld = ''; });
+    return () => page.waitFor(`${preview}`).then(() => page.waitFor('#modal-content-ajax .modal-body:not([data-browser-test-old])'));
+}
+
+/** From the guest step on to the preview, for the guest of the sample data */
+async function pickGuest(page) {
+    await page.fill('#lastname', 'Mustermann');
+    await page.waitFor('#customers .list-group-item');
+    await page.click('#customers .list-group-item');
+    await page.waitFor(preview);
+}
+
 /** Goes on to the guest */
 async function goToGuest(page) {
     await page.click(toGuest);
@@ -125,7 +139,8 @@ uiTest('"add reservation" lists the free rooms of a period; rooms are added, sho
     // Added, it shows its guests at once; a guest more is saved by itself and counted in its summary
     const firstRoom = `${selectedRooms}:nth-child(1)`;
     assert.equal(await page.count(`${firstRoom} [data-room-options]:not(.d-none)`), 1, 'the room added does not show its guests');
-    const summary = await page.text(`${firstRoom} [data-room-summary]`);
+    // Compared as the page holds it: the summary is taken over from the server's answer once saved
+    const summary = await page.evaluate((selector) => document.querySelector(selector).textContent, `${firstRoom} [data-room-summary]`);
     await page.click(`${firstRoom} [data-action="click->guest-counts#increment"]`);
     await page.waitFor(`() => document.querySelector(${JSON.stringify(`${firstRoom} [data-room-summary]`)}).textContent !== ${JSON.stringify(summary)}`,
         { message: 'the summary does not count the guest added' });
@@ -153,6 +168,35 @@ uiTest('"add reservation" lists the free rooms of a period; rooms are added, sho
     await page.evaluate(() => document.getElementById('reservation-period').requestSubmit());
     await page.waitFor('#modal-content-ajax #flash-message-overlay .alert-danger');
     assert.equal(await page.count('#modal-content-ajax #lastname'), 0);
+    await closeDialog(page);
+});
+
+uiTest('a guest added to a room just before another room is removed is kept', page, async (page) => {
+    await openPlan(page);
+    await page.click('.fab-add-inline');
+    await waitForDialog(page);
+    await page.waitFor('#modal-content-ajax #reservation-period');
+    const year = new Date().getFullYear() + 1;
+    await page.evaluate((from) => { document.getElementById('from').value = from; }, `${year}-05-11`);
+    await page.fill('#end', `${year}-05-14`);
+    await page.waitFor('#available-appartments .list-group-item');
+    for (const count of [1, 2]) {
+        if (count > 1) {
+            await page.click('#reservation-period button.btn-primary');
+            await page.waitFor('#available-appartments .list-group-item');
+        }
+        await page.click('#available-appartments .list-group-item:nth-child(1) > a');
+        await page.click('#available-appartments .appartment-options:not(.d-none) .btn-primary');
+        await page.waitFor(`() => document.querySelectorAll(${JSON.stringify(selectedRooms)}).length === ${count}`);
+    }
+
+    // A guest more in the room added last (open), and at once, before it is saved, the other room removed
+    const last = `${selectedRooms}:nth-child(2)`;
+    const persons = Number(await page.attribute(`${last} input[name="persons"]`, 'value'));
+    await page.click(`${last} [data-action="click->guest-counts#increment"]`);
+    await page.click(`${selectedRooms}:nth-child(1) .btn-icon.text-danger`);
+    await page.waitFor(`() => document.querySelectorAll(${JSON.stringify(selectedRooms)}).length === 1`);
+    assert.equal(await page.attribute(`${selectedRooms} input[name="persons"]`, 'value'), String(persons + 1), 'the guest added is lost');
     await closeDialog(page);
 });
 
@@ -204,18 +248,12 @@ uiTest('the preview takes an extra price, and a room guest out and in again', pa
     await page.click('#customers .list-group-item');
     await page.waitFor(preview);
 
-    /** Marks the preview shown; the returned function waits for the one that replaces it */
-    const nextPreview = async () => {
-        await page.evaluate(() => { document.querySelector('#modal-content-ajax .modal-body').dataset.browserTestOld = ''; });
-        return () => page.waitFor(`${preview}`).then(() => page.waitFor('#modal-content-ajax .modal-body:not([data-browser-test-old])'));
-    };
-
     // An extra price: the preview comes back on its prices
     await page.click('#modal-content-ajax a[href="#prices"]');
     await page.waitFor('#prices.active');
     const extra = '#reservation-price-misc-options form[id^="update-misc-price-"] input[type="checkbox"]';
     const checked = await page.evaluate((sel) => document.querySelector(sel).checked, extra);
-    let reloaded = await nextPreview();
+    let reloaded = await nextPreview(page);
     await page.click(extra);
     await reloaded();
     await page.waitFor('#prices.active');
@@ -226,7 +264,7 @@ uiTest('the preview takes an extra price, and a room guest out and in again', pa
     await page.click('#modal-content-ajax a[href="#guests"]');
     await page.waitFor('#guests.active');
     assert.equal(await page.count('#guests .list-group-item'), 1);
-    reloaded = await nextPreview();
+    reloaded = await nextPreview(page);
     await page.click('#guests .list-group-item .btn-icon.text-danger');
     await confirmDeletePopover(page);
     await reloaded();
@@ -248,6 +286,46 @@ uiTest('the preview takes an extra price, and a room guest out and in again', pa
     await page.click(backToDetails);
     await page.waitFor(() => document.querySelector('#newReservationPreview') && document.querySelector('#guests.active')
         && document.querySelectorAll('#guests .list-group-item').length === 1);
+    await closeDialog(page);
+});
+
+uiTest('the preview keeps its times, status, origin and remark when it loads anew', page, async (page) => {
+    await selectInPlan(page);
+    await goToGuest(page);
+    await pickGuest(page);
+
+    const picked = await page.evaluate(() => {
+        const other = (id) => [...document.getElementById(id).options].map((option) => option.value)
+            .find((value) => value !== document.getElementById(id).value);
+        const set = (id, value) => {
+            const field = document.getElementById(id);
+            field.value = value ?? '';
+            return field.value;
+        };
+        return {
+            status: set('reservation-status', other('reservation-status')),
+            origin: set('reservation-origin', other('reservation-origin')),
+            remark: set('reservation-remark', 'Test'),
+            arrival: set('reservation-arrivalTime', '17:30'),
+        };
+    });
+    assert.ok(picked.status && picked.origin, 'the sample data have a single status or origin');
+
+    // An extra price: the preview loads anew, the details stay
+    await page.click('#modal-content-ajax a[href="#prices"]');
+    await page.waitFor('#prices.active');
+    const reloaded = await nextPreview(page);
+    await page.click('#reservation-price-misc-options form[id^="update-misc-price-"] input[type="checkbox"]');
+    await reloaded();
+    await page.click('#modal-content-ajax a[href="#reservation"]');
+    await page.waitFor('#reservation.active');
+    const shown = await page.evaluate(() => ({
+        status: document.getElementById('reservation-status').value,
+        origin: document.getElementById('reservation-origin').value,
+        remark: document.getElementById('reservation-remark').value,
+        arrival: document.getElementById('reservation-arrivalTime').value,
+    }));
+    assert.deepEqual(shown, picked, 'the preview lost what was picked');
     await closeDialog(page);
 });
 

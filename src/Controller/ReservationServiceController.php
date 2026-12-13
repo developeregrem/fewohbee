@@ -373,6 +373,7 @@ class ReservationServiceController extends AbstractController
             $requestStack->getSession()->set('customersInReservation', []);
             $requestStack->getSession()->remove('customersInReservation');    // unset
             $requestStack->getSession()->remove(ReservationService::SESSION_CREATION_PRICES);
+            $requestStack->getSession()->remove(ReservationService::SESSION_CREATION_DETAILS);
         } else {
             $newReservationsInformationArray = $requestStack->getSession()->get('reservationInCreation', []);
         }
@@ -544,6 +545,7 @@ class ReservationServiceController extends AbstractController
             $requestStack->getSession()->set('reservationInCreation', $newReservationsInformationArray);
             $requestStack->getSession()->remove('customersInReservation');
             $requestStack->getSession()->remove(ReservationService::SESSION_CREATION_PRICES);
+            $requestStack->getSession()->remove(ReservationService::SESSION_CREATION_DETAILS);
         } else {
             $newReservationsInformationArray = $requestStack->getSession()->get('reservationInCreation', []);
         }
@@ -626,9 +628,10 @@ class ReservationServiceController extends AbstractController
     #[Route('/appartments/remove/from/reservation', name: 'reservations.remove.appartment.from.reservation', methods: ['POST'])]
     public function removeAppartmentFromReservationAction(HttpKernelInterface $kernel, RequestStack $requestStack, Request $request)
     {
-        $newReservationsInformationArray = $requestStack->getSession()->get('reservationInCreation');
+        $newReservationsInformationArray = $requestStack->getSession()->get('reservationInCreation', []);
         unset($newReservationsInformationArray[$request->request->get('appartmentid')]);
-        $requestStack->getSession()->set('reservationInCreation', $newReservationsInformationArray);
+        // The step shows the rooms numbered from 0 and sends that number back; keep the keys alike
+        $requestStack->getSession()->set('reservationInCreation', array_values($newReservationsInformationArray));
 
         $request2 = $request->duplicate([], []);
         $request2->attributes->set('_controller', 'App\Controller\ReservationServiceController::showSelectAppartmentsFormAction');
@@ -822,9 +825,9 @@ class ReservationServiceController extends AbstractController
             $requestStack->getSession()->set('customersInReservation', $customersInReservation);
         }
 
-        foreach ($reservations as $reservation) {
-            $reservation->setReservationOrigin($origins[0]);
-        }
+        // Times, status, origin and remark as the preview saved them; before the prices, which
+        // depend on the origin
+        $rs->applyDetailsInCreation($reservations, $origins[0]);
 
         $rs->getMiscPricesInCreation($is, $reservations, $ps, $requestStack);
         $guestCategoriesById = [];
@@ -883,6 +886,23 @@ class ReservationServiceController extends AbstractController
             'nightRates' => array_merge(...array_map(static fn (Reservation $reservation): array => $ps->getNightRates($reservation), $reservations)),
             'reservationStatuses' => $em->getRepository(ReservationStatus::class)->findAll(),
         ]);
+    }
+
+    /**
+     * Times, status, origin and remark of a new booking, saved in the session before its preview
+     * loads anew or is left (assets/js/reservations/new_details.js): the preview shows them again,
+     * and its prices follow the origin.
+     */
+    #[Route('/reservation/new/details', name: 'reservations.create.details', methods: ['POST'])]
+    #[IsGranted('ROLE_RESERVATIONS')]
+    public function saveNewReservationDetailsAction(ReservationService $rs, Request $request): Response
+    {
+        if (!$this->isCsrfTokenValid('reservation-new-details', $request->request->getString('_token'))) {
+            return new Response('', Response::HTTP_FORBIDDEN);
+        }
+        $rs->rememberDetailsInCreation($request);
+
+        return new Response('', Response::HTTP_NO_CONTENT);
     }
 
     /**

@@ -102,6 +102,29 @@ final class InvoiceReservationSelectionTest extends WebTestCase
         self::assertFalse($session->has('invoicePositionsMiscellaneous'));
     }
 
+    /** The list shown skips a reservation deleted meanwhile, so places there differ from the stored ones */
+    public function testTheReservationTakenOutOfTheSelectionIsTheOnePressed(): void
+    {
+        // Outside booking groups, so picking one picks no other
+        [$first, $second, $third] = $this->em()->getRepository(Reservation::class)->findBy(['bookingGroupUuid' => null], ['id' => 'ASC'], 3);
+        $this->client->request('GET', '/invoices/new?createNew=true');
+        $this->makeSelectionStale(false);
+        foreach ([$first, $second, $third] as $reservation) {
+            $this->client->request('POST', '/invoices/select/reservation', ['reservationid' => $reservation->getId()]);
+        }
+        $deleted = $this->session()->get(ReservationService::SESSION_SELECTED_RESERVATIONS)[0];
+
+        foreach ([$first, $third] as $reservation) {
+            $button = $this->client->getCrawler()->filter('[name="reservationkey"][value="'.$reservation->getId().'"]');
+            self::assertCount(1, $button);
+            $this->client->submit($button->form());
+            self::assertResponseIsSuccessful();
+        }
+
+        self::assertSame([(string) $second->getId()], $this->client->getCrawler()->filter('[name="reservationkey"]')->extract(['value']));
+        self::assertSame([$deleted, $second->getId()], $this->session()->get(ReservationService::SESSION_SELECTED_RESERVATIONS));
+    }
+
     public function testTheCreationDialogStillRequiresAuthentication(): void
     {
         $this->client->getCookieJar()->clear();

@@ -1,5 +1,6 @@
 {# The guest list of the overview; reloaded on its own by customers_controller.js when searching or paging #}
-{% set total = customers.count %}
+{# The whole number of guests found; count would be those of the page only (WindowPage) #}
+{% set total = customers.totalCount %}
 {% if total == 0 %}
     <twig:EmptyState icon="users" :title="'customer.list.empty'|trans">
         {{- 'customer.list.empty.hint'|trans -}}

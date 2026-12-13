@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { request, serializeForm, serializeSelectors } from '../js/http.js';
+import { saveDetails } from '../js/reservations/new_details.js';
 import { iniStartOrEndDate } from '../js/utils.js';
 
 /* stimulusFetch: 'lazy' */
@@ -12,7 +13,8 @@ import { iniStartOrEndDate } from '../js/utils.js';
  * Each room of the lists carries its guests in a form of its own ([data-room-options] inside the
  * room's list item); a room is found from the button pressed, never by an id, because the rooms
  * picked are numbered in the session and the free rooms by their ids, and the two lists share the
- * dialog. The guests of a room picked are saved as they change; the status of the booking is
+ * dialog. The guests of a room picked are saved as they change, and adding or removing a room waits
+ * for those saves, as it shows the rooms again from the session; the status of the booking is
  * chosen in the preview and holds for all its rooms.
  *
  * The plan opens the first step (reservations_controller: "add reservation", days selected in the
@@ -82,14 +84,17 @@ export default class extends Controller {
     }
 
     /** Adds a free room with its guests for the period */
-    addRoom(event) {
+    async addRoom(event) {
         event.preventDefault();
         const form = this.element.querySelector('#reservation-period');
         const id = event.currentTarget.dataset.appartmentId;
+        const guests = serializeForm(roomOptions(event.currentTarget)?.querySelector('form'));
+        // Guests of a picked room changed a moment ago stay
+        await this.roomsSaved();
         this.load(form.dataset.addAppartmentUrl, [
             `appartmentid=${encodeURIComponent(id)}`,
             serializeForm(form),
-            serializeForm(roomOptions(event.currentTarget)?.querySelector('form')),
+            guests,
             'createNewReservation=false',
         ]);
     }
@@ -148,12 +153,15 @@ export default class extends Controller {
         await Promise.all([...this.savingRooms]);
     }
 
-    removeRoom(event) {
+    async removeRoom(event) {
         event.preventDefault();
         const form = this.element.querySelector('#reservation-period');
+        const id = event.currentTarget.dataset.appartmentId;
+        // Guests of another room changed a moment ago stay
+        await this.roomsSaved();
         this.load(form.dataset.removeAppartmentUrl, [
             serializeSelectors(['#from', '#end']),
-            `appartmentid=${encodeURIComponent(event.currentTarget.dataset.appartmentId)}`,
+            `appartmentid=${encodeURIComponent(id)}`,
             'createNewReservation=false',
         ]);
     }
@@ -169,8 +177,9 @@ export default class extends Controller {
             this.showAlert(form.dataset.noRooms, 'danger');
             return;
         }
-        // Guests changed a moment ago go along
+        // Guests changed a moment ago go along, as do the preview's details
         await this.roomsSaved();
+        await saveDetails(this.element);
         this.load(url || form?.dataset.selectCustomerUrl, [serializeForm(form)]);
     }
 

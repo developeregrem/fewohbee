@@ -1,5 +1,6 @@
 {# The invoice list of the overview; reloaded on its own by invoices_controller.js when searching or paging #}
-{% set total = invoices.count %}
+{# The whole number of invoices found; count would be those of the page only (WindowPage) #}
+{% set total = invoices.totalCount %}
 {% if total == 0 %}
     <twig:EmptyState icon="file-invoice" :title="'invoice.list.empty'|trans">
         {{- 'invoice.list.empty.hint'|trans -}}

@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { Modal } from 'bootstrap';
-import { request, serializeData, serializeForm, serializeSelectors } from '../js/http.js';
+import { request as requestNow, serializeData, serializeForm, serializeSelectors } from '../js/http.js';
+import { saveDetails } from '../js/reservations/new_details.js';
 import { enableDeletePopover, iniStartOrEndDate, setModalTitle } from '../js/utils.js';
 
 /* stimulusFetch: 'lazy' */
@@ -13,7 +14,8 @@ import { enableDeletePopover, iniStartOrEndDate, setModalTitle } from '../js/uti
  * of Reservations/_macros.html.twig); every step answers with the dialog's next content.
  *
  * The preview of a new reservation shows the same guests and prices for the id "new": the server
- * keeps them in the session then, and its details are the preview again.
+ * keeps them in the session then, and its details are the preview again. Its times, status, origin
+ * and remark go there before every request, which may load it anew (saveDetails).
  *
  * Changes the plan shows (period, room, booker) are told by the event reservation-dialog:changed
  * on document, deleting by reservation-dialog:deleted with the server's message; the plan's
@@ -398,3 +400,10 @@ export default class extends Controller {
     }
 }
 
+/**
+ * Every request of the dialog: first the details of a new booking's preview, if it shows, to the
+ * session (new_details.js), as the request may load the preview anew or leave it.
+ */
+function request(options) {
+    saveDetails(document.getElementById('modal-content-ajax')).then(() => requestNow(options));
+}

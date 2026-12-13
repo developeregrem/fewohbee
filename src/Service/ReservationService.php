@@ -18,6 +18,7 @@ use App\Entity\Customer;
 use App\Entity\CustomerAddresses;
 use App\Entity\Price;
 use App\Entity\Reservation;
+use App\Entity\ReservationOrigin;
 use App\Entity\ReservationStatus;
 use App\Entity\Template;
 use App\Event\ReservationStatusChangedEvent;
@@ -36,6 +37,8 @@ class ReservationService
 {
     public const SESSION_SELECTED_RESERVATIONS = 'selectedReservationIds';
     public const SESSION_CREATION_PRICES = 'reservatioInCreationPrices';
+    /** Times, status, origin and remark of a booking in creation, as its preview last saved them */
+    public const SESSION_CREATION_DETAILS = 'reservationInCreationDetails';
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -174,13 +177,20 @@ class ReservationService
         }
     }
 
-    public function removeReservationFromSelection(int|string $reservationKey): void
+    /**
+     * Takes the reservation with the given ID out of the selection. By ID, not by its place: the
+     * list shown skips reservations deleted meanwhile, so places there differ from the stored keys.
+     */
+    public function removeReservationFromSelection(int $reservationId): void
     {
         $selectedReservationIds = $this->getSelectedReservationIds();
+        $kept = array_values(array_filter(
+            $selectedReservationIds,
+            static fn (int|string $id): bool => (int) $id !== $reservationId,
+        ));
 
-        if (array_key_exists($reservationKey, $selectedReservationIds)) {
-            unset($selectedReservationIds[$reservationKey]);
-            $this->requestStack->getSession()->set(self::SESSION_SELECTED_RESERVATIONS, $selectedReservationIds);
+        if (count($kept) !== count($selectedReservationIds)) {
+            $this->requestStack->getSession()->set(self::SESSION_SELECTED_RESERVATIONS, $kept);
         }
     }
 
@@ -652,6 +662,54 @@ class ReservationService
         }
 
         $session->set(self::SESSION_CREATION_PRICES, array_values($ids));
+    }
+
+    /**
+     * Keeps the times, status, origin and remark picked in the preview of a new booking, so that
+     * the preview shows them again whenever it loads anew (an extra price, a guest changed) and
+     * its prices follow the origin. Ids and times only; they are looked up when applied.
+     */
+    public function rememberDetailsInCreation(Request $request): void
+    {
+        $id = static fn (string $field): ?int => filter_var($request->request->get($field), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
+        $time = static function (string $field) use ($request): ?string {
+            $value = trim($request->request->getString($field));
+
+            return false !== \DateTime::createFromFormat('H:i', $value) ? $value : null;
+        };
+
+        $this->requestStack->getSession()->set(self::SESSION_CREATION_DETAILS, [
+            'arrivalTime' => $time('arrivalTime'),
+            'departureTime' => $time('departureTime'),
+            'statusId' => $id('reservation-status'),
+            'originId' => $id('reservation-origin'),
+            'remark' => $request->request->getString('remark'),
+        ]);
+    }
+
+    /**
+     * Gives the reservations in creation what their preview saved (rememberDetailsInCreation);
+     * without an origin saved they take `$defaultOrigin`, without a status the one each room was
+     * added with.
+     *
+     * @param Reservation[] $reservations
+     */
+    public function applyDetailsInCreation(array $reservations, ReservationOrigin $defaultOrigin): void
+    {
+        $details = $this->requestStack->getSession()->get(self::SESSION_CREATION_DETAILS, []);
+        $origin = isset($details['originId']) ? $this->em->find(ReservationOrigin::class, $details['originId']) : null;
+        $status = isset($details['statusId']) ? $this->em->find(ReservationStatus::class, $details['statusId']) : null;
+        $time = static fn (?string $value): ?\DateTime => null !== $value ? (\DateTime::createFromFormat('H:i', $value) ?: null) : null;
+
+        foreach ($reservations as $reservation) {
+            $reservation->setReservationOrigin($origin ?? $defaultOrigin);
+            if (null !== $status) {
+                $reservation->setReservationStatus($status);
+            }
+            $reservation->setRemark('' !== ($details['remark'] ?? '') ? $details['remark'] : null);
+            $reservation->setArrivalTime($time($details['arrivalTime'] ?? null));
+            $reservation->setDepartureTime($time($details['departureTime'] ?? null));
+        }
     }
 
     /** @return list<Price> */

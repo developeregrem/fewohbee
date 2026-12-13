@@ -1,6 +1,6 @@
 {# The reservations picked for a document or an invoice (shared by both flows), within the flow's
-   frame reservation-selection: a reservation's button sends its place in the selection to the
-   flow's removeUrl, and the server shows what is left in the frame again #}
+   frame reservation-selection: a reservation's button sends its ID to the flow's removeUrl, and
+   the server shows what is left in the frame again #}
 {% import 'Reservations/_macros.html.twig' as reservationMacros %}
 <div class="modal-body">
     <div class="px-lg-5">
@@ -11,7 +11,7 @@
         <h2 class="small text-uppercase fw-semibold text-body-secondary mb-2">{{ 'reservation.selected.reservations'|trans }}</h2>
         <form method="post" action="{{ removeUrl }}">
             <ul class="list-group">
-                {% for key, reservation in reservations %}
+                {% for reservation in reservations %}
                     <li class="list-group-item d-flex align-items-center gap-2">
                         <div class="me-auto text-break">
                             <div class="fw-semibold">{{ reservation.appartment.number }} · {{ reservation.appartment.description }}</div>
@@ -25,7 +25,7 @@
                             </div>
                         </div>
                         <twig:IconButton type="submit" icon="trash-alt" :label="'button.delete'|trans" class="text-danger"
-                                         name="reservationkey" value="{{ key }}"/>
+                                         name="reservationkey" value="{{ reservation.id }}"/>
                     </li>
                 {% endfor %}
             </ul>
