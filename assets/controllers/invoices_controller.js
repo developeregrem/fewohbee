@@ -2,6 +2,7 @@ import { Controller } from '@hotwired/stimulus';
 import { Dropdown, Modal } from 'bootstrap';
 import {
     request as httpRequest,
+    send,
     serializeForm as httpSerializeForm,
 } from '../js/http.js';
 import {
@@ -26,9 +27,12 @@ const debounce = (fn, delay = 300) => {
 export default class extends Controller {
     connect() {
         // Every form loaded into the modal connects anew, while the bootstrapping
-        // below runs once per page - so popovers are set up before that guard.
+        // below runs once per page - so popovers and the instance's own state are set up
+        // before that guard. After "back", Turbo's page cache restores the guard's attribute
+        // while the list connects a new instance, which needs its search all the same.
         enablePopovers(this.element);
         this.enableInvoiceDeletePopover();
+        this.debouncedSearch = debounce(() => this.doSearch(), 400);
 
         this.modalContent = document.getElementById('modal-content-ajax');
         const invoicesBootstrapped = this.modalContent.hasAttribute('data-invoices-bootstrapped');
@@ -36,7 +40,6 @@ export default class extends Controller {
             return;
         }
         this.modalContent.dataset.invoicesBootstrapped = 'true';
-        this.debouncedSearch = debounce(() => this.doSearch(), 400);
         const templateId = getLocalStorageItem('invoice-template-id');
         if (templateId) {
             updatePDFExportLinks(templateId);
@@ -63,7 +66,7 @@ export default class extends Controller {
     }
 
     // Actions
-    openModalAction(event) {
+    async openModalAction(event) {
         event.preventDefault();
         let url = event.currentTarget.dataset.url;
         if (!url) return;
@@ -72,7 +75,9 @@ export default class extends Controller {
             const separator = url.includes('?') ? '&' : '?';
             url = `${url}${separator}createNew=${encodeURIComponent(createNew)}`;
         }
-        openDialog({ url, title: event.currentTarget.dataset.title || '' }).then((content) => {
+        const title = event.currentTarget.dataset.title || '';
+        await this.invoiceMetaSaved();
+        openDialog({ url, title }).then((content) => {
             if (!content) return;
             this.syncFlatPricePerRoomStates();
             this.syncApartmentDescriptions();
@@ -163,12 +168,13 @@ export default class extends Controller {
         httpRequest({ url, method: 'POST', data: { miscellaneousInvoicePositionIndex: index }, target: this.modalContent });
     }
 
-    showNewInvoicePreviewAction(event) {
+    async showNewInvoicePreviewAction(event) {
         event.preventDefault();
         const url = event.currentTarget.dataset.url;
         if (!url) return;
         const target = this.modalContent || document.getElementById('modal-content-ajax');
-        
+        await this.invoiceMetaSaved();
+
         httpRequest({
             url,
             method: 'GET',
@@ -210,26 +216,35 @@ export default class extends Controller {
         return false;
     }
 
-    // Auto-saves invoice number, date and due date to the session while typing (debounced).
+    // Auto-saves invoice number, date and due date to the session while typing (debounced); the
+    // step is left only once they are saved (invoiceMetaSaved).
     updateInvoiceMetaAction() {
-        if (!this.debouncedInvoiceMeta) {
-            this.debouncedInvoiceMeta = debounce(() => this.saveInvoiceMeta(), 400);
-        }
-        this.debouncedInvoiceMeta();
+        clearTimeout(this.invoiceMetaTimer);
+        this.invoiceMetaTimer = setTimeout(() => this.saveInvoiceMeta(), 400);
     }
 
     saveInvoiceMeta() {
+        clearTimeout(this.invoiceMetaTimer);
+        this.invoiceMetaTimer = null;
         const wrapper = document.getElementById('invoice-meta');
-        if (!wrapper) return;
-        const url = wrapper.dataset.invoicesMetaUrl;
-        if (!url) return;
+        const url = wrapper?.dataset.invoicesMetaUrl;
+        if (!url) return this.invoiceMetaSaved();
         const number = document.getElementById('invoiceidInput');
         const date = document.getElementById('invoiceDate');
         const dueDate = document.getElementById('paymentDueDate');
         let data = `invoiceid=${encodeURIComponent(number ? number.value : '')}&invoiceDate=${encodeURIComponent(date ? date.value : '')}`;
         if (dueDate) data += `&paymentDueDate=${encodeURIComponent(dueDate.value)}`;
-        // onSuccess no-op keeps the request silent; without it the shared helper would reload the page.
-        httpRequest({ url, method: 'POST', data, loader: false, onSuccess: () => {} });
+        // One after the other, so an earlier save cannot overwrite a later one in the session
+        this.invoiceMetaSave = this.invoiceMetaSaved()
+            .then(() => send(url, { method: 'POST', data }))
+            .catch(() => {});
+        return this.invoiceMetaSave;
+    }
+
+    /** Resolves once number and dates are saved, saving at once what still waits for typing to pause */
+    invoiceMetaSaved() {
+        if (this.invoiceMetaTimer) return this.saveInvoiceMeta();
+        return this.invoiceMetaSave ?? Promise.resolve();
     }
 
     fillFieldsFromPriceCategoryAction(event) {
