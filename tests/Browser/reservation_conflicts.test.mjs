@@ -4,7 +4,7 @@
 // the reservations they come from through the plan.
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
-import { baseUrl, bellCount, closeDialog, confirmDeletePopover, controllersOf, openFromBell, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
+import { baseUrl, bellCount, closeDialog, controllersOf, openFromBell, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
 import { clearConflicts, markConflicts } from './support/database.mjs';
 import { nextTable, openPlan } from './support/plan.mjs';
 import { barOf, createReservation, deleteReservation } from './support/reservation.mjs';
@@ -87,8 +87,15 @@ uiTest('from the notifications on another page conflicts are ignored and resolve
         const before = await page.evaluate(bellCount);
         await openFromBell(page, '/reservation/conflicts');
 
-        await page.click(ignoreOf(first.id));
-        await confirmDeletePopover(page);
+        const ignore = ignoreOf(first.id);
+        // Leave time to click the confirmation while its opening animation is still running.
+        await page.evaluate((selector) => {
+            document.querySelector(selector).addEventListener('inserted.bs.popover', ({ currentTarget }) => {
+                document.getElementById(currentTarget.getAttribute('aria-describedby')).style.transitionDuration = '2s';
+            }, { once: true });
+        }, ignore);
+        await page.click(ignore);
+        await page.click(`form[action$="/conflicts/${first.id}/ignore"] .popover-delete`);
         await page.waitForHidden(lineOf(first.id), { message: 'the ignored conflict is still listed' });
         await conflictsReady(page);
         // The confirmation fades out over the new list; a click on it then goes nowhere

@@ -137,41 +137,29 @@ function _enableDeletePopoverNow({ onSuccess, root }) {
             html: true,
             title: title
         });
-        popoverTriggerEl.addEventListener('shown.bs.popover', () => {
-            document.querySelectorAll('.popover-delete').forEach((btn) => {
-                btn.addEventListener('click', (e) => {
-                    const form = e.target.closest('form');
-                    const action = form ? form.action : null;
+        // The confirmation can receive clicks as soon as its popover is inserted.
+        popoverTriggerEl.addEventListener('inserted.bs.popover', () => {
+            const tip = document.getElementById(popoverTriggerEl.getAttribute('aria-describedby') ?? '');
+            tip?.querySelector('.popover-delete')?.addEventListener('click', (e) => {
+                const form = e.currentTarget.closest('form');
+                popover.hide();
+                if (form?.action) {
                     const targetSelector = popoverTriggerEl.getAttribute('data-delete-target');
                     const target = targetSelector ? document.querySelector(targetSelector) : null;
-                    const instance = Popover.getInstance(popoverTriggerEl);
-                    if (instance) {
-                        instance.hide();
-                    }
-                    if (action) {
-                        const successHandler = popoverTriggerEl._deletePopoverOnSuccess || null;
-                        request({
-                            url: action,
-                            method: 'DELETE',
-                            data: form ? new FormData(form) : null,
-                            target: successHandler ? null : (target || null),
-                            // The response is passed along for handlers that report the outcome themselves
-                            onSuccess: successHandler ? (data) => successHandler(popoverTriggerEl, data) : null,
-                        });
-                    }
-                });
+                    const successHandler = popoverTriggerEl._deletePopoverOnSuccess || null;
+                    request({
+                        url: form.action,
+                        method: 'DELETE',
+                        data: new FormData(form),
+                        target: successHandler ? null : target,
+                        // The response is passed along for handlers that report the outcome themselves
+                        onSuccess: successHandler ? (data) => successHandler(popoverTriggerEl, data) : null,
+                    });
+                }
             });
-            document.querySelectorAll('.popover-cancel').forEach((btn) => {
-                btn.addEventListener('click', (e) => {
-                    const form = e.target.closest('form');
-                    if (form) {
-                        form.reset();
-                    }
-                    const instance = Popover.getInstance(popoverTriggerEl);
-                    if (instance) {
-                        instance.hide();
-                    }
-                });
+            tip?.querySelector('.popover-cancel')?.addEventListener('click', (e) => {
+                e.currentTarget.closest('form')?.reset();
+                popover.hide();
             });
         });
     });
