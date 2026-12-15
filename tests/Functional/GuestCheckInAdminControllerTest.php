@@ -21,6 +21,7 @@ use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -122,11 +123,11 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         $reservation->setRemark('Existing staff note');
         $this->submit($reservation, 'We arrive by train.');
         $this->loginAdmin();
-        $token = $this->tabToken($reservation);
+        $crawler = $this->openCheckInTab($reservation);
 
         $this->client->request('POST', '/reservation/'.$reservation->getId().'/checkin/apply', [
-            '_token' => $token,
-            'submissionVersion' => $this->checkIn($reservation)->getSubmissionVersion(),
+            '_token' => (string) $crawler->filter('[data-controller="guest-checkin"]')->attr('data-guest-checkin-token-value'),
+            'submissionVersion' => (string) $crawler->filter('input[name="submissionVersion"]')->attr('value'),
             'mainTarget' => 'booker',
             'companionTargets' => ['new'],
         ]);
@@ -180,14 +181,16 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
     public function testTargetOutsideTheReservationChangesNothing(): void
     {
         $reservation = $this->createReservation();
+        $foreign = $this->createStoredGuest('Lea', 'Novak');
         $this->submit($reservation);
         $this->loginAdmin();
-        $token = $this->tabToken($reservation);
-        $foreign = $this->em()->getRepository(Customer::class)->findOneBy([]);
+        $crawler = $this->openCheckInTab($reservation);
 
         $this->client->request('POST', '/reservation/'.$reservation->getId().'/checkin/apply', [
-            '_token' => $token,
-            'mainTarget' => 'customer:'.$foreign?->getId(),
+            '_token' => (string) $crawler->filter('[data-controller="guest-checkin"]')->attr('data-guest-checkin-token-value'),
+            'submissionVersion' => (string) $crawler->filter('input[name="submissionVersion"]')->attr('value'),
+            'mainTarget' => 'customer:'.$foreign->getId(),
+            'companionTargets' => ['new'],
         ]);
 
         self::assertResponseIsSuccessful();
@@ -199,11 +202,12 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         $reservation = $this->createReservation();
         $this->submit($reservation);
         $this->loginAdmin();
-        $crawler = $this->client->request('GET', '/reservation/get/'.$reservation->getId(), ['tab' => 'checkin']);
+        $crawler = $this->openCheckInTab($reservation);
         $token = (string) $crawler->filter('[data-controller="guest-checkin"]')->attr('data-guest-checkin-token-value');
         $version = (string) $crawler->filter('input[name="submissionVersion"]')->attr('value');
 
         $checkIn = $this->checkIn($reservation);
+        self::assertSame($checkIn->getSubmissionVersion(), $version);
         $payload = $checkIn->getPayload();
         self::assertIsArray($payload);
         $payload['mainGuest']['nationality'] = 'CH';
@@ -236,7 +240,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         $this->em()->flush();
         $this->loginAdmin();
 
-        $crawler = $this->client->request('GET', '/reservation/get/'.$reservation->getId(), ['tab' => 'checkin']);
+        $crawler = $this->openCheckInTab($reservation);
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('select[name="mainTarget"] option[value="new"][selected]');
         self::assertSame('Bucher Anna Müller überschreiben', trim($crawler->filter('select[name="mainTarget"] option[value="booker"]')->text()));
@@ -303,7 +307,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         $this->em()->flush();
         $this->loginAdmin();
 
-        $crawler = $this->client->request('GET', '/reservation/get/'.$reservation->getId(), ['tab' => 'checkin']);
+        $crawler = $this->openCheckInTab($reservation);
         self::assertSelectorExists('select[name="mainTarget"] option[value="existing:'.$main->getId().'"][selected]');
         self::assertSelectorExists('select[name="companionTargets[]"] option[value="existing:'.$companion->getId().'"][selected]');
         self::assertSame('Vorhandener Gast: Lea Fernau (Nr. '.$main->getId().')', trim($crawler->filter('select[name="mainTarget"] option[value="existing:'.$main->getId().'"]')->text()));
@@ -346,7 +350,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         $this->em()->flush();
         $this->loginAdmin();
 
-        $crawler = $this->client->request('GET', '/reservation/get/'.$reservation->getId(), ['tab' => 'checkin']);
+        $crawler = $this->openCheckInTab($reservation);
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('select[name="companionTargets[]"] option[value=""][selected][disabled]');
         self::assertSelectorExists('select[name="companionTargets[]"] option[value="existing:'.$existing->getId().'"]');
@@ -413,7 +417,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         $this->em()->flush();
         $this->loginAdmin();
 
-        $crawler = $this->client->request('GET', '/reservation/get/'.$reservation->getId(), ['tab' => 'checkin']);
+        $crawler = $this->openCheckInTab($reservation);
         self::assertSelectorExists('select[name="mainTarget"] option[value=""][selected][disabled]');
         self::assertSelectorExists('select[name="mainTarget"] option[value="existing:'.$first->getId().'"]');
         self::assertSelectorExists('select[name="mainTarget"] option[value="existing:'.$second->getId().'"]');
@@ -464,7 +468,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         $this->em()->flush();
         $this->loginAdmin();
 
-        $crawler = $this->client->request('GET', '/reservation/get/'.$reservation->getId(), ['tab' => 'checkin']);
+        $crawler = $this->openCheckInTab($reservation);
         self::assertSelectorExists('select[name="mainTarget"] option[value="existing:'.$matching->getId().'"][selected]');
         self::assertSelectorNotExists('select[name="mainTarget"] option[value="existing:'.$other->getId().'"]');
         self::assertSame('Vorhandener Gast: Lea Fernau (Nr. '.$matching->getId().')', trim($crawler->filter('select[name="mainTarget"] option[value="existing:'.$matching->getId().'"]')->text()));
@@ -511,7 +515,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         $this->em()->flush();
         $this->loginAdmin();
 
-        $crawler = $this->client->request('GET', '/reservation/get/'.$reservation->getId(), ['tab' => 'checkin']);
+        $crawler = $this->openCheckInTab($reservation);
         self::assertSelectorExists('[data-room-guest="'.$booker->getId().'"] input[name="removeGuests[]"][value="'.$booker->getId().'"]');
         self::assertSelectorNotExists('details[data-guest-checkin-target="person"]:not([open])', 'Not a one-click case: the booker may not travel.');
         $token = (string) $crawler->filter('[data-controller="guest-checkin"]')->attr('data-guest-checkin-token-value');
@@ -823,6 +827,14 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         return (string) $crawler->filter('[data-controller="guest-checkin"]')->attr('data-guest-checkin-token-value');
+    }
+
+    private function openCheckInTab(Reservation $reservation): Crawler
+    {
+        // The review version must come from the stored payload because MySQL can reorder JSON keys.
+        $this->em()->clear();
+
+        return $this->client->request('GET', '/reservation/get/'.$reservation->getId(), ['tab' => 'checkin']);
     }
 
     private function checkIn(Reservation $reservation): GuestCheckIn

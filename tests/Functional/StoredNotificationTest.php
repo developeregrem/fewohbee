@@ -85,10 +85,11 @@ final class StoredNotificationTest extends WebTestCase
 
         $client->loginUser($reader);
         $crawler = $client->request('GET', '/notifications/panel');
-        $token = $crawler->filter('button[data-url*="/read"]')->attr('data-token');
+        $readUrl = '/notifications/' . $notification . '/read';
+        $token = $crawler->filter('button[data-url="' . $readUrl . '"]')->attr('data-token');
         self::assertNotEmpty($token);
 
-        $client->request('POST', '/notifications/' . $notification . '/read', ['_token' => $token]);
+        $client->request('POST', $readUrl, ['_token' => $token]);
         self::assertResponseStatusCodeSame(204);
 
         $crawler = $client->request('GET', '/notifications/panel');

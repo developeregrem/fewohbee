@@ -253,7 +253,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         $this->client->submit($form);
         self::assertResponseStatusCodeSame(303);
         $this->em()->clear();
-        self::assertSame(['name' => 'Muster GmbH', 'vatId' => 'DE123456789', 'address' => null], $this->checkIn()->getPayload()['mainGuest']['company'] ?? null);
+        self::assertSamePayloadFields(['name' => 'Muster GmbH', 'vatId' => 'DE123456789', 'address' => null], $this->checkIn()->getPayload()['mainGuest']['company'] ?? null);
         $this->client->followRedirect();
         self::assertSelectorTextContains('.fhb-gci-checklist', 'Muster GmbH');
     }
@@ -605,7 +605,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(303);
         $this->em()->clear();
         $checkIn = $this->checkIn();
-        self::assertSame([['id' => $this->extraPriceId, 'description' => 'Breakfast', 'total' => '30.00']], $checkIn->getPayload()['extras'] ?? null);
+        $this->assertRequestedExtra($checkIn, 'Breakfast', '30.00');
         self::assertCount(0, $checkIn->getReservation()->getPrices());
 
         $this->em()->getRepository(GuestCheckInConfig::class)->findOneBy([])?->setExtrasEnabled(false);
@@ -616,7 +616,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         $this->client->submit($crawler->filter('form[name="guest_check_in"]')->form());
         self::assertResponseStatusCodeSame(303);
         $this->em()->clear();
-        self::assertSame([['id' => $this->extraPriceId, 'description' => 'Breakfast', 'total' => '30.00']], $this->checkIn()->getPayload()['extras'] ?? null);
+        $this->assertRequestedExtra($this->checkIn(), 'Breakfast', '30.00');
 
         $this->em()->getRepository(GuestCheckInConfig::class)->findOneBy([])?->setExtrasEnabled(true);
         $this->em()->flush();
@@ -677,7 +677,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(303);
         $this->em()->clear();
         $checkIn = $this->checkIn();
-        self::assertSame([['id' => $this->extraPriceId, 'description' => 'Pilgrim discount', 'total' => '-8.00']], $checkIn->getPayload()['extras'] ?? null);
+        $this->assertRequestedExtra($checkIn, 'Pilgrim discount', '-8.00');
 
         self::getContainer()->get(GuestCheckInApplyService::class)->apply($checkIn, new GuestCheckInApplyRequest('booker', false, []));
         $this->em()->clear();
@@ -929,6 +929,24 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         self::assertIsString($url);
 
         return (string) parse_url($url, \PHP_URL_PATH);
+    }
+
+    private function assertRequestedExtra(GuestCheckIn $checkIn, string $description, string $total): void
+    {
+        $extras = $checkIn->getPayload()['extras'] ?? null;
+        self::assertIsArray($extras);
+        self::assertSame([0], array_keys($extras));
+        self::assertSamePayloadFields(['id' => $this->extraPriceId, 'description' => $description, 'total' => $total], $extras[0]);
+    }
+
+    /** @param array<string, mixed> $expected */
+    private static function assertSamePayloadFields(array $expected, mixed $actual): void
+    {
+        self::assertIsArray($actual);
+        // MySQL may reorder JSON object keys on persistence.
+        ksort($expected);
+        ksort($actual);
+        self::assertSame($expected, $actual);
     }
 
     private function checkIn(): GuestCheckIn

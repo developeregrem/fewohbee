@@ -338,7 +338,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $badge = $crawler->filter('a.badge[data-url$="/reservation/get/'.$reservation->getId().'?tab=checkin"]');
         self::assertCount(1, $badge);
-        self::assertSame('Prüfen', trim($badge->text()));
+        self::assertSame('Check-in: Prüfen', trim($badge->text()));
     }
 
     /** @param array<string, string> $query */

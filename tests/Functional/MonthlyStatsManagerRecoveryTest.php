@@ -53,7 +53,9 @@ final class MonthlyStatsManagerRecoveryTest extends KernelTestCase
         $stored = $recoveredManager->find(MonthlyStatsSnapshot::class, $snapshotId);
         self::assertInstanceOf(MonthlyStatsSnapshot::class, $stored);
         self::assertSame($subsidiaryId, $stored->getSubsidiary()?->getId());
-        self::assertSame(['year' => $year, 'month' => 3], $stored->getMetrics()['period']);
+        $period = $stored->getMetrics()['period'];
+        ksort($period);
+        self::assertSame(['month' => 3, 'year' => $year], $period);
 
         $cached = $service->getOrCreateSnapshotWithWarnings(3, $year, $subsidiary);
         self::assertSame($stored, $cached['snapshot']);

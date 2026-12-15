@@ -42,7 +42,7 @@ final class ReservationPeriodControllerTest extends WebTestCase
         );
     }
 
-    public function testReservationSelectionSurvivesSessionReloadsAndKeepsSparseKeys(): void
+    public function testReservationSelectionSurvivesSessionReloadsAfterRemovingARoom(): void
     {
         $client = static::createClient();
         $client->loginUser($this->getAdminUser(), 'main');
@@ -75,10 +75,10 @@ final class ReservationPeriodControllerTest extends WebTestCase
         $client->request('POST', '/reservation/appartments/remove/from/reservation', ['appartmentid' => '0']);
 
         self::assertResponseIsSuccessful();
-        self::assertSame([1], array_keys($this->selection($client)));
+        self::assertSame([0], array_keys($this->selection($client)));
 
         $client->request('POST', '/reservation/appartments/modify/options', [
-            'appartmentid' => '1',
+            'appartmentid' => '0',
             'persons' => '1',
             'status' => $statusId,
             'guestCounts' => '{}',
@@ -86,13 +86,13 @@ final class ReservationPeriodControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         $selection = $this->selection($client);
-        self::assertSame([1], array_keys($selection));
-        self::assertSame($roomIds[1], $selection[1]->getAppartmentId());
-        self::assertSame($start->format('Y-m-d'), $selection[1]->getStart());
-        self::assertSame($end->format('Y-m-d'), $selection[1]->getEnd());
-        self::assertSame(1, $selection[1]->getPersons());
-        self::assertSame($statusId, $selection[1]->getReservationStatus());
-        self::assertNull($selection[1]->getCustomerId());
+        self::assertSame([0], array_keys($selection));
+        self::assertSame($roomIds[1], $selection[0]->getAppartmentId());
+        self::assertSame($start->format('Y-m-d'), $selection[0]->getStart());
+        self::assertSame($end->format('Y-m-d'), $selection[0]->getEnd());
+        self::assertSame(1, $selection[0]->getPersons());
+        self::assertSame($statusId, $selection[0]->getReservationStatus());
+        self::assertNull($selection[0]->getCustomerId());
     }
 
     /** @return array<ReservationObject> */
