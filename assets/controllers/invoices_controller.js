@@ -35,6 +35,11 @@ export default class extends Controller {
         this.debouncedSearch = debounce(() => this.doSearch(), 400);
 
         this.modalContent = document.getElementById('modal-content-ajax');
+        // An invoice shown again while it is edited (a position deleted, a change saved, back
+        // from one of its dialogs) stays in edit mode
+        if (this.element.dataset.invoiceId && this.element.dataset.invoiceId === this.modalContent.editedInvoiceId) {
+            this.showInvoiceEditFields(this.element);
+        }
         const invoicesBootstrapped = this.modalContent.hasAttribute('data-invoices-bootstrapped');
         if (invoicesBootstrapped) {
             return;
@@ -107,7 +112,7 @@ export default class extends Controller {
             this.syncFlatPricePerRoomStates();
             this.syncApartmentDescriptions();
             if (edit) {
-                this.toggleInvoiceEditFields();
+                this.editInvoice(content.querySelector('[data-invoice-id]'));
             }
         });
     }
@@ -392,7 +397,7 @@ export default class extends Controller {
 
     toggleInvoiceEditFieldsAction(event) {
         event.preventDefault();
-        this.toggleInvoiceEditFields();
+        this.editInvoice(this.element);
     }
 
     removeApartmentPositionEditAction(event) {
@@ -528,14 +533,27 @@ export default class extends Controller {
         });
     }
 
-    toggleInvoiceEditFields() {
-        const fields = document.querySelectorAll('.invoice-edit-field');
-        const editButton = document.getElementById('invoiceEditButton');
-        const hidden = fields.length ? fields[0].classList.contains('d-none') : false;
-        fields.forEach((f) => f.classList.toggle('d-none', !hidden ? true : false));
-        if (editButton && hidden) {
-            editButton.classList.add('d-none');
+    /**
+     * Puts the invoice `view` in edit mode until the dialog closes: the id is kept on the dialog's
+     * content as a property (Turbo's page cache restores attributes only), and every view of the
+     * same invoice shown in the meantime starts in edit mode (connect()).
+     */
+    editInvoice(view) {
+        const id = view?.dataset.invoiceId;
+        if (!id) return;
+        const modalContent = this.modalContent;
+        if (modalContent.editedInvoiceId === undefined) {
+            document.getElementById('modalCenter')?.addEventListener('hidden.bs.modal', () => {
+                delete modalContent.editedInvoiceId;
+            }, { once: true });
         }
+        modalContent.editedInvoiceId = id;
+        this.showInvoiceEditFields(view);
+    }
+
+    showInvoiceEditFields(view) {
+        view.querySelectorAll('.invoice-edit-field').forEach((field) => field.classList.remove('d-none'));
+        view.querySelector('#invoiceEditButton')?.classList.add('d-none');
     }
 
     /** Reloads the list of the overview, if the page has one (also from within a dialog). */

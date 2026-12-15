@@ -16,7 +16,7 @@
                 {% if invoiceId == 'new' %}
                     data-action="click->invoices#openModalAction" data-url="{{ path('invoices.create.invoice.positions') }}"
                 {% else %}
-                    data-action="click->invoices#showInvoiceAction" data-url="{{ path('invoices.get.invoice', {'id': invoiceId}) }}" data-edit="true"
+                    data-action="click->invoices#showInvoiceAction" data-url="{{ path('invoices.get.invoice', {'id': invoiceId}) }}"
                 {% endif %}>&larr; {{ 'button.back'|trans }}</a>
         <input type="submit" value="{{ 'button.save'|trans }}" class="btn btn-primary" />
     </div>

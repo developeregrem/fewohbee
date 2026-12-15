@@ -137,6 +137,15 @@ uiTest('a new invoice is made from a reservation with a further position and lis
         try {
             await createInvoice(page, reservation, invoiceNumber);
 
+            // Listed; the pen of its row opens it in edit mode
+            await page.fill('#search', invoiceNumber);
+            await listShows(page, 1, invoiceNumber, 1);
+            await page.click(`${rows} [data-edit="true"]`);
+            await waitForDialog(page);
+            await page.waitFor('#modal-content-ajax [data-invoice-id]');
+            await editing(page);
+            await closeDialog(page);
+
             await openInvoice(page, invoiceNumber);
             assert.equal(await page.text('#modal-content-ajax dl dd'), invoiceNumber);
             assert.match(await rowText(page, positionRows, 'UI-Zusatz'), /25,00/);
@@ -150,14 +159,20 @@ uiTest('a new invoice is made from a reservation with a further position and lis
     });
 });
 
-uiTest('an invoice is edited: its number and date, and the price of a position', page, async (page) => {
+/** The invoice in the dialog is in edit mode (also once it is shown again) */
+async function editing(page) {
+    await page.waitFor('#modal-content-ajax .invoice-edit-field:not(.d-none)', { message: 'the invoice is not in edit mode' });
+    assert.equal(await page.count('#modal-content-ajax #invoiceEditButton:not(.d-none)'), 0);
+}
+
+uiTest('an invoice is edited: number and date, a position changed and deleted, in one edit mode', page, async (page) => {
     const prefix = `UI-EDIT-${Date.now()}`;
     await withReservation(page, {}, async (reservation) => {
         try {
             await createInvoice(page, reservation, prefix);
             await openInvoice(page, prefix);
             await page.click('#modal-content-ajax #invoiceEditButton');
-            await page.waitFor('#modal-content-ajax .invoice-edit-field:not(.d-none)');
+            await editing(page);
 
             // Number and date, in a dialog of their own
             await page.click('#modal-content-ajax [data-url$="/edit/number/show"]');
@@ -168,24 +183,36 @@ uiTest('an invoice is edited: its number and date, and the price of a position',
             await page.click('#invoice-number-form [type="submit"]');
             await page.waitFor(`() => document.querySelector('#modal-content-ajax dl dd')?.textContent.trim() === ${JSON.stringify(`${prefix}-2`)}`,
                 { message: 'the invoice does not show its new number' });
-            await contentReady(page);
+            await editing(page);
 
-            // The price of the further position, its total follows; saving the number has shown
-            // the invoice again, out of editing
-            assert.equal(await page.count('#modal-content-ajax .invoice-edit-field:not(.d-none)'), 0);
-            await page.click('#modal-content-ajax #invoiceEditButton');
-            await page.waitFor('#modal-content-ajax .invoice-edit-field:not(.d-none)');
+            // The price of the further position, its total follows
             await page.click(`${await byText(page, positionRows, 'UI-Zusatz')} td:first-child`);
             await savePosition(page, '#edit-miscellaneous-position', { description: 'UI-Zusatz', amount: '2', price: '20,00' });
-            await page.waitFor('#modal-content-ajax #invoiceEditButton');
             await rowShows(page, positionRows, 'UI-Zusatz', '40,00');
+            await editing(page);
+
+            // A position's dialog left by its link back
+            await page.click(`${await byText(page, positionRows, 'UI-Zusatz')} td:first-child`);
+            await page.waitFor('#edit-miscellaneous-position');
+            await contentReady(page);
+            await page.click('#edit-miscellaneous-position .modal-footer [data-action$="#showInvoiceAction"]');
+            await page.waitFor('#modal-content-ajax [data-invoice-id]');
+            await editing(page);
+
+            // The position deleted, the next one could be deleted at once
+            await page.click(`${await byText(page, positionRows, 'UI-Zusatz')} [data-action$="#removeMiscPositionEditAction"]`);
+            await page.waitFor(`() => document.querySelector('#modal-content-ajax [data-invoice-id]')
+                && ![...document.querySelectorAll(${JSON.stringify(positionRows)})].some((row) => row.textContent.includes('UI-Zusatz'))`,
+            { message: 'the position is still shown' });
+            await editing(page);
             await closeDialog(page);
 
-            // Saved: the invoice opens anew with them
+            // Saved; opened anew, the invoice is shown, not edited
             await openInvoice(page, `${prefix}-2`);
             assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#modal-content-ajax dl dd')]
                 .slice(0, 2).map((value) => value.textContent.trim())), [`${prefix}-2`, '05.04.2041']);
-            assert.match(await rowText(page, positionRows, 'UI-Zusatz'), /40,00/);
+            assert.equal(await rowText(page, positionRows, 'UI-Zusatz'), null);
+            assert.equal(await page.count('#modal-content-ajax .invoice-edit-field:not(.d-none)'), 0);
             await closeDialog(page);
         } finally {
             deleteInvoices(prefix);

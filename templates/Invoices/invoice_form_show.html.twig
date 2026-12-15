@@ -1,5 +1,7 @@
 {% import 'Invoices/_preview_position_macros.html.twig' as positionMacros %}
-<div data-controller="invoices">
+{# data-invoice-id: once "edit" is pressed, the invoice stays in edit mode whenever it is shown
+   again in the dialog, until the dialog closes (invoices_controller.js, editInvoice) #}
+<div data-controller="invoices" data-invoice-id="{{ invoice.id }}">
     <div class="modal-body">
     <div class="container-fluid px-0">
         <div id="flash-message-overlay">
