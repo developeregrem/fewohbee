@@ -10,6 +10,7 @@ use App\Service\TemplateSandbox\TemplateSandbox;
 use Doctrine\Common\Collections\ArrayCollection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Error\Error;
 use Twig\Error\RuntimeError;
@@ -118,12 +119,64 @@ final class TemplateSandboxTest extends TestCase
         self::assertFalse($sandbox->isStrictVariables());
     }
 
-    private function createSandbox(): TemplateSandbox
+    public function testSignedInUserIsAvailableAsAppUser(): void
+    {
+        $source = "{{ app.user.firstname }} {{ app.user.lastname }}|{{ app.user.email }}|{{ app.user.lastAction|date('Y-m-d H:i') }}|{{ app.user.firstName }}";
+
+        $output = $this->createSandbox($this->createUser())->render($source, strictVariables: true);
+
+        self::assertSame('Anna Berger|anna@example.org|2026-12-14 09:30|Anna', $output);
+    }
+
+    /** The account behind app.user stays out of reach: only name, email and last action are copied. */
+    #[DataProvider('accountInternals')]
+    public function testAppUserExposesNoAccountInternals(string $source): void
+    {
+        $this->expectException(RuntimeError::class);
+
+        $this->createSandbox($this->createUser())->render($source, strictVariables: true);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function accountInternals(): iterable
+    {
+        foreach (['password', 'username', 'userIdentifier', 'roles', 'oidcSubject', 'id'] as $field) {
+            yield $field => ['{{ app.user.'.$field.' }}'];
+        }
+    }
+
+    public function testAppUserIsNullWithoutSignedInUser(): void
+    {
+        $source = "{{ app.user is null ? 'none' : 'user' }}|{{ app.user.firstname|default('-') }}";
+
+        self::assertSame('none|-', $this->createSandbox()->render($source, strictVariables: true));
+        self::assertSame('none|-', $this->createSandbox(security: $this->createStub(Security::class))->render($source, strictVariables: true));
+    }
+
+    private function createUser(): User
+    {
+        $user = new User();
+        $user->setUsername('aberger');
+        $user->setPassword('$2y$13$hash');
+        $user->setFirstname('Anna');
+        $user->setLastname('Berger');
+        $user->setEmail('anna@example.org');
+        $user->setLastAction(new \DateTimeImmutable('2026-12-14 09:30'));
+
+        return $user;
+    }
+
+    private function createSandbox(?User $user = null, ?Security $security = null): TemplateSandbox
     {
         $translator = $this->createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnCallback(static fn (string $id): string => 'translated:'.$id);
         $translator->method('getLocale')->willReturn('de');
 
-        return new TemplateSandbox($translator);
+        if (null !== $user) {
+            $security = $this->createStub(Security::class);
+            $security->method('getUser')->willReturn($user);
+        }
+
+        return new TemplateSandbox($translator, security: $security);
     }
 }

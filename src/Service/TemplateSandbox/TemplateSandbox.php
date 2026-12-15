@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service\TemplateSandbox;
 
+use App\Dto\TemplateUser;
+use App\Entity\User;
 use Symfony\Bridge\Twig\Extension\TranslationExtension;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Translation\LocaleSwitcher;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
@@ -40,6 +43,7 @@ final class TemplateSandbox
         string|false $cache = false,
         bool $autoReload = false,
         private readonly ?LocaleSwitcher $localeSwitcher = null,
+        private readonly ?Security $security = null,
     ) {
         $this->environment = new Environment(new ArrayLoader(), [
             'autoescape' => 'html',
@@ -105,14 +109,21 @@ final class TemplateSandbox
 
     /**
      * Templates written for the application environment read the language from
-     * app.request.locale; only that value is kept, as plain data, in the render language.
+     * app.request.locale and the signed-in user from app.user. Only plain data is kept:
+     * the locale in the render language, and the user as {@see TemplateUser}, never the
+     * account. app.user is null without a signed-in user, e.g. in automations run by cron
+     * or triggered by an online booking.
      *
-     * @return array<string, mixed>
+     * @return array{app: array{request: array{locale: string}, user: TemplateUser|null}}
      */
     private function compatibilityContext(): array
     {
         $locale = $this->localeSwitcher?->getLocale() ?? $this->translator->getLocale();
+        $user = $this->security?->getUser();
 
-        return ['app' => ['request' => ['locale' => $locale]]];
+        return ['app' => [
+            'request' => ['locale' => $locale],
+            'user' => $user instanceof User ? TemplateUser::fromUser($user) : null,
+        ]];
     }
 }

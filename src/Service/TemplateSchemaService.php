@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Dto\TemplateUser;
 use App\Entity\Attribute\TemplateIgnore;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -93,6 +94,30 @@ class TemplateSchemaService
         }
 
         return $schema;
+    }
+
+    /**
+     * Schema of the `app` variable that every template gets, whatever its type
+     * (see TemplateSandbox::compatibilityContext()). Only the user is listed;
+     * app.request.locale stays available for templates that already use it.
+     *
+     * @return array<string, mixed> JSON-ready schema node
+     */
+    public function buildAppSchema(): array
+    {
+        $visited = [];
+
+        return [
+            'type' => 'entity',
+            'class' => 'app',
+            'properties' => [
+                'user' => [
+                    'type' => 'entity',
+                    'class' => $this->shortClassName(TemplateUser::class),
+                    'properties' => $this->resolveClassProperties(TemplateUser::class, 2, $visited),
+                ],
+            ],
+        ];
     }
 
     /**

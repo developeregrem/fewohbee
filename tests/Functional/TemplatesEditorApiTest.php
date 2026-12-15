@@ -27,6 +27,8 @@ final class TemplatesEditorApiTest extends WebTestCase
         self::assertArrayHasKey('invoice', $payload);
         self::assertArrayHasKey('vats', $payload);
         self::assertSame('entity', $payload['invoice']['type'] ?? null);
+        self::assertSame('scalar', $payload['app']['properties']['user']['properties']['firstname']['type'] ?? null);
+        self::assertArrayNotHasKey('password', $payload['app']['properties']['user']['properties']);
     }
 
     public function testSnippetsEndpointReturnsTranslatedOptionalDescriptions(): void
@@ -75,6 +77,26 @@ final class TemplatesEditorApiTest extends WebTestCase
         self::assertSame('templates.preview.render.error.generic', $payload['warning'] ?? null);
         self::assertArrayHasKey('warningText', $payload);
         self::assertNotSame('', trim((string) ($payload['warningText'] ?? '')));
+    }
+
+    public function testPreviewRendersTheSignedInUser(): void
+    {
+        $client = self::createClient();
+        $admin = $this->getAdminUser();
+        $client->loginUser($admin, 'main');
+
+        $text = '<p>[[ app.user.firstname ]] [[ app.user.lastname ]]</p>';
+        $template = $this->createTemplate($this->requireTemplateType('TEMPLATE_INVOICE_PDF'), 'Signature Template', $text);
+
+        $client->request('POST', '/settings/templates/'.$template->getId().'/preview/render', [
+            'previewText' => $text,
+        ], [], [
+            'HTTP_X-Requested-With' => 'XMLHttpRequest',
+        ]);
+
+        self::assertResponseIsSuccessful();
+        $payload = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertStringContainsString($admin->getFirstname().' '.$admin->getLastname(), (string) ($payload['html'] ?? ''));
     }
 
     private function requireTemplateType(string $name): TemplateType

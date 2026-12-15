@@ -566,6 +566,7 @@ class TemplatesServiceController extends AbstractController
 
         $variableMap = $provider->getRenderParamsSchema();
         $schema = $schemaService->buildSchema($variableMap);
+        $schema['app'] ??= $schemaService->buildAppSchema();
 
         return $this->json($schema);
     }

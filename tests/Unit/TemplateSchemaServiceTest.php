@@ -102,4 +102,12 @@ final class TemplateSchemaServiceTest extends TestCase
         self::assertArrayNotHasKey('openingHours', $schema['subsidiary']['properties']);
         self::assertSame('scalar', $schema['subsidiary']['properties']['openingHoursNote']['type']);
     }
+
+    public function testAppSchemaListsOnlyTheUserValuesTemplatesGet(): void
+    {
+        $user = (new TemplateSchemaService())->buildAppSchema()['properties']['user'];
+
+        self::assertSame(['firstname', 'lastname', 'email', 'lastAction'], array_keys($user['properties']));
+        self::assertSame(['type' => 'date', 'nullable' => true], $user['properties']['lastAction']);
+    }
 }
