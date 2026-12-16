@@ -528,8 +528,10 @@
     opacity: 0.45;
 }
 
-/* While the departure is open: free days that cannot end this stay. They still
-   restart the selection on click, so they stay clickable, just quieter. */
+/* Free days that cannot be the next pick: while the departure is open, days that
+   cannot end this stay; otherwise days the booking rules keep from being an
+   arrival. A click still starts over or says why it cannot, so they stay
+   clickable, just quieter. */
 .fhb-cal-day.is-muted:not(.is-outside) {
     opacity: 0.45;
 }

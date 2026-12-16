@@ -20,7 +20,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final class PublicBookingCalendarControllerTest extends WebTestCase
 {
-    public function testCalendarReturnsNightBooleansForAReleasedRoom(): void
+    public function testCalendarReturnsNightBooleansAndBookingRulesForAReleasedRoom(): void
     {
         $client = self::createClient();
         $room = $this->getAnyRoom();
@@ -31,13 +31,17 @@ final class PublicBookingCalendarControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $payload = json_decode((string) $client->getResponse()->getContent(), true);
 
-        self::assertSame(['room', 'from', 'toExclusive', 'nights', 'hasMore'], array_keys($payload));
+        self::assertSame(['room', 'from', 'toExclusive', 'nights', 'hasMore', 'restrictions'], array_keys($payload));
         self::assertSame((string) $room->getUuid(), $payload['room']);
         self::assertIsBool($payload['hasMore']);
         self::assertNotEmpty($payload['nights']);
         foreach ($payload['nights'] as $night => $free) {
             self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', (string) $night);
             self::assertContains($free, [0, 1], 'The calendar must expose booleans only.');
+        }
+        foreach ($payload['restrictions'] as $day => $values) {
+            self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', (string) $day);
+            self::assertEmpty(array_diff(array_keys($values), ['min_stay_arrival', 'min_stay_through', 'closed_to_arrival', 'closed_to_departure']));
         }
     }
 

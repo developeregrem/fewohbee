@@ -10,6 +10,11 @@
  * half-open like the backend: a departure day is not an occupied night, so the
  * guest can arrive on the day another guest leaves.
  *
+ * The same response carries the booking rules of the room's category, already
+ * resolved per day by the server. The calendar only combines them the way the
+ * booking flow checks a stay, so it offers just the arrival and departure days
+ * that flow will accept; the server still checks every submitted stay itself.
+ *
  * Months are paged, not appended: the visible window is replaced when navigating,
  * which keeps the widget at a constant height. That matters most when embedded,
  * where the host sizes the iframe to the content and a growing calendar would
@@ -25,6 +30,8 @@
     var MAX_SPAN_MONTHS = 6;
     /** Mirrors ReservationPeriodService::MAX_NIGHTS closely enough to bound the walk. */
     var MAX_STAY_NIGHTS = 366;
+    /** A day without booking rules; also assumed for days whose rules are not loaded yet. */
+    var NO_RULES = { minArrival: 1, minThrough: 1, noArrival: false, noDeparture: false };
 
     function toKey(date) {
         var month = String(date.getMonth() + 1).padStart(2, '0');
@@ -139,6 +146,8 @@
 
         /** night key => true when bookable; missing means "not loaded yet". */
         this.nights = {};
+        /** day key => booking rules of that day; missing means "not loaded yet". */
+        this.rules = {};
         this.loadedMonths = {};
         this.room = null;
         this.today = serverToday(root.dataset.fhbCalendarNow, root.dataset.fhbCalendarTimezone);
@@ -312,6 +321,7 @@
             this.roomInput.value = roomUuid;
         }
         this.nights = {};
+        this.rules = {};
         this.loadedMonths = {};
         this.clearSelection();
 
@@ -395,6 +405,7 @@
                 Object.keys(data.nights || {}).forEach(function (night) {
                     self.nights[night] = data.nights[night] === 1;
                 });
+                self.storeRules(data);
 
                 // Trust the response, not the request: the server clamps the window.
                 var loaded = startOfMonth(fromKey(data.from));
@@ -419,6 +430,31 @@
                 }
                 self.setStatus(self.labels.unavailable || '');
             });
+    };
+
+    /**
+     * Keep the booking rules of a loaded window. The server lists only days that have
+     * a rule, for every night of the window and the departure day after it, so every
+     * other day in that range is known to have none. The empty page at the horizon
+     * covers no day and must not overwrite what an earlier page said about it.
+     */
+    Calendar.prototype.storeRules = function (data) {
+        if (!data.from || !data.toExclusive || data.from >= data.toExclusive) {
+            return;
+        }
+
+        var given = data.restrictions || {};
+        var last = fromKey(data.toExclusive);
+        for (var day = fromKey(data.from); day <= last; day = addDays(day, 1)) {
+            var key = toKey(day);
+            var rule = given[key] || {};
+            this.rules[key] = {
+                minArrival: rule.min_stay_arrival || 1,
+                minThrough: rule.min_stay_through || 1,
+                noArrival: rule.closed_to_arrival === 1,
+                noDeparture: rule.closed_to_departure === 1
+            };
+        }
     };
 
     /**
@@ -561,6 +597,7 @@
         var rangeValid = this.selectionStart && end && this.canDepart(this.selectionStart, end);
         // While the departure is open, only days up to the first occupied night can
         // end the stay. That day itself is fine: the next guest arrives after we leave.
+        // The booking rules may still refuse some of them.
         var departing = this.selectionStart && !this.selectionEnd;
         var lastDeparture = departing ? this.lastDepartureFrom(this.selectionStart) : null;
 
@@ -572,8 +609,10 @@
             var outside = key < self.todayKey || (self.horizonEnd !== null && key >= self.horizonEnd);
             // A possible or chosen departure is never drawn as unavailable, even when
             // its own night is taken or lies past the horizon.
+            var reachable = departing && lastDeparture !== null && key > self.selectionStart && key <= lastDeparture;
             var departure = key === self.selectionEnd
-                || (departing && lastDeparture !== null && key > self.selectionStart && key <= lastDeparture);
+                || (reachable && self.refusal(self.selectionStart, key) === null);
+            var selected = rangeValid && key >= self.selectionStart && key <= end;
 
             cell.classList.toggle('is-today', key === self.todayKey);
             if (key === self.todayKey) {
@@ -583,8 +622,12 @@
             }
             cell.classList.toggle('is-outside', outside && !departure);
             cell.classList.toggle('is-busy', !free && !outside && !departure);
-            // Only free days: taken ones already read as taken and must stay distinct.
-            cell.classList.toggle('is-muted', departing && free && !departure && key !== self.selectionStart);
+            // Free days that cannot be the next pick: while the departure is open, every
+            // day but a possible departure; otherwise the days the booking rules keep from
+            // being an arrival. Only free days: taken ones already read as taken and must
+            // stay distinct.
+            cell.classList.toggle('is-muted', free && !departure && !selected && key !== self.selectionStart
+                && (departing || !self.canArrive(key)));
             cell.disabled = !free && !departure;
             cell.classList.remove('is-start', 'is-end', 'is-between');
 
@@ -622,16 +665,86 @@
         return toKey(night);
     };
 
-    /**
-     * A day can start a stay when its own night is free. Whether the previous night
-     * is taken does not matter — that guest departs this morning.
-     */
-    Calendar.prototype.canArrive = function (key) {
-        return this.isNightFree(key);
+    Calendar.prototype.dayRules = function (key) {
+        return this.rules[key] || NO_RULES;
     };
 
-    /** A stay may end on a day when every night from arrival up to it is free. */
+    /**
+     * Why the booking rules refuse a stay whose nights are all free, or null when
+     * they allow it. Mirrors BookingRestrictionService::checkStay(): the closures of
+     * the arrival and departure day first, then the arrival day's minimum, raised by
+     * any occupied night that demands more.
+     */
+    Calendar.prototype.refusal = function (startKey, endKey) {
+        var arrival = this.dayRules(startKey);
+        if (arrival.noArrival) {
+            return { reason: 'arrival' };
+        }
+        if (this.dayRules(endKey).noDeparture) {
+            return { reason: 'departure' };
+        }
+
+        var required = arrival.minArrival;
+        var nights = 0;
+        var end = fromKey(endKey);
+        for (var night = fromKey(startKey); night < end; night = addDays(night, 1)) {
+            required = Math.max(required, this.dayRules(toKey(night)).minThrough);
+            nights++;
+        }
+
+        return nights < required ? { reason: 'nights', nights: required } : null;
+    };
+
+    /**
+     * The shortest stay the booking rules allow from an arrival within the free
+     * nights after it: its number of nights, 0 while nights that are not loaded yet
+     * leave it open, or -1 when none fits — e.g. a week's minimum before the next
+     * booking, or no day within reach that allows a departure.
+     */
+    Calendar.prototype.shortestStay = function (startKey) {
+        var arrival = this.dayRules(startKey);
+        if (!this.isNightFree(startKey) || arrival.noArrival) {
+            return -1;
+        }
+
+        var required = arrival.minArrival;
+        var night = fromKey(startKey);
+        for (var nights = 1; nights <= MAX_STAY_NIGHTS; nights++) {
+            var key = toKey(night);
+            if (this.nights[key] === undefined) {
+                // Not loaded yet, so the stay cannot be ruled out here; the server checks
+                // it anyway. Past the horizon, though, no night will ever be offered.
+                return this.horizonEnd !== null && key >= this.horizonEnd ? -1 : 0;
+            }
+            if (!this.isNightFree(key)) {
+                return -1;
+            }
+            required = Math.max(required, this.dayRules(key).minThrough);
+            night = addDays(night, 1);
+            if (nights >= required && !this.dayRules(toKey(night)).noDeparture) {
+                return nights;
+            }
+        }
+
+        return -1;
+    };
+
+    /**
+     * A day can start a stay when its own night is free and the booking rules allow
+     * some stay from it. Whether the previous night is taken does not matter — that
+     * guest departs this morning.
+     */
+    Calendar.prototype.canArrive = function (key) {
+        return this.shortestStay(key) !== -1;
+    };
+
+    /** A stay may end on a day when every night up to it is free and the booking rules allow it. */
     Calendar.prototype.canDepart = function (startKey, endKey) {
+        return this.nightsFree(startKey, endKey) && this.refusal(startKey, endKey) === null;
+    };
+
+    /** Whether every night from arrival up to a departure is free. */
+    Calendar.prototype.nightsFree = function (startKey, endKey) {
         var night = fromKey(startKey);
         var end = fromKey(endKey);
         if (end <= night) {
@@ -680,27 +793,57 @@
     };
 
     Calendar.prototype.pick = function (key) {
-        // Restart whenever there is no open selection, the click lands before the
-        // current arrival, or the range would span an occupied night.
-        if (!this.selectionStart || this.selectionEnd || !this.canDepart(this.selectionStart, key)) {
-            if (!this.canArrive(key)) {
-                return;
-            }
-            this.selectionStart = key;
-            this.selectionEnd = null;
-            this.hoverEnd = null;
-            // The form must not keep submitting the previous stay while the guest
-            // is still choosing the new one.
-            this.clearForm();
+        var departing = this.selectionStart && !this.selectionEnd;
+
+        // A second click on the open arrival lets go of it: a guest held to a minimum
+        // stay could otherwise not move the arrival to a day within that stay.
+        if (departing && key === this.selectionStart) {
+            this.clearSelection();
             this.paint();
             this.describeSelection();
             return;
         }
 
-        this.selectionEnd = key;
+        if (departing && this.nightsFree(this.selectionStart, key)) {
+            var refusal = this.refusal(this.selectionStart, key);
+            if (refusal !== null) {
+                // Starting over here would silently drop the arrival; say why instead.
+                this.setStatus(this.describeRefusal(refusal));
+                return;
+            }
+            this.selectionEnd = key;
+            this.hoverEnd = null;
+            this.paint();
+            this.applyToForm();
+            return;
+        }
+
+        // Anything else — no open selection, a day before the arrival or beyond the
+        // next occupied night — starts over, on a day that can be an arrival.
+        if (!this.canArrive(key)) {
+            if (this.isNightFree(key)) {
+                this.setStatus(this.labels.noArrival || '');
+            }
+            return;
+        }
+        this.selectionStart = key;
+        this.selectionEnd = null;
         this.hoverEnd = null;
+        // The form must not keep submitting the previous stay while the guest
+        // is still choosing the new one.
+        this.clearForm();
         this.paint();
-        this.applyToForm();
+        this.describeSelection();
+    };
+
+    Calendar.prototype.describeRefusal = function (refusal) {
+        if (refusal.reason === 'departure') {
+            return this.labels.noDeparture || '';
+        }
+        if (refusal.reason === 'arrival') {
+            return this.labels.noArrival || '';
+        }
+        return (this.labels.minNights || '').replace('%count%', String(refusal.nights));
     };
 
     Calendar.prototype.clearSelection = function () {
@@ -797,7 +940,11 @@
             return;
         }
         if (!this.selectionEnd) {
-            this.setStatus(this.labels.pickDeparture || '');
+            // Name a minimum only where the booking rules demand more than a night.
+            var shortest = this.shortestStay(this.selectionStart);
+            this.setStatus(shortest > 1 && this.labels.pickDepartureMin
+                ? this.labels.pickDepartureMin.replace('%count%', String(shortest))
+                : this.labels.pickDeparture || '');
             return;
         }
 

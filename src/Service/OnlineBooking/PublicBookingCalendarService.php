@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Service\OnlineBooking;
 
+use App\Dto\BookingRestriction\DayRestrictions;
 use App\Dto\PublicBooking\CalendarAvailability;
 use App\Dto\PublicBooking\CalendarRoom;
 use App\Entity\Appartment;
+use App\Entity\Enum\BookingRestrictionType;
 use App\Entity\OnlineBookingConfig;
+use App\Entity\RoomCategory;
 use App\Repository\AppartmentRepository;
 use App\Service\AvailabilityService;
 use App\Service\Localization\ContentTranslator;
@@ -34,6 +37,7 @@ class PublicBookingCalendarService
         private readonly AppartmentRepository $appartmentRepository,
         private readonly AvailabilityService $availabilityService,
         private readonly OnlineBookingRestrictionService $restrictionService,
+        private readonly BookingRestrictionService $bookingRestrictions,
         private readonly ?ContentTranslator $contentTranslator = null,
     ) {
     }
@@ -76,7 +80,8 @@ class PublicBookingCalendarService
     }
 
     /**
-     * Per-night availability of one released room.
+     * Per-night availability of one released room, with the booking rules that decide
+     * which of the free days a stay may start and end on.
      *
      * @param string $roomUuid public room identifier
      * @param string $from     first month to load, as Y-m
@@ -136,6 +141,7 @@ class PublicBookingCalendarService
             $endExclusive->format('Y-m-d'),
             $nights,
             $hasMore,
+            $this->buildRestrictions($room->getRoomCategory(), $start, $endExclusive),
         );
     }
 
@@ -168,6 +174,46 @@ class PublicBookingCalendarService
         }
 
         return $this->findReleasedRoom($roomUuid, $config);
+    }
+
+    /**
+     * The resolved booking rules of the window, so the calendar can offer only the arrival
+     * and departure days the booking flow will accept. They come from the same resolver the
+     * booking is checked against; the calendar merely combines the four values per day.
+     * Only values differing from "no restriction" are sent, which keeps the payload of a
+     * calendar without rules empty. The day at $endExclusive is included: it is the
+     * departure day of the window's last night, and at the booking horizon no later window
+     * would ever report it.
+     *
+     * @return array<string, array<string, int>> Y-m-d => restriction value keyed by BookingRestrictionType
+     */
+    private function buildRestrictions(?RoomCategory $category, \DateTimeImmutable $start, \DateTimeImmutable $endExclusive): array
+    {
+        // The booking flow applies rules per category; a room without one has none.
+        if (!$category instanceof RoomCategory) {
+            return [];
+        }
+
+        $restrictions = [];
+        foreach ($this->bookingRestrictions->getDailyRestrictions($category, $start, $endExclusive->modify('+1 day')) as $key => $day) {
+            $values = $this->differingFromNone($day);
+            if ([] !== $values) {
+                $restrictions[$key] = $values;
+            }
+        }
+
+        return $restrictions;
+    }
+
+    /** @return array<string, int> */
+    private function differingFromNone(DayRestrictions $day): array
+    {
+        return array_filter([
+            BookingRestrictionType::MIN_STAY_ARRIVAL->value => $day->minStayArrival > 1 ? $day->minStayArrival : 0,
+            BookingRestrictionType::MIN_STAY_THROUGH->value => $day->minStayThrough > 1 ? $day->minStayThrough : 0,
+            BookingRestrictionType::CLOSED_TO_ARRIVAL->value => $day->closedToArrival ? 1 : 0,
+            BookingRestrictionType::CLOSED_TO_DEPARTURE->value => $day->closedToDeparture ? 1 : 0,
+        ]);
     }
 
     /** Resolve a released room by its public identifier. */
