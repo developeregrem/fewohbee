@@ -63,6 +63,29 @@ final class InvoiceTemplatePreviewProviderTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{class-string<InvoiceTemplatePreviewProvider>}>
+     */
+    public static function invoiceProviders(): iterable
+    {
+        yield 'invoice PDF' => [InvoiceTemplatePreviewProvider::class];
+        yield 'invoice email' => [InvoiceEmailTemplatePreviewProvider::class];
+    }
+
+    /** @param class-string<InvoiceTemplatePreviewProvider> $providerClass */
+    #[DataProvider('invoiceProviders')]
+    public function testOffersTheSalutationAsTranslatedLabel(string $providerClass): void
+    {
+        $provider = new $providerClass(
+            $this->createStub(EntityManagerInterface::class),
+            $this->createStub(InvoiceService::class),
+        );
+
+        $snippets = array_column($provider->getAvailableSnippets(), 'content', 'id');
+
+        self::assertSame('[[ invoice.salutation|salutation_label ]]', $snippets['invoice.salutation'] ?? null);
+    }
+
+    /**
      * @return list<string>
      */
     private function snippetIds(InvoiceTemplatePreviewProvider $provider): array

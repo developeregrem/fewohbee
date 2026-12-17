@@ -143,6 +143,14 @@ class InvoiceTemplatePreviewProvider implements ITemplatePreviewProvider
                 'content' => "[[ invoice.date|date('d.m.Y') ]]",
             ],
             [
+                'id' => 'invoice.salutation',
+                'label' => 'customer.salutation',
+                'group' => 'Invoice',
+                'complexity' => 'simple',
+                // In the language of the template, so a language variant greets in its language.
+                'content' => '[[ invoice.salutation|salutation_label ]]',
+            ],
+            [
                 'id' => 'invoice.firstname',
                 'label' => 'templates.editor.firstname',
                 'group' => 'Invoice',
