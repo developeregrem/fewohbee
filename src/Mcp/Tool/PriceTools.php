@@ -143,7 +143,7 @@ final class PriceTools
 
         [$roomCategory, $sampleRoom] = $this->resolveRoomCategory($roomCategoryId, $apartmentId, $objectId);
         $origin = McpInput::guard(fn (): ReservationOrigin => $this->stayParameterResolver->resolveOrigin($originId));
-        // numberOfPersons is matched exactly (other parties only through a surcharge), so the occupancies
+        // numberOfPersons is matched exactly (other parties only through a surcharge or a price for every party), so the occupancies
         // with a price of their own are the ones worth listing by default.
         $occupancies = null !== $occupancy ? [$occupancy] : $this->priceRepository->findOccupanciesForRoomCategory($roomCategory);
 

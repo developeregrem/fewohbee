@@ -422,6 +422,108 @@ final class PriceSettingsControllerTest extends WebTestCase
         self::assertSame([self::PREFIX.'small', self::PREFIX.'large'], $this->apartmentPriceDescriptions($single, self::PERSONS - 1));
     }
 
+    public function testAFlatPriceWithoutPersonsServesEveryPartyAfterAnExactPrice(): void
+    {
+        $client = $this->authenticatedClient();
+        [$single] = $this->categoryIds();
+        $this->postPrice($client, 'any', 2, [$single], overrides: ['calculation-type-new' => 'flat', 'number-of-persons-new' => '']);
+
+        $price = $this->findPrice('any');
+        self::assertNotNull($price);
+        self::assertNull($price->getNumberOfPersons());
+        self::assertSame([self::PREFIX.'any'], $this->apartmentPriceDescriptions($single, 1));
+        self::assertSame([self::PREFIX.'any'], $this->apartmentPriceDescriptions($single, self::PERSONS + 2));
+
+        // A price for the exact party does not conflict with it, it comes first for that party only.
+        $this->postPrice($client, 'exact', 2, [$single], overrides: ['calculation-type-new' => 'flat']);
+
+        self::assertNotNull($this->findPrice('exact'));
+        self::assertSame([self::PREFIX.'exact', self::PREFIX.'any'], $this->apartmentPriceDescriptions($single, self::PERSONS));
+        self::assertSame([self::PREFIX.'any'], $this->apartmentPriceDescriptions($single, self::PERSONS - 1));
+    }
+
+    public function testAPerRoomPriceWithoutSurchargeMayLeaveThePersonsOpen(): void
+    {
+        $client = $this->authenticatedClient();
+        [$single] = $this->categoryIds();
+        $this->postPrice($client, 'any', 2, [$single], overrides: ['number-of-persons-new' => '']);
+
+        self::assertNull($this->findPrice('any')?->getNumberOfPersons());
+        self::assertSame([self::PREFIX.'any'], $this->apartmentPriceDescriptions($single, self::PERSONS - 1));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function pricesDependingOnTheParty(): iterable
+    {
+        yield 'per person' => [['calculation-type-new' => 'per_person']];
+        yield 'per room with surcharge' => [['extra-person-surcharge-new' => '15']];
+    }
+
+    /** @param array<string, string> $overrides */
+    #[DataProvider('pricesDependingOnTheParty')]
+    public function testAPriceDependingOnThePartyNeedsTheNumberOfPersons(array $overrides): void
+    {
+        $client = $this->authenticatedClient();
+        [$single] = $this->categoryIds();
+
+        $crawler = $this->postPrice($client, 'open', 2, [$single], overrides: ['number-of-persons-new' => ''] + $overrides);
+
+        $translator = self::getContainer()->get(TranslatorInterface::class);
+        self::assertStringContainsString($translator->trans('price.flash.persons_required'), $crawler->filter('.alert')->text());
+        self::assertNull($this->findPrice('open'));
+    }
+
+    public function testTwoPricesForEveryPartyConflict(): void
+    {
+        $client = $this->authenticatedClient();
+        [$single] = $this->categoryIds();
+        $this->postPrice($client, 'any', 2, [$single], overrides: ['calculation-type-new' => 'flat', 'number-of-persons-new' => '']);
+
+        $crawler = $this->postPrice($client, 'any-again', 2, [$single], overrides: ['number-of-persons-new' => '']);
+
+        self::assertStringContainsString(self::PREFIX.'any', $crawler->filter('.alert ul')->text());
+        self::assertNull($this->findPrice('any-again'));
+    }
+
+    public function testAPriceForEveryPartyOffersEveryOccupancyUpToTheBeds(): void
+    {
+        $client = $this->authenticatedClient();
+        [$single] = $this->categoryIds();
+        $this->postPrice($client, 'any', 2, [$single], overrides: ['calculation-type-new' => 'flat', 'number-of-persons-new' => '']);
+
+        $category = $this->em()->getRepository(RoomCategory::class)->find($single);
+        self::assertNotNull($category);
+        $beds = max(array_map(
+            static fn (Appartment $room): int => $room->getBedsMax(),
+            $this->em()->getRepository(Appartment::class)->findBy(['roomCategory' => $single, 'active' => true]),
+        ));
+        $occupancies = self::getContainer()->get(PriceRepository::class)->findOccupanciesForRoomCategory($category);
+
+        foreach (range(1, $beds) as $persons) {
+            self::assertContains($persons, $occupancies);
+        }
+    }
+
+    public function testFormAndListSayThatAPriceWithoutPersonsServesEveryParty(): void
+    {
+        $client = $this->authenticatedClient();
+        [$single] = $this->categoryIds();
+        $this->postPrice($client, 'any', 2, [$single], overrides: ['calculation-type-new' => 'flat', 'number-of-persons-new' => '']);
+        $price = $this->findPrice('any');
+        self::assertNotNull($price);
+        $translator = self::getContainer()->get(TranslatorInterface::class);
+
+        $form = $client->request('GET', sprintf('/settings/prices/%d/get', $price->getId()));
+        self::assertSame($translator->trans('price.numberofpersons.help.optional'), trim($form->filter('#number-of-persons-help-'.$price->getId())->text()));
+        self::assertSame($translator->trans('price.numberofpersons.any'), $form->filter('#number-of-persons')->attr('placeholder'));
+
+        $list = $client->request('GET', '/settings/prices/');
+        $row = $list->filter('tr')->reduce(static fn (Crawler $tr): bool => str_contains($tr->text(), self::PREFIX.'any'));
+        self::assertStringContainsString($translator->trans('price.numberofpersons.any'), $row->text());
+    }
+
     /** The switch in the list: off and on again without reloading the page. */
     public function testAPriceSwitchesOffAndOnFromTheList(): void
     {

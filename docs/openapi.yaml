@@ -1612,7 +1612,8 @@ components:
           description: >-
             Occupancy this row is for. Matched exactly, unless the row has an `extraPersonSurcharge`:
             then it serves every party up to the room's beds, the price including up to
-            `numberOfPersons`.
+            `numberOfPersons`. Null on an apartment row (flat, or per room without surcharge): the row
+            serves every party; a row for the exact party takes precedence.
         extraPersonSurcharge:
           type: [number, 'null']
           description: >-

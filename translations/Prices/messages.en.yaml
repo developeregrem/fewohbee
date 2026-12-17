@@ -76,6 +76,7 @@ price.flash.create.success: The price was successfully created .
 price.flash.delete.success: Price category successfully deleted.
 price.flash.edit.success: The price was successfully processed.
 price.flash.mixed_room_kinds: 'A price applies either to accommodation or to event spaces. Select room categories of one kind of room only.'
+price.flash.persons_required: 'Enter the number of persons. Only a flat price or a per-room price without surcharge can leave it open.'
 price.friday: Friday
 price.from: From
 price.inactive: Not active
@@ -110,7 +111,9 @@ price.numberofpersons.scope.exact: exactly
 price.numberofpersons.scope.up_to: 'up to'
 price.numberofpersons.help.exact: 'The price only applies when exactly this many persons are booked.'
 price.numberofpersons.help.up_to: 'The price also applies to fewer persons. Above it, the surcharge per additional person is added.'
+price.numberofpersons.help.optional: 'Leave empty and the price applies to any number of persons. With a number, it only applies when exactly that many persons are booked.'
 price.numberofpersons.up_to_count: 'up to %count%'
+price.numberofpersons.any: all
 price.extra_person_surcharge: 'Surcharge per additional person'
 price.extra_person_surcharge.disabled: 'Only for the calculation type "Per night, per room".'
 price.extra_person_surcharge.disabled.day: 'Only for the calculation type "Per day, per room".'
