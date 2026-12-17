@@ -15,9 +15,12 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class ClientFingerprint
 {
-    public static function limiterKey(Request $request, string $scope): string
+    public static function limiterKey(Request $request, string $scope, bool $groupIpv6 = false): string
     {
         $ip = (string) ($request->getClientIp() ?? 'unknown');
+        if ($groupIpv6) {
+            $ip = ClientNetwork::address($ip);
+        }
         $userAgent = mb_strtolower(trim((string) $request->headers->get('User-Agent', 'unknown')));
         $language = mb_strtolower(trim((string) $request->headers->get('Accept-Language', 'unknown')));
 

@@ -6,13 +6,16 @@ namespace App\Controller;
 
 use App\Entity\Enum\PublicBookingTheme;
 use App\Entity\OnlineBookingConfig;
+use App\Exception\BookingProtectionUnavailable;
 use App\Exception\PublicBookingException;
+use App\Exception\PublicBookingQuotaExceeded;
 use App\Service\Localization\GuestLocaleService;
 use App\Service\OnlineBooking\OnlineBookingConfigService;
 use App\Service\OnlineBooking\OccupancyPreselector;
 use App\Service\OnlineBooking\OnlineBookingRestrictionService;
 use App\Service\OnlineBooking\PublicBookingAbuseProtectionService;
 use App\Service\OnlineBooking\PublicBookingCalendarService;
+use App\Service\OnlineBooking\PublicBookingQuota;
 use App\Service\OnlineBooking\PublicBookingRequestMapper;
 use App\Service\OnlineBooking\PublicBookingService;
 use App\Service\OnlineBooking\PublicBookingViewModelFactory;
@@ -22,6 +25,12 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
+/**
+ * Handles the public booking flow and availability calendar for guests.
+ *
+ * Maps requests to the booking services, enforces form protection before
+ * submission and renders each step for both standalone and embedded pages.
+ */
 class PublicBookingController extends AbstractController
 {
     /** Render the public booking page and process the multi-step POST flow on the same endpoint. */
@@ -33,6 +42,7 @@ class PublicBookingController extends AbstractController
         PublicBookingAbuseProtectionService $abuseProtectionService,
         OnlineBookingRestrictionService $restrictionService,
         PublicBookingRequestMapper $requestMapper,
+        PublicBookingQuota $quota,
         PublicBookingViewModelFactory $viewFactory,
         PublicBookingCalendarService $calendarService,
         GuestLocaleService $guestLocales,
@@ -68,7 +78,7 @@ class PublicBookingController extends AbstractController
 
         try {
             if ('submit' === $intent) {
-                $abuseProtectionService->validateSubmitRequest($request);
+                $quota->validate($request, $abuseProtectionService);
             } else {
                 $abuseProtectionService->validateAvailabilityRequest($request);
             }
@@ -101,17 +111,21 @@ class PublicBookingController extends AbstractController
                 $preview = $publicBookingService->buildSelectionPreview($booking->dateFrom, $booking->dateTo, $booking->persons, $booking->roomsCount, $booking->occupancySelection, $booking->extrasSelection, $booking->guestCounts, $calendarRoom);
                 $view = $viewFactory->applyPreviewResult($view, $preview, 3);
             } elseif ('submit' === $intent) {
-                $result = $publicBookingService->createBooking(
-                    $booking->dateFrom,
-                    $booking->dateTo,
-                    $booking->persons,
-                    $booking->roomsCount,
-                    $booking->occupancySelection,
-                    $booking->booker->toArray(),
-                    $booking->extrasSelection,
-                    $booking->guestCounts,
-                    $calendarRoom,
-                    $booking->quotedTotal,
+                $result = $quota->submit(
+                    $request->getClientIp() ?? 'unknown',
+                    $booking->booker->email,
+                    static fn () => $publicBookingService->createBooking(
+                        $booking->dateFrom,
+                        $booking->dateTo,
+                        $booking->persons,
+                        $booking->roomsCount,
+                        $booking->occupancySelection,
+                        $booking->booker->toArray(),
+                        $booking->extrasSelection,
+                        $booking->guestCounts,
+                        $calendarRoom,
+                        $booking->quotedTotal,
+                    ),
                 );
 
                 $view['step'] = 4;
@@ -128,7 +142,23 @@ class PublicBookingController extends AbstractController
                 ]);
             }
         } catch (PublicBookingException $e) {
-            $view = $viewFactory->applyErrorState($view, $e, $request, $intent, $booking, $calendarRoom);
+            if (!$e instanceof BookingProtectionUnavailable) {
+                try {
+                    $view = $viewFactory->applyErrorState($view, $e, $request, $intent, $booking, $calendarRoom);
+                } catch (BookingProtectionUnavailable $unavailable) {
+                    // Recovery itself may be unable to issue a fresh single-use token.
+                    $e = $unavailable;
+                }
+            }
+
+            if ($e instanceof BookingProtectionUnavailable || $e instanceof PublicBookingQuotaExceeded) {
+                $view['errorMessage'] = $e->getMessage();
+                $response = $this->renderPage($template, $view);
+                $response->setStatusCode($e instanceof PublicBookingQuotaExceeded ? 429 : 503);
+                $response->headers->set('Retry-After', $e instanceof PublicBookingQuotaExceeded ? (string) $e->retryAfter : '30');
+
+                return $response;
+            }
         }
 
         return $this->renderPage($template, $view);

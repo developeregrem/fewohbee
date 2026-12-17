@@ -22,6 +22,10 @@ use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Symfony\Component\Uid\Uuid;
 
+/**
+ * Exercises guest booking pages and settings through the HTTP kernel.
+ * Checks that blocked submissions never reach the booking creation service.
+ */
 final class PublicBookingControllerTest extends WebTestCase
 {
     /** Ensure the public booking page is reachable without authentication. */
@@ -204,6 +208,62 @@ final class PublicBookingControllerTest extends WebTestCase
     {
         yield 'modern' => [PublicBookingTheme::MODERN];
         yield 'classic' => [PublicBookingTheme::CLASSIC];
+    }
+
+    public function testBusyProtectionStoreReturnsTemporaryErrorBeforeBooking(): void
+    {
+        $client = self::createClient();
+        $service = $this->createMock(PublicBookingService::class);
+        $service->expects(self::never())->method('createBooking');
+        $this->overrideBookingServices($service, $this->createEnabledConfig(), $this->createNoopAbuseProtectionService());
+        $db = $this->createStub(\Doctrine\DBAL\Connection::class);
+        $db->method('fetchOne')->willReturn(0);
+        $window = new \App\Security\AbuseWindow(new \Symfony\Component\Cache\Adapter\ArrayAdapter(), $db, 'test');
+        self::getContainer()->set(\App\Service\OnlineBooking\PublicBookingQuota::class, new \App\Service\OnlineBooking\PublicBookingQuota($window, true));
+
+        $client->request('POST', '/book', ['intent' => 'submit', 'submit_token' => 'test']);
+        self::assertResponseStatusCodeSame(503);
+        self::assertResponseHeaderSame('Retry-After', '30');
+    }
+
+    #[\PHPUnit\Framework\Attributes\BackupGlobals(true)]
+    public function testExtendedQuotaStopsSubmitBeforeAnyBookingSideEffects(): void
+    {
+        $_SERVER['EXTENDED_ABUSE_PROTECTION'] = $_ENV['EXTENDED_ABUSE_PROTECTION'] = 'true';
+        $client = self::createClient();
+        $client->disableReboot();
+        $ip = '2001:db8:1:'.bin2hex(random_bytes(2)).'::1';
+        $client->setServerParameter('REMOTE_ADDR', $ip);
+        $service = $this->createMock(PublicBookingService::class);
+        $service->expects(self::never())->method('createBooking');
+        $service->method('buildSelectionPreview')->willReturn($this->singleRoomPreview());
+        $this->overrideBookingServices($service, $this->createEnabledConfig(), $this->createNoopAbuseProtectionService());
+
+        $quota = self::getContainer()->get(\App\Service\OnlineBooking\PublicBookingQuota::class);
+        for ($i = 0; $i < 3; ++$i) {
+            $quota->submit($ip, $ip.$i.'@example.org', static fn () => true);
+        }
+        $client->request('POST', '/book', [
+            'intent' => 'submit',
+            'dateFrom' => '2099-05-10',
+            'dateTo' => '2099-05-12',
+            'persons' => 1,
+            'roomsCount' => 1,
+            'occ_category:1_p1' => 1,
+            'salutation' => 'Mr',
+            'firstname' => 'Max',
+            'lastname' => 'Mustermann',
+            'email' => 'max@example.com',
+            'address' => 'Musterstrasse 1',
+            'zip' => '12345',
+            'city' => 'Berlin',
+            'country' => 'Deutschland',
+        ]);
+
+        self::assertResponseStatusCodeSame(429);
+        self::assertResponseHasHeader('Retry-After');
+        self::assertSelectorExists('#fhb-form-fallback');
+        self::assertSelectorExists('input[name="email"][value="max@example.com"]');
     }
 
     /** Ensure successful submit redirects and the GET success state no longer renders the form. */

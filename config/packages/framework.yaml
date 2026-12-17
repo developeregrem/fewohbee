@@ -1,4 +1,5 @@
 parameters:
+    env(EXTENDED_ABUSE_PROTECTION): "false"
     # fallback parameters
     env(USE_PASSWORD_BLACKLIST): 'true'
     env(PASSKEY_ENABLED): 'false'

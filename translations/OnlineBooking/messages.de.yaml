@@ -38,6 +38,7 @@ online_booking:
     invalid_request: "Die Anfrage konnte nicht verarbeitet werden. Bitte laden Sie die Seite neu und versuchen Sie es erneut."
     invalid_submit_token: "Das Formular ist nicht mehr gültig. Bitte prüfen Sie die Verfügbarkeit erneut."
     request_too_fast: "Bitte nehmen Sie sich einen kurzen Moment Zeit und versuchen Sie es erneut."
+    temporarily_unavailable: "Die Buchung ist vorübergehend nicht möglich. Bitte versuche es später erneut oder kontaktiere die Unterkunft direkt."
     try_again_later: "Es wurden zu viele Anfragen gesendet. Bitte versuchen Sie es in wenigen Minuten erneut."
     try_again_later_submit: "Es wurden zu viele Buchungsversuche gesendet. Bitte versuchen Sie es später erneut."
     occupancy_no_price: "Für die gewählte Belegung ist keine Preiskategorie hinterlegt."

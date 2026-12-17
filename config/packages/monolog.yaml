@@ -1,5 +1,6 @@
 monolog:
     channels:
+        - abuse
         - deprecation # Deprecations are logged in the dedicated "deprecation" channel when it exists
 
 when@dev:
@@ -32,6 +33,12 @@ when@test:
 when@prod:
     monolog:
         handlers:
+            abuse:
+                type: stream
+                path: php://stderr
+                level: notice
+                channels: [abuse]
+                formatter: monolog.formatter.json
             main:
                 type: fingers_crossed
                 action_level: error
@@ -40,7 +47,7 @@ when@prod:
                 buffer_size: 50 # How many messages should be saved? Prevent memory leaks
                 # The MCP SDK logs tool arguments (guest names, emails) at debug level; the buffer
                 # above would flush them on the next error. The mcp handler below skips debug.
-                channels: ["!mcp"]
+                channels: ["!mcp", "!abuse"]
             mcp:
                 type: stream
                 path: php://stderr
