@@ -18,6 +18,7 @@ use App\Repository\TaxRateRepository;
 use App\Repository\BankImportDraftRepository;
 use App\Service\BookingJournal\BankImport\BankImportDraftStore;
 use App\Service\BookingJournal\BankImport\BankStatementCommitter;
+use App\Service\BookingJournal\Receipt\ReceiptProposalService;
 use App\Service\BookingJournal\BookingJournalService;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -488,6 +489,8 @@ final class BankStatementCommitterTest extends TestCase
             $taxRateRepo ?? $this->taxRateRepo([]),
             // No draft stored: discarding after the commit is a no-op.
             new BankImportDraftStore($em, $this->createStub(BankImportDraftRepository::class), $this->createStub(Security::class)),
+            // No line carries an accepted proposal here, so nothing is marked booked from the import.
+            $this->createStub(ReceiptProposalService::class),
         );
     }
 

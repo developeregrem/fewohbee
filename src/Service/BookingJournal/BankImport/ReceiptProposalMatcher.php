@@ -29,6 +29,15 @@ final class ReceiptProposalMatcher
     /** Receipts may be dated a little before the bank debit (card payments) or just after. */
     private const WINDOW_DAYS = 31;
 
+    /** A receipt number found in the statement text is unique enough to assign on its own. */
+    private const SCORE_RECEIPT_NUMBER = 2;
+
+    /** The supplier found in the counterparty or purpose confirms a match but is not unique. */
+    private const SCORE_SUPPLIER = 1;
+
+    /** Legal-form tokens that do not identify a supplier and must not drive a textual match. */
+    private const SUPPLIER_STOPWORDS = ['gmbh', 'mbh', 'gbr', 'ohg', 'kgaa', 'ltd', 'inc', 'plc'];
+
     public function __construct(
         private readonly ReceiptProposalRepository $proposalRepo,
         private readonly AccountingAccountRepository $accountRepo,
@@ -42,7 +51,11 @@ final class ReceiptProposalMatcher
      * left untouched, so a re-run on the preview only refreshes the hints.
      *
      * Only bank/unknown proposals are matched - a cash receipt belongs to the cash book, not the
-     * bank import. Each open proposal is matched to at most one line.
+     * bank import. The payment direction has to fit too: an expense receipt matches an outgoing line,
+     * a pure revenue receipt (e.g. a refund) an incoming one. Among several candidates with the same
+     * amount, the receipt number and supplier found in the statement text rank the match ahead of a
+     * mere same-amount coincidence, the date breaking a remaining tie. Each open proposal is matched
+     * to at most one line.
      */
     public function annotate(ImportState $state, AccountingAccount $bankAccount): void
     {
@@ -57,6 +70,9 @@ final class ReceiptProposalMatcher
 
             return;
         }
+
+        $preset = $bankAccount->getChartPreset();
+        $outgoing = $this->directionMap($open, $preset);
 
         $used = [];
         foreach ($state->lines as $line) {
@@ -79,27 +95,25 @@ final class ReceiptProposalMatcher
             if (0 === $lineCents) {
                 continue;
             }
+            $lineOutgoing = self::isOutgoing($line);
             $lineDate = self::lineDate($line);
 
             $best = null;
-            $bestDiff = null;
+            $bestScore = -1;
+            $bestDiff = \PHP_INT_MAX;
             foreach ($open as $proposal) {
                 $pid = (int) $proposal->getId();
                 if (isset($used[$pid])) {
                     continue;
                 }
-                if (!\in_array($proposal->getPayment(), [ReceiptProposal::PAYMENT_BANK, ReceiptProposal::PAYMENT_UNKNOWN], true)) {
+                if (!$this->isCandidate($line, $proposal, $lineCents, $lineOutgoing, $lineDate, $outgoing[$pid] ?? true)) {
                     continue;
                 }
-                if (self::cents($proposal->getTotal()) !== $lineCents) {
-                    continue;
-                }
-                $diff = (int) floor(abs($lineDate->getTimestamp() - $proposal->getReceiptDate()->getTimestamp()) / 86400);
-                if ($diff > self::WINDOW_DAYS) {
-                    continue;
-                }
-                if (null === $bestDiff || $diff < $bestDiff) {
+                $score = self::textualScore($line, $proposal);
+                $diff = self::dayDiff($lineDate, $proposal);
+                if ($score > $bestScore || ($score === $bestScore && $diff < $bestDiff)) {
                     $best = $proposal;
+                    $bestScore = $score;
                     $bestDiff = $diff;
                 }
             }
@@ -110,6 +124,84 @@ final class ReceiptProposalMatcher
                 $line['matchedProposalLineCount'] = \count($best->getLines());
                 $used[(int) $best->getId()] = true;
             }
+        }
+        unset($line);
+    }
+
+    /**
+     * Books a line straight from its matched proposal when the match is unambiguous: a receipt number
+     * found in the statement text assigns on its own; a supplier found there assigns only when the
+     * proposal is the single candidate for that amount, direction and date window. A mere same-amount
+     * coincidence is never assigned automatically - it stays a hint for the user to accept.
+     *
+     * Runs once, right after the upload. It is deliberately not called when the preview re-annotates,
+     * so a proposal the user detached is offered again as a hint but never re-applied behind their back.
+     * The import is still only booked when the user commits it, and the link can be detached any time.
+     */
+    public function autoAssignUnambiguous(ImportState $state, AccountingAccount $bankAccount): void
+    {
+        $open = $this->proposalRepo->findOpen();
+        if ([] === $open) {
+            return;
+        }
+
+        $preset = $bankAccount->getChartPreset();
+        $outgoing = $this->directionMap($open, $preset);
+
+        $byId = [];
+        foreach ($open as $proposal) {
+            $byId[(int) $proposal->getId()] = $proposal;
+        }
+
+        $consumed = [];
+        foreach ($state->lines as $line) {
+            if (null !== ($line['appliedProposalId'] ?? null)) {
+                $consumed[(int) $line['appliedProposalId']] = true;
+            }
+        }
+
+        foreach ($state->lines as &$line) {
+            if (null !== ($line['appliedProposalId'] ?? null) || !self::isMatchable($line)) {
+                continue;
+            }
+
+            $pid = null !== ($line['matchedProposalId'] ?? null) ? (int) $line['matchedProposalId'] : null;
+            if (null === $pid || isset($consumed[$pid]) || !isset($byId[$pid])) {
+                continue;
+            }
+            $proposal = $byId[$pid];
+            if (!$proposal->isOpen()) {
+                continue;
+            }
+
+            $lineCents = self::cents($line['amount'] ?? '0');
+            if (0 === $lineCents) {
+                continue;
+            }
+            $lineOutgoing = self::isOutgoing($line);
+            $lineDate = self::lineDate($line);
+
+            $candidateCount = 0;
+            foreach ($open as $other) {
+                $oid = (int) $other->getId();
+                if (isset($consumed[$oid])) {
+                    continue;
+                }
+                if ($this->isCandidate($line, $other, $lineCents, $lineOutgoing, $lineDate, $outgoing[$oid] ?? true)) {
+                    ++$candidateCount;
+                }
+            }
+
+            $score = self::textualScore($line, $proposal);
+            $unambiguous = $score >= self::SCORE_RECEIPT_NUMBER
+                || ($score >= self::SCORE_SUPPLIER && 1 === $candidateCount);
+            if (!$unambiguous) {
+                continue;
+            }
+
+            $this->applyToLine($line, $proposal, $bankAccount);
+            $line['appliedProposalAuto'] = true;
+            $consumed[$pid] = true;
         }
         unset($line);
     }
@@ -172,6 +264,9 @@ final class ReceiptProposalMatcher
         }
 
         $line['appliedProposalId'] = (int) $proposal->getId();
+        // Applying it here is a user action; autoAssignUnambiguous() flips this
+        // flag afterwards for the lines it fills on its own.
+        $line['appliedProposalAuto'] = false;
         $line['matchedProposalId'] = (int) $proposal->getId();
         $line['matchedProposalSupplier'] = $proposal->getSupplier();
         $line['matchedProposalLineCount'] = \count($resolved);
@@ -187,6 +282,7 @@ final class ReceiptProposalMatcher
     public static function detach(array &$line): void
     {
         $line['appliedProposalId'] = null;
+        $line['appliedProposalAuto'] = false;
         $line['splits'] = [];
         $line['userDebitAccountId'] = null;
         $line['userCreditAccountId'] = null;
@@ -234,5 +330,162 @@ final class ReceiptProposalMatcher
     private static function cents(string|int|float $amount): int
     {
         return (int) round(abs((float) $amount) * 100);
+    }
+
+    /**
+     * @param array<string, mixed> $line
+     */
+    private static function isOutgoing(array $line): bool
+    {
+        return ((float) ($line['amount'] ?? 0)) < 0.0;
+    }
+
+    private static function dayDiff(\DateTimeImmutable $lineDate, ReceiptProposal $proposal): int
+    {
+        return (int) floor(abs($lineDate->getTimestamp() - $proposal->getReceiptDate()->getTimestamp()) / 86400);
+    }
+
+    /**
+     * Payment side, amount, direction and date window - everything but the textual quality that only
+     * ranks already-valid candidates.
+     *
+     * @param array<string, mixed> $line
+     */
+    private function isCandidate(
+        array $line,
+        ReceiptProposal $proposal,
+        int $lineCents,
+        bool $lineOutgoing,
+        \DateTimeImmutable $lineDate,
+        bool $proposalOutgoing,
+    ): bool {
+        if (!\in_array($proposal->getPayment(), [ReceiptProposal::PAYMENT_BANK, ReceiptProposal::PAYMENT_UNKNOWN], true)) {
+            return false;
+        }
+        if (self::cents($proposal->getTotal()) !== $lineCents) {
+            return false;
+        }
+        if ($proposalOutgoing !== $lineOutgoing) {
+            return false;
+        }
+
+        return self::dayDiff($lineDate, $proposal) <= self::WINDOW_DAYS;
+    }
+
+    /**
+     * Whether a receipt is expected to leave the bank account (an expense) rather than reach it. A
+     * receipt whose only accounts are revenue - a refund or credit note - comes in as an incoming
+     * payment; an expense receipt, a mix, or accounts the assistant left open leave as outgoing.
+     *
+     * @param list<ReceiptProposal> $open
+     *
+     * @return array<int, bool> proposal id => expects an outgoing payment
+     */
+    private function directionMap(array $open, ?string $preset): array
+    {
+        $map = [];
+        foreach ($open as $proposal) {
+            $map[(int) $proposal->getId()] = $this->expectsOutgoing($proposal, $preset);
+        }
+
+        return $map;
+    }
+
+    private function expectsOutgoing(ReceiptProposal $proposal, ?string $preset): bool
+    {
+        $sawRevenue = false;
+        $sawExpense = false;
+        foreach ($proposal->getLines() as $part) {
+            $number = $part['accountNumber'] ?? null;
+            if (null === $number) {
+                continue;
+            }
+            $account = $this->accountRepo->findByNumber($number, $preset);
+            if (!$account instanceof AccountingAccount) {
+                continue;
+            }
+            if (AccountingAccount::TYPE_REVENUE === $account->getType()) {
+                $sawRevenue = true;
+            } elseif (AccountingAccount::TYPE_EXPENSE === $account->getType()) {
+                $sawExpense = true;
+            }
+        }
+
+        return !($sawRevenue && !$sawExpense);
+    }
+
+    /**
+     * Textual confidence that a statement line and a proposal describe the same payment: the receipt
+     * number found in the statement references outweighs the supplier found in the counterparty or
+     * purpose. Zero means nothing but the amount lines them up.
+     *
+     * @param array<string, mixed> $line
+     */
+    private static function textualScore(array $line, ReceiptProposal $proposal): int
+    {
+        $score = 0;
+
+        $number = $proposal->getReceiptNumber();
+        if (null !== $number) {
+            $needle = self::alnum($number);
+            if (\strlen($needle) >= 4) {
+                $references = self::alnum(
+                    ((string) ($line['purpose'] ?? '')).' '
+                    .((string) ($line['endToEndId'] ?? '')).' '
+                    .((string) ($line['mandateReference'] ?? ''))
+                );
+                if (str_contains($references, $needle)) {
+                    $score += self::SCORE_RECEIPT_NUMBER;
+                }
+            }
+        }
+
+        if (self::supplierMatches($line, $proposal->getSupplier())) {
+            $score += self::SCORE_SUPPLIER;
+        }
+
+        return $score;
+    }
+
+    /**
+     * @param array<string, mixed> $line
+     */
+    private static function supplierMatches(array $line, string $supplier): bool
+    {
+        $haystack = ' '.self::words((string) ($line['counterpartyName'] ?? '')).' '.self::words((string) ($line['purpose'] ?? '')).' ';
+        foreach (self::significantTokens($supplier) as $token) {
+            if (str_contains($haystack, $token)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return list<string> lower-case supplier tokens of at least four characters, legal forms dropped
+     */
+    private static function significantTokens(string $supplier): array
+    {
+        $tokens = [];
+        foreach (preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($supplier), -1, \PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
+            if (\strlen($token) >= 4 && !\in_array($token, self::SUPPLIER_STOPWORDS, true)) {
+                $tokens[] = $token;
+            }
+        }
+
+        return $tokens;
+    }
+
+    /** Lower-cases and reduces to letters and digits, so references survive the bank's spacing. */
+    private static function alnum(string $value): string
+    {
+        return (string) preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($value));
+    }
+
+    /** Lower-cases and collapses punctuation to single spaces for whole-token matching. */
+    private static function words(string $value): string
+    {
+        return trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($value)));
     }
 }

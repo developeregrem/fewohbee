@@ -153,6 +153,8 @@ accounting:
         match_help: 'A receipt handed in by AI matches this line (parts: %count%). Click the receipt icon to apply it.'
         applied_badge: 'Receipt: %supplier%'
         applied_help: This receipt is applied when the line is posted and marked as booked.
+        applied_help_auto: 'Assigned automatically - please check. This receipt is applied when the line is posted and marked as booked.'
+        auto_status_help: 'Filled automatically from a receipt - please check.'
         apply: Apply receipt proposal
         detach: Release receipt proposal
         applied: Receipt proposal applied.

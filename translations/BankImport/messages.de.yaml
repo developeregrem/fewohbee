@@ -153,6 +153,8 @@ accounting:
         match_help: 'Ein per KI übergebener Beleg passt zu dieser Zeile (Positionen: %count%). Zum Übernehmen auf das Beleg-Symbol klicken.'
         applied_badge: 'Beleg: %supplier%'
         applied_help: Dieser Beleg wird beim Buchen dieser Zeile übernommen und als gebucht markiert.
+        applied_help_auto: 'Automatisch zugeordnet - bitte prüfen. Dieser Beleg wird beim Buchen dieser Zeile übernommen und als gebucht markiert.'
+        auto_status_help: 'Automatisch aus einem Beleg befüllt - bitte prüfen.'
         apply: Belegvorschlag übernehmen
         detach: Belegvorschlag lösen
         applied: Belegvorschlag übernommen.

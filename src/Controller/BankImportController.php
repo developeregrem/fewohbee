@@ -132,6 +132,7 @@ class BankImportController extends AbstractController
         $invoiceMatcher->annotate($state);
         $ruleMatcher->annotate($state, $bankAccount);
         $proposalMatcher->annotate($state, $bankAccount);
+        $proposalMatcher->autoAssignUnambiguous($state, $bankAccount);
         $state->normalizeLineStatuses();
 
         $sessionImportId = $drafts->create($state);

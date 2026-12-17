@@ -19,6 +19,7 @@ final class ReceiptProposalMatcherTest extends TestCase
     private const BANK_ID = 5;
     private const EXPENSE_ID = 10;
     private const EXPENSE_7_ID = 11;
+    private const REVENUE_ID = 12;
     private const TAX_19_ID = 2;
     private const TAX_7_ID = 3;
 
@@ -59,6 +60,110 @@ final class ReceiptProposalMatcherTest extends TestCase
         self::assertNull($state->lines[0]['matchedProposalId']);
     }
 
+    public function testDoesNotMatchAnExpenseProposalToAnIncomingLine(): void
+    {
+        $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [
+            $this->part('303.92', '19', '4930'),
+        ]);
+        $state = $this->stateWithLine(['amount' => '303.92', 'valueDate' => '2026-12-03']);
+
+        $this->matcher([$proposal])->annotate($state, $this->bankAccount());
+
+        self::assertNull($state->lines[0]['matchedProposalId'], 'an expense does not belong to money coming in');
+    }
+
+    public function testMatchesARevenueProposalToAnIncomingLine(): void
+    {
+        $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [
+            $this->part('303.92', '19', '8400'),
+        ]);
+        $state = $this->stateWithLine(['amount' => '303.92', 'valueDate' => '2026-12-03']);
+
+        $this->matcher([$proposal])->annotate($state, $this->bankAccount());
+
+        self::assertSame(77, $state->lines[0]['matchedProposalId'], 'a refund/credit comes in as an incoming payment');
+    }
+
+    public function testPrefersTheProposalWhoseReceiptNumberAppearsInThePurpose(): void
+    {
+        $withNumber = $this->proposal(1, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('303.92', '19', '4930')], 'RE-2026-5');
+        $plain = $this->proposal(2, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-02', [$this->part('303.92', '19', '4930')]);
+        $state = $this->stateWithLine([
+            'amount' => '-303.92',
+            'valueDate' => '2026-12-03',
+            'purpose' => 'Rechnung RE 2026 5 Zahlung',
+        ]);
+
+        $this->matcher([$plain, $withNumber])->annotate($state, $this->bankAccount());
+
+        self::assertSame(1, $state->lines[0]['matchedProposalId'], 'the receipt number in the purpose outranks the nearer date');
+    }
+
+    public function testAutoAssignsWhenTheReceiptNumberIsInThePurpose(): void
+    {
+        $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('303.92', '19', '4930')], 'RE-2026-5');
+        $state = $this->stateWithLine([
+            'amount' => '-303.92',
+            'valueDate' => '2026-12-03',
+            'purpose' => 'Ueberweisung RE-2026-5',
+        ]);
+
+        $matcher = $this->matcher([$proposal]);
+        $matcher->annotate($state, $this->bankAccount());
+        $matcher->autoAssignUnambiguous($state, $this->bankAccount());
+
+        self::assertSame(77, $state->lines[0]['appliedProposalId']);
+        self::assertTrue($state->lines[0]['appliedProposalAuto'], 'an auto-assigned line is flagged so the preview can mark it');
+        self::assertSame(self::EXPENSE_ID, $state->lines[0]['userDebitAccountId']);
+    }
+
+    public function testAutoAssignsASoleCandidateWhenTheSupplierMatches(): void
+    {
+        $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('303.92', '19', '4930')]);
+        $state = $this->stateWithLine([
+            'amount' => '-303.92',
+            'valueDate' => '2026-12-03',
+            'counterpartyName' => 'Bauhaus GmbH',
+        ]);
+
+        $matcher = $this->matcher([$proposal]);
+        $matcher->annotate($state, $this->bankAccount());
+        $matcher->autoAssignUnambiguous($state, $this->bankAccount());
+
+        self::assertSame(77, $state->lines[0]['appliedProposalId']);
+    }
+
+    public function testDoesNotAutoAssignOnAmountAlone(): void
+    {
+        $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('303.92', '19', '4930')]);
+        $state = $this->stateWithLine(['amount' => '-303.92', 'valueDate' => '2026-12-03']);
+
+        $matcher = $this->matcher([$proposal]);
+        $matcher->annotate($state, $this->bankAccount());
+        $matcher->autoAssignUnambiguous($state, $this->bankAccount());
+
+        self::assertSame(77, $state->lines[0]['matchedProposalId'], 'still offered as a hint');
+        self::assertNull($state->lines[0]['appliedProposalId'], 'but never booked on a bare amount coincidence');
+    }
+
+    public function testDoesNotAutoAssignWhenTwoProposalsShareAmountAndSupplier(): void
+    {
+        $first = $this->proposal(1, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-02', [$this->part('303.92', '19', '4930')]);
+        $second = $this->proposal(2, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('303.92', '19', '4930')]);
+        $state = $this->stateWithLine([
+            'amount' => '-303.92',
+            'valueDate' => '2026-12-03',
+            'counterpartyName' => 'Bauhaus GmbH',
+        ]);
+
+        $matcher = $this->matcher([$first, $second]);
+        $matcher->annotate($state, $this->bankAccount());
+        $matcher->autoAssignUnambiguous($state, $this->bankAccount());
+
+        self::assertNotNull($state->lines[0]['matchedProposalId']);
+        self::assertNull($state->lines[0]['appliedProposalId'], 'a supplier match is not unique when two receipts share the amount');
+    }
+
     public function testAppliesASinglePositionReceiptToTheLineFields(): void
     {
         $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [
@@ -75,6 +180,7 @@ final class ReceiptProposalMatcherTest extends TestCase
         self::assertSame('RE-2026-5', $line['userInvoiceNumber']);
         self::assertSame([], $line['splits']);
         self::assertSame(77, $line['appliedProposalId']);
+        self::assertFalse($line['appliedProposalAuto'], 'a manual apply is not flagged as auto-assigned');
         self::assertSame(ImportState::LINE_STATUS_READY, $line['status']);
     }
 
@@ -123,6 +229,7 @@ final class ReceiptProposalMatcherTest extends TestCase
         ReceiptProposalMatcher::detach($line);
 
         self::assertNull($line['appliedProposalId']);
+        self::assertFalse($line['appliedProposalAuto']);
         self::assertNull($line['matchedProposalId']);
         self::assertNull($line['userDebitAccountId']);
         self::assertNull($line['userCreditAccountId']);
@@ -130,6 +237,9 @@ final class ReceiptProposalMatcherTest extends TestCase
         self::assertSame(ImportState::LINE_STATUS_PENDING, $line['status']);
     }
 
+    /**
+     * @param list<ReceiptProposal> $openProposals
+     */
     private function matcher(array $openProposals): ReceiptProposalMatcher
     {
         $proposalRepo = $this->createStub(ReceiptProposalRepository::class);
@@ -139,6 +249,7 @@ final class ReceiptProposalMatcherTest extends TestCase
         $accountRepo->method('findByNumber')->willReturnCallback(fn (string $number): ?AccountingAccount => match ($number) {
             '4930' => $this->account(self::EXPENSE_ID),
             '4200' => $this->account(self::EXPENSE_7_ID),
+            '8400' => $this->account(self::REVENUE_ID, AccountingAccount::TYPE_REVENUE),
             default => null,
         });
 
@@ -162,11 +273,12 @@ final class ReceiptProposalMatcherTest extends TestCase
         return $this->account(self::BANK_ID);
     }
 
-    private function account(int $id): AccountingAccount
+    private function account(int $id, string $type = AccountingAccount::TYPE_EXPENSE): AccountingAccount
     {
         $account = $this->createStub(AccountingAccount::class);
         $account->method('getId')->willReturn($id);
         $account->method('getChartPreset')->willReturn(null);
+        $account->method('getType')->willReturn($type);
 
         return $account;
     }

@@ -194,6 +194,7 @@ final class ImportState
                 'matchedProposalSupplier' => null,
                 'matchedProposalLineCount' => 0,
                 'appliedProposalId' => null,
+                'appliedProposalAuto' => false,
                 'splits'           => [],
             ];
         }
