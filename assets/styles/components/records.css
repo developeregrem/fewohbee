@@ -71,6 +71,13 @@
         z-index: 2;
         background-color: var(--feb-surface);
     }
+
+    /* Room below the card, as much as above the page title: without it the card ended exactly at
+       the window's edge, so its frame and round corners showed only in the last pixel of
+       scrolling and flickered there (found by MeisterAdebar). Now the footer visibly lands. */
+    .data-card:has(.data-footer) {
+        margin-bottom: 1rem;
+    }
 }
 
 .data-table {
