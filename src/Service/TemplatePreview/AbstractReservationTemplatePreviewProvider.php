@@ -221,15 +221,16 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
                 'description' => 'templates.editor.reservation.appartment_positions.desc',
                 'group' => 'Reservation',
                 'complexity' => 'easy',
-                'content' => "<table style=\"width:100%; border-collapse: collapse;\"><tr><th>{{ 'reservation.startdate'|trans }}</th><th>{{ 'reservation.enddate'|trans }}</th><th>{{ 'reservation.appartment.name'|trans }}</th><th>{{ 'reservation.persons'|trans }}</th><th>{{ 'reservation.price'|trans }}</th></tr><tr data-repeat=\"apartmentPositions\" data-repeat-as=\"position\"><td>[[ position.startDate|date('d.m.Y') ]]</td><td>[[ position.visibleEndDate|date('d.m.Y') ]]</td><td>[[ position.description ]]</td><td>[[ position.persons ]]</td><td>[[ position.totalPrice ]] €</td></tr></table>",
+                'content' => "<table style=\"width: 100%;\">\n  <tbody>\n    <tr>\n      <th>{{ 'reservation.startdate'|trans }}</th>\n      <th>{{ 'reservation.enddate'|trans }}</th>\n      <th>{{ 'reservation.appartment.name'|trans }}</th>\n      <th>{{ 'reservation.persons'|trans }}</th>\n      <th style=\"text-align: right;\">{{ 'reservation.price'|trans }}</th>\n    </tr>\n    <tr data-repeat=\"apartmentPositions\" data-repeat-as=\"position\">\n      <td>[[ position.startDate|date('d.m.Y') ]]</td>\n      <td>[[ position.visibleEndDate|date('d.m.Y') ]]</td>\n      <td>[[ position.description ]]</td>\n      <td>[[ position.persons ]]</td>\n      <td style=\"text-align: right;\">[[ position.totalPrice ]] €</td>\n    </tr>\n    <tr>\n      <td colspan=\"5\" style=\"text-align: right;\">[[ sumApartment ]] €</td>\n    </tr>\n  </tbody>\n</table>",
             ],
             [
-                'id' => 'reservation.misc_positions.line',
+                // A table like the one of the rooms; without further services it is left out
+                'id' => 'reservation.misc_positions.table',
                 'label' => 'templates.editor.misc.positions',
                 'description' => 'templates.editor.reservation.misc_positions.desc',
                 'group' => 'Reservation',
                 'complexity' => 'easy',
-                'content' => '<span data-repeat="miscPositions" data-repeat-as="position">[[ position.description ]]: [[ position.totalPrice ]] €<br /></span>',
+                'content' => "<table style=\"width: 100%;\" data-if=\"miscPositions\">\n  <tbody>\n    <tr>\n      <th>{{ 'invoice.position.service'|trans }}</th>\n      <th>{{ 'invoice.position.amount'|trans }}</th>\n      <th style=\"text-align: right;\">{{ 'invoice.price.single'|trans }}</th>\n      <th style=\"text-align: right;\">{{ 'reservation.price'|trans }}</th>\n    </tr>\n    <tr data-repeat=\"miscPositions\" data-repeat-as=\"position\">\n      <td>[[ position.description ]]</td>\n      <td>[[ position.amount ]]</td>\n      <td style=\"text-align: right;\">[[ position.priceFormated ]] €</td>\n      <td style=\"text-align: right;\">[[ position.totalPrice ]] €</td>\n    </tr>\n    <tr>\n      <td colspan=\"4\" style=\"text-align: right;\">[[ sumMisc ]] €</td>\n    </tr>\n  </tbody>\n</table>",
             ],
         ];
     }

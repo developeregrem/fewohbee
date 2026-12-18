@@ -202,7 +202,6 @@ templates.preview.snippet.reservation_dates: Reservierungszeitraum
 templates.preview.snippet.reservation_total: 'Reservierung Gesamtbetrag'
 templates.preview.snippet.reservation_loop: Reservierungs-Wiederholungsblock
 templates.preview.snippet.reservation_apartment_positions_row: 'Tabelle Reservierungspositionen'
-templates.preview.snippet.reservation_misc_positions_line: 'Zeile Zusatzpositionen'
 templates.preview.snippet.invoice_number: Rechnungsnummer
 templates.preview.snippet.invoice_date: Rechnungsdatum
 templates.preview.snippet.invoice_totals: Rechnungssummen
@@ -292,8 +291,8 @@ templates.preview.snippet.pdf_header.desc: 'Fügt eine Kopfzeile hinzu, die auf 
 templates.preview.snippet.bookingjournal.positions.desc: 'Fügt eine Tabelle mit allen Buchungen des gewählten Monats und ihren Konten, Beträgen und Belegen ein.'
 templates.preview.snippet.gdpr.addresses.desc: 'Fügt für jede gespeicherte Kundenadresse einen Block mit Anschrift und Kontaktdaten ein.'
 templates.preview.snippet.gdpr.reservations.desc: 'Fügt für jede Reservierung einen Block mit Aufenthalt, Buchungsquelle, Gästezahl und Rechnungen ein.'
-templates.editor.reservation.appartment_positions.desc: 'Fügt eine Tabelle mit allen gebuchten Zimmern, Aufenthaltszeiträumen, Gästezahlen und Preisen ein.'
-templates.editor.reservation.misc_positions.desc: 'Fügt alle zusätzlichen Reservierungspositionen mit Beschreibung und Gesamtpreis zeilenweise ein.'
+templates.editor.reservation.appartment_positions.desc: 'Fügt eine Tabelle mit allen gebuchten Zimmern, Aufenthaltszeiträumen, Gästezahlen und Preisen ein, darunter die Summe.'
+templates.editor.reservation.misc_positions.desc: 'Fügt eine Tabelle mit allen weiteren Leistungen der Reservierung ein, mit Anzahl, Einzelpreis und Preis, darunter die Summe. Hat die Reservierung keine, entfällt die Tabelle.'
 templates.send: Senden
 templates.file.label: Bezeichnung
 templates.correspondence.delete.ask: 'Dieses Dokument wirklich löschen?'
