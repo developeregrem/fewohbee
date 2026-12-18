@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Repository\WorkflowRepository;
+use App\Workflow\WorkflowDelay;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -161,6 +162,12 @@ class Workflow
     public function getTriggerConfig(): array
     {
         return $this->triggerConfig;
+    }
+
+    /** Minutes an event-driven workflow waits before it runs; 0 for none (WorkflowDelay) */
+    public function getDelayMinutes(): int
+    {
+        return WorkflowDelay::fromConfig($this->triggerConfig);
     }
 
     /** @param array<string, mixed> $triggerConfig */

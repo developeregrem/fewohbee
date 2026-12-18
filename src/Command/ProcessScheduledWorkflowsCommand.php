@@ -11,6 +11,8 @@ use App\Workflow\Trigger\MonthlyScheduleTrigger;
 use App\Workflow\Trigger\ScheduleWindow;
 use App\Workflow\Trigger\WorkflowTriggerRegistry;
 use App\Workflow\WorkflowEngine;
+use App\Workflow\WorkflowLogService;
+use App\Workflow\WorkflowPendingRunService;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -23,10 +25,11 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[AsCommand(
     name: 'workflow:process-scheduled',
-    description: 'Process all active time-based workflows (run via cron every 15 minutes).',
+    description: 'Process all active time-based workflows and the delayed runs that are due (run via cron every 15 minutes).',
 )]
 class ProcessScheduledWorkflowsCommand extends Command
 {
@@ -39,6 +42,9 @@ class ProcessScheduledWorkflowsCommand extends Command
         private readonly EntityManagerInterface $em,
         private readonly LoggerInterface $logger,
         private readonly RequestStack $requestStack,
+        private readonly WorkflowPendingRunService $pendingRuns,
+        private readonly WorkflowLogService $logService,
+        private readonly TranslatorInterface $translator,
     ) {
         parent::__construct();
     }
@@ -59,6 +65,8 @@ class ProcessScheduledWorkflowsCommand extends Command
         $request = Request::create('/');
         $request->setSession(new Session(new MockArraySessionStorage()));
         $this->requestStack->push($request);
+
+        $this->processPendingRuns($io, $dryRun);
 
         // Collect all time-based trigger type keys
         $timeBasedTypes = array_map(
@@ -215,5 +223,50 @@ class ProcessScheduledWorkflowsCommand extends Command
         }
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Delayed runs of event-driven workflows (WorkflowDelay) that are due. Each is taken off the
+     * list before it runs, so it runs at most once, even if two passes overlap or the action
+     * fails.
+     */
+    private function processPendingRuns(SymfonyStyle $io, bool $dryRun): void
+    {
+        $executed = 0;
+        $due = $this->pendingRuns->due(new \DateTimeImmutable());
+        foreach ($due as $run) {
+            $workflow = $run->getWorkflow();
+            if ($dryRun) {
+                $io->writeln(sprintf(
+                    '[dry-run] Delayed workflow "%s" would process %s#%d',
+                    $workflow->getName(),
+                    $run->getEntityClass(),
+                    $run->getEntityId(),
+                ));
+                continue;
+            }
+
+            $entity = $this->pendingRuns->entityOf($run);
+            $context = $this->pendingRuns->contextOf($run);
+            if (!$this->pendingRuns->claim($run)) {
+                continue;
+            }
+            if (null === $entity) {
+                continue;
+            }
+            if (!$workflow->isEnabled()) {
+                $this->logService->logSkipped($workflow, $entity, $this->translator->trans('workflow.log.delayed_disabled'));
+                continue;
+            }
+
+            // A failure of the action is logged by the engine, like for an event
+            if ($this->pendingRuns->runAs($run, fn (): bool => $this->engine->processPendingRun($workflow, $entity, $context))) {
+                ++$executed;
+            }
+        }
+
+        if (!$dryRun && [] !== $due) {
+            $io->writeln(sprintf('%d delayed action(s) executed (%d due).', $executed, count($due)));
+        }
     }
 }

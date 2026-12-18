@@ -152,6 +152,17 @@ workflow:
     run_on_days.mon_sat: "Montag bis Samstag"
     run_at_hour: "Frühestens ab Uhrzeit"
     run_at_hour_help: "Die Ausführung startet beim ersten Durchlauf ab dieser Uhrzeit. 00:00 bedeutet: so früh wie möglich."
+    delay: "Verzögerung"
+    delay_help: "Die Aktion läuft nach dieser Zeit beim nächsten Durchlauf der zeitgesteuerten Automatisierungen (alle 15 Minuten). Die Bedingungen werden erst dann geprüft – ist die Buchung inzwischen z. B. storniert, entfällt die Aktion."
+    delay_after: "nach %delay%"
+    delay.0: "Keine – sofort ausführen"
+    delay.15: "15 Minuten"
+    delay.30: "30 Minuten"
+    delay.60: "1 Stunde"
+    delay.120: "2 Stunden"
+    delay.360: "6 Stunden"
+    delay.720: "12 Stunden"
+    delay.1440: "24 Stunden"
 
   # Condition labels
   condition:
@@ -208,6 +219,14 @@ workflow:
     status_success: "Erfolg"
     status_skipped: "Übersprungen"
     status_error: "Fehler"
+    status_pending: "Geplant"
+    actions: "Aktionen"
+    pending_from: "ab %date%"
+    pending_message: "Wartet auf die eingestellte Verzögerung"
+    pending_message_by: "Wartet auf die eingestellte Verzögerung, ausgelöst von %user%"
+    pending_cancel: "Geplante Ausführung verwerfen"
+    pending_cancel_ask: "Geplante Ausführung verwerfen?"
+    pending_cancel_hint: "Die Aktion wird für diesen Datensatz dann nicht ausgeführt."
 
   system:
     confirm_online_booking:
@@ -250,6 +269,8 @@ workflow:
 
   log:
     condition_not_met: "Bedingung nicht erfüllt"
+    delayed_cancelled: "Geplante Ausführung von %user% verworfen"
+    delayed_disabled: "Übersprungen: Die Automatisierung war deaktiviert, als die Verzögerung abgelaufen war"
     skipped_no_template: "Übersprungen: keine Vorlage konfiguriert"
     skipped_template_not_found: "Übersprungen: Vorlage #%id% nicht gefunden"
     skipped_template_incompatible: "Übersprungen: Vorlagentyp \"%type%\" ist nicht kompatibel (erwartet: \"%expected%\")"

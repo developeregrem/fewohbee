@@ -8,6 +8,7 @@ use App\Entity\ReservationOrigin;
 use App\Entity\ReservationStatus;
 use App\Entity\Template;
 use App\Entity\Workflow;
+use App\Entity\WorkflowPendingRun;
 use App\Repository\AccountingAccountRepository;
 use App\Repository\TaxRateRepository;
 use App\Repository\WorkflowLogRepository;
@@ -20,6 +21,8 @@ use App\Workflow\Attachment\WorkflowAttachmentResolver;
 use App\Workflow\Condition\WorkflowConditionRegistry;
 use App\Workflow\Trigger\WorkflowTriggerGroup;
 use App\Workflow\Trigger\WorkflowTriggerRegistry;
+use App\Workflow\WorkflowDelay;
+use App\Workflow\WorkflowPendingRunService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -115,7 +118,7 @@ class WorkflowController extends AbstractController
     }
 
     #[Route('/{id}/logs', name: 'settings.workflows.logs', methods: ['GET'])]
-    public function logs(Request $request, Workflow $workflow, WorkflowLogRepository $logRepository): Response
+    public function logs(Request $request, Workflow $workflow, WorkflowLogRepository $logRepository, WorkflowPendingRunService $pendingRuns): Response
     {
         $perPage = 25;
         $page = max(1, (int) $request->query->get('page', 1));
@@ -125,10 +128,24 @@ class WorkflowController extends AbstractController
 
         return $this->render('Settings/Workflow/_log_table.html.twig', [
             'logs' => $logRepository->findRecentByWorkflow($workflow->getId(), $page, $perPage),
+            // Runs still waiting for their delay, above the log on its first page
+            'pendingRuns' => 1 === $page ? $pendingRuns->pendingOf($workflow) : [],
             'workflow' => $workflow,
             'page' => $page,
             'pages' => $pages,
         ]);
+    }
+
+    /** A delayed run is dropped before it is due; the log notes who did it. */
+    #[Route('/pending/{id}', name: 'settings.workflows.pending.cancel', methods: ['DELETE'])]
+    public function cancelPendingRun(Request $request, WorkflowPendingRun $run, WorkflowPendingRunService $pendingRuns): Response
+    {
+        if (!$this->isCsrfTokenValid('delete'.'workflow-pending-'.$run->getId(), (string) $request->request->get('_token'))) {
+            return new Response('', Response::HTTP_FORBIDDEN);
+        }
+        $pendingRuns->cancel($run);
+
+        return new Response('', Response::HTTP_NO_CONTENT);
     }
 
     #[Route('/preview', name: 'settings.workflows.preview', methods: ['POST'])]
@@ -210,7 +227,11 @@ class WorkflowController extends AbstractController
         return new JsonResponse([
             'conditions' => $conditions,
             'actions' => $actions,
-            'triggerConfigSchema' => $this->enrichAndTranslateSchema($trigger->getConfigSchema(), $entityClass ?? ''),
+            // An event-driven trigger can wait before its workflow runs (WorkflowDelay)
+            'triggerConfigSchema' => $this->enrichAndTranslateSchema(
+                $trigger->isEventDriven() ? [...$trigger->getConfigSchema(), ...WorkflowDelay::configSchema()] : $trigger->getConfigSchema(),
+                $entityClass ?? '',
+            ),
         ]);
     }
 
