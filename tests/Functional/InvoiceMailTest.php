@@ -18,6 +18,7 @@ use App\Entity\Template;
 use App\Entity\TemplateType;
 use App\Entity\User;
 use App\Entity\Workflow;
+use App\Service\TemplatesService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -39,6 +40,8 @@ final class InvoiceMailTest extends WebTestCase
     private array $templateIds = [];
     /** @var list<int> */
     private array $workflowIds = [];
+    /** @var list<int> */
+    private array $variantIds = [];
 
     public function testFromTheConversationsEveryInvoiceThatIsNotCancelledIsAttached(): void
     {
@@ -98,6 +101,35 @@ final class InvoiceMailTest extends WebTestCase
             self::assertCount(1, $mails);
             self::assertCount(1, $mails[0]->getChildren());
         }
+    }
+
+    public function testTheMailAndTheInvoiceComeInTheBookersLanguage(): void
+    {
+        $client = $this->authenticatedClient();
+        $mail = $this->createVariant($this->createDefaultInvoiceMail(), 'en')
+            ->setSubject('Invoice [[ invoice.number ]]')
+            ->setText('<p>Your invoice [[ invoice.number ]]</p>');
+        $this->em()->flush();
+        $pdfType = $this->em()->getRepository(TemplateType::class)->findOneBy(['name' => 'TEMPLATE_INVOICE_PDF']);
+        $defaultPdf = $this->em()->getRepository(Template::class)->findOneBy(['templateType' => $pdfType, 'isDefault' => true, 'baseTemplate' => null])
+            ?? throw new \RuntimeException('The sample data has no default invoice layout.');
+        $pdf = $this->createVariant($defaultPdf, 'en');
+        $booker = $this->createBooker('guest-'.bin2hex(random_bytes(4)).'@example.com');
+        $booker->setLocale('en');
+        $this->em()->flush();
+        $reservation = $this->createReservation($booker);
+        $invoice = $this->createInvoice([$reservation], '2026-06-01', self::OPEN, null);
+
+        $crawler = $client->request('GET', sprintf('/invoices/get/%d/', $invoice->getId()));
+        $crawler = $this->open($client, $crawler->filter('#invoice-send-mail'));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame((string) $mail->getId(), $crawler->filter('#template-form input[name="templateId"]')->attr('value'));
+        self::assertSame('Invoice '.$invoice->getNumber(), $crawler->filter('#template-subject')->attr('value'));
+        self::assertStringContainsString('Your invoice '.$invoice->getNumber(), $crawler->filter('#editor1')->text());
+        $files = $this->filesFor($reservation);
+        self::assertCount(1, $files);
+        self::assertSame($pdf->getId(), $files[0]->getTemplate()?->getId(), 'The invoice is rendered with the English layout.');
     }
 
     public function testWithoutADefaultInvoiceMailOrAnInvoiceToSendThereIsNoButton(): void
@@ -241,6 +273,10 @@ final class InvoiceMailTest extends WebTestCase
                 foreach ($this->templateIds as $id) {
                     $em->getConnection()->executeStatement('UPDATE templates SET is_default = 0, hidden = 1 WHERE id = ?', [$id]);
                 }
+                // Taken off the template they translate, so that no other guest gets them
+                foreach ($this->variantIds as $id) {
+                    $em->getConnection()->executeStatement('UPDATE templates SET base_template_id = NULL, is_default = 0, hidden = 1 WHERE id = ?', [$id]);
+                }
                 foreach ($this->workflowIds as $id) {
                     $em->getConnection()->executeStatement('DELETE FROM workflow_logs WHERE workflow_id = ?', [$id]);
                     $em->getConnection()->executeStatement('DELETE FROM workflows WHERE id = ?', [$id]);
@@ -297,6 +333,15 @@ final class InvoiceMailTest extends WebTestCase
         $this->templateIds[] = (int) $template->getId();
 
         return $template;
+    }
+
+    /** A language variant as the template editor makes it: a copy of the text and the PDF layout */
+    private function createVariant(Template $base, string $locale): Template
+    {
+        $variant = self::getContainer()->get(TemplatesService::class)->createVariant($base, $locale, $base->getName().' '.$locale);
+        $this->variantIds[] = (int) $variant->getId();
+
+        return $variant;
     }
 
     /** @param list<Reservation> $reservations */
