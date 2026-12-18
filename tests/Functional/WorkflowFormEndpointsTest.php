@@ -71,6 +71,18 @@ final class WorkflowFormEndpointsTest extends WebTestCase
         );
     }
 
+    public function testReservationAndInvoiceTriggersOfferTheKindOfRoom(): void
+    {
+        foreach (['reservation.created' => 'reservation.room_kind_is', 'invoice.sent' => 'invoice.room_kind_is'] as $trigger => $type) {
+            $condition = $this->findCondition($this->fetchOptions($trigger)['conditions'] ?? [], $type);
+
+            $fields = array_column($condition['configSchema'], null, 'key');
+            self::assertSame(['accommodation', 'event_space'], array_column($fields['kind']['options'], 'value'));
+            self::assertSame(['Unterkunft', 'Veranstaltungsraum'], array_column($fields['kind']['options'], 'label'),
+                'The kinds are named as in the room categories.');
+        }
+    }
+
     public function testInvoiceEmailActionOffersInvoicePdfTemplates(): void
     {
         $actions = $this->fetchOptions('invoice.days_after_date')['actions'] ?? [];
