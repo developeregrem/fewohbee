@@ -24,6 +24,7 @@ import { templateAutocomplete } from '../js/template-autocomplete.js';
 import { enablePopovers } from '../js/utils.js';
 import { editLink } from '../js/editor-link.js';
 import { send } from '../js/http.js';
+import { unwrapCellParagraphs } from '../js/template-cells.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -2058,7 +2059,7 @@ export default class extends Controller {
     }
 
     restoreContentFromVisual(content) {
-        const decoded = this.decodeStyleBlocksFromVisual(this.decodeTemplateCommentsFromVisual(content));
+        const decoded = this.decodeStyleBlocksFromVisual(this.decodeTemplateCommentsFromVisual(unwrapCellParagraphs(content)));
         return this.normalizeTemplateControlAttributeEntities(decoded);
     }
 
