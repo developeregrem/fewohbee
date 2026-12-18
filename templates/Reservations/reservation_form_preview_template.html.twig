@@ -1,8 +1,8 @@
 {# An e-mail or a PDF written from a template (correspondence controller): sent or saved, the
-   dialog shows the documents of the first reservation picked; a PDF written as attachment shows
-   the e-mail again (draftUrl) #}
+   dialog shows the documents of the first reservation picked, or the invoice an invoice mail was
+   opened from (detailsUrl); a PDF written as attachment shows the e-mail again (draftUrl) #}
 <div data-controller="correspondence"
-     data-correspondence-details-url-value="{{ path('reservations.get.reservation', {'id': attribute(reservations, 0).id, 'tab': 'correspondence'}) }}"
+     data-correspondence-details-url-value="{{ detailsUrl|default(path('reservations.get.reservation', {'id': attribute(reservations, 0).id, 'tab': 'correspondence'})) }}"
      data-correspondence-draft-url-value="{{ path('reservations.select.template.preview', {'id': '0'}) }}"
      data-correspondence-draft-title-value="{{ 'templates.edit'|trans }}">
 <div class="modal-body">
@@ -16,7 +16,7 @@
         </div>
         <div class="row">
             <div class="col">
-                {% if template.templateType.name == 'TEMPLATE_RESERVATION_EMAIL' %}
+                {% if template.templateType.name in ['TEMPLATE_RESERVATION_EMAIL', 'TEMPLATE_INVOICE_EMAIL'] %}
                     {% include 'Reservations/reservation_form_preview_template_email.html.twig' %}
                 {% elseif template.templateType.name == 'TEMPLATE_FILE_PDF'
                     or template.templateType.name == 'TEMPLATE_RESERVATION_PDF'
@@ -35,7 +35,7 @@
        data-title="{{ 'templates.select.template'|trans }}">&larr; {{ 'button.back'|trans }}</a>
     <button type="button" class="btn btn-secondary d-none d-lg-inline-block" data-bs-dismiss="modal">{{ 'button.cancel'|trans }}</button>
     <button type="submit" form="template-form" class="btn btn-primary">
-        {{ (template.templateType.name == 'TEMPLATE_RESERVATION_EMAIL' ? 'templates.send' : 'button.save')|trans }}
+        {{ (template.templateType.name in ['TEMPLATE_RESERVATION_EMAIL', 'TEMPLATE_INVOICE_EMAIL'] ? 'templates.send' : 'button.save')|trans }}
     </button>
 </div>
 </div>

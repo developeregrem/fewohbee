@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Workflow\Attachment;
 
+use App\Entity\Invoice;
 use App\Entity\MailAttachment;
 
 /**
@@ -29,6 +30,23 @@ final readonly class ResolvedAttachmentSet
     public function mailAttachments(): array
     {
         return array_map(static fn (ResolvedAttachment $a): MailAttachment => $a->mailAttachment, $this->attachments);
+    }
+
+    /**
+     * The invoices among the attachments, so that sending them can raise InvoiceSentEvent.
+     *
+     * @return list<Invoice>
+     */
+    public function invoices(): array
+    {
+        $invoices = [];
+        foreach ($this->attachments as $attachment) {
+            if (null !== $attachment->invoice) {
+                $invoices[spl_object_id($attachment->invoice)] = $attachment->invoice;
+            }
+        }
+
+        return array_values($invoices);
     }
 
     public function count(): int

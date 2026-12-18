@@ -11,6 +11,7 @@ import {
     updatePDFExportLinks,
     enableDeletePopover,
     enablePopovers,
+    setModalTitle,
 } from '../js/utils.js';
 import { openDialog } from '../js/dialog.js';
 
@@ -100,6 +101,19 @@ export default class extends Controller {
                 }
             }
         });
+    }
+
+    /**
+     * The invoice in the mail editor of its reservations, written from the default invoice mail
+     * (data-url, data-token); a change still being saved goes into the attached PDF.
+     */
+    async sendMailAction(event) {
+        event.preventDefault();
+        const { url, token, title } = event.currentTarget.dataset;
+        if (!url) return;
+        await this.invoiceMetaSaved();
+        setModalTitle(title || '');
+        httpRequest({ url, method: 'POST', data: { _token: token }, target: this.modalContent });
     }
 
     showInvoiceAction(event) {

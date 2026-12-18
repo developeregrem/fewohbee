@@ -298,6 +298,17 @@
 <div class="modal-footer">
     <button type="button" class="btn btn-secondary me-auto" id="invoiceEditButton"
             data-action="click->invoices#toggleInvoiceEditFieldsAction">{{ 'button.edit'|trans }}</button>
+    {# The invoice in the mail editor, written from the default invoice mail; once sent, the dialog
+       shows the invoice again. On phones only its icon, so that the footer stays one row. #}
+    {% if invoiceMailEnabled|default(false) %}
+        <button type="button" class="btn btn-secondary" id="invoice-send-mail"
+                title="{{ 'invoice.mail.send'|trans }}"
+                data-action="invoices#sendMailAction"
+                data-url="{{ path('reservations.invoice_mail.open_from_invoice', {'id': invoice.id}) }}"
+                data-token="{{ csrf_token('invoice-mail-' ~ invoice.id) }}"
+                data-title="{{ 'invoice.mail.send'|trans }}">
+            <i class="fas fa-paper-plane"></i><span class="d-none d-sm-inline ms-1">{{ 'templates.send'|trans }}</span></button>
+    {% endif %}
     <a href="{{ path('invoices.export.pdf', {'id': invoice.id, 'template': templateId }) }}" class="btn btn-secondary export-link" target="_blank"
        title="{{ readiness is defined and readiness and readiness.ready ? 'button.export.einvoicepdf'|trans : 'button.export.pdf'|trans }}">
         <i class="fas fa-file-pdf"></i></a>

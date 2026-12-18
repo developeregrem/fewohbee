@@ -131,6 +131,7 @@ workflow:
     reservation_created: "New reservation created (manually)"
     invoice_created: "New invoice created"
     invoice_status_changed: "Invoice status changed"
+    invoice_sent: "Invoice sent by email"
     reservation_status_changed: "Reservation status changed"
     reservation_confirmation_sent: "Booking confirmation sent"
     reservation_days_before_start: "X days before arrival date"

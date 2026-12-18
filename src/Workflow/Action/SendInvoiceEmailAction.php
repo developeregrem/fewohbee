@@ -9,6 +9,7 @@ use App\Entity\Invoice;
 use App\Entity\MailAttachment;
 use App\Entity\MailCorrespondence;
 use App\Entity\Template;
+use App\Event\InvoiceSentEvent;
 use App\Service\EInvoice\EInvoiceExportService;
 use App\Service\EInvoice\EInvoiceReadinessService;
 use App\Service\InvoiceService;
@@ -17,6 +18,7 @@ use App\Service\TemplatesService;
 use App\Workflow\Attachment\WorkflowAttachmentResolver;
 use App\Workflow\WorkflowSkippedException;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -47,6 +49,7 @@ class SendInvoiceEmailAction implements WorkflowActionInterface
         private readonly WorkflowAttachmentResolver $attachmentResolver,
         private readonly EntityManagerInterface $em,
         private readonly TranslatorInterface $translator,
+        private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -236,6 +239,15 @@ class SendInvoiceEmailAction implements WorkflowActionInterface
             $this->em->persist($mail);
         }
         $this->em->flush();
+
+        // The extra attachments may carry the invoice again, or another one.
+        $sent = [spl_object_id($entity) => $entity];
+        foreach ($extraAttachments->invoices() as $invoice) {
+            $sent[spl_object_id($invoice)] = $invoice;
+        }
+        foreach ($sent as $invoice) {
+            $this->eventDispatcher->dispatch(new InvoiceSentEvent($invoice));
+        }
 
         $logKey = $fallbackUsed ? 'workflow.log.invoice_email_sent_fallback' : 'workflow.log.invoice_email_sent';
 

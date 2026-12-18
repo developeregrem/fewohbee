@@ -13,6 +13,16 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class WorkflowEngine
 {
+    /**
+     * The workflows running for an entity right now, keyed by workflow and entity. An action can
+     * raise the event of its own trigger again (a workflow on "invoice sent" that sends the
+     * invoice); it is logged only once the action is done, so without this it would start
+     * itself over and over.
+     *
+     * @var array<string, true>
+     */
+    private array $running = [];
+
     public function __construct(
         private readonly WorkflowRepository $workflowRepository,
         private readonly WorkflowConditionRegistry $conditionRegistry,
@@ -41,7 +51,16 @@ class WorkflowEngine
                 }
             }
 
-            $this->executeWorkflow($workflow, $entity, $context, logConditionSkip: true);
+            $key = spl_object_id($workflow).':'.spl_object_id($entity);
+            if (isset($this->running[$key])) {
+                continue;
+            }
+            $this->running[$key] = true;
+            try {
+                $this->executeWorkflow($workflow, $entity, $context, logConditionSkip: true);
+            } finally {
+                unset($this->running[$key]);
+            }
         }
     }
 

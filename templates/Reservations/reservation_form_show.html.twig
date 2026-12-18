@@ -1,6 +1,18 @@
 {% import 'Reservations/_macros.html.twig' as reservationMacros %}
 {# reservation-dialog: the reservation and its guests and prices; the documents tab has its own
    controller (correspondence), invoices open through remote-dialog #}
+{# The booking confirmation, in the footer and among the shortcuts of the documents tab: the
+   attributes of its button, null when it is not offered #}
+{% set confirmationButton = null %}
+{% if confirmationEnabled|default(false) and is_granted('ROLE_RESERVATIONS') %}
+    {% set confirmationEmails = attribute(reservations, 0).booker ? attribute(reservations, 0).booker.emails : [] %}
+    {% set confirmationButton = {
+        'data-action': 'reservation-dialog#sendConfirmation',
+        'data-url': path('reservations.confirmation.open', {'id': attribute(reservations, 0).id}),
+        'data-token': csrf_token('reservation-confirmation-' ~ attribute(reservations, 0).id),
+        'data-title': (confirmationSendsImmediately|default(false) ? 'reservation.details' : 'reservation.confirmation.title')|trans,
+    } %}
+{% endif %}
 <div data-controller="reservation-dialog"
      {{ reservationMacros.dialog_values(attribute(reservations, 0).id, true) }}>
     <div class="modal-body">
@@ -56,14 +68,7 @@
            right away when the settings say so; the answer is then this dialog again. With several
            addresses the booker's address is picked first, as for the check-in invitation. Without a
            booker (e.g. imported from a portal calendar) there is nobody to confirm to, as for invoices. #}
-        {% if confirmationEnabled|default(false) and is_granted('ROLE_RESERVATIONS') %}
-            {% set confirmationEmails = reservation.booker ? reservation.booker.emails : [] %}
-            {% set confirmationButton = {
-                'data-action': 'reservation-dialog#sendConfirmation',
-                'data-url': path('reservations.confirmation.open', {'id': reservation.id}),
-                'data-token': csrf_token('reservation-confirmation-' ~ reservation.id),
-                'data-title': (confirmationSendsImmediately|default(false) ? 'reservation.details' : 'reservation.confirmation.title')|trans,
-            } %}
+        {% if confirmationButton %}
             {% if confirmationEmails|length > 1 %}
                 <div class="dropup me-3">
                     <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">

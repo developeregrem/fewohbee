@@ -92,6 +92,31 @@ final class WorkflowEngineTest extends TestCase
         $engine->processEvent('reservation.created', $entity);
     }
 
+    public function testAnActionRaisingItsOwnEventDoesNotStartItsWorkflowAgain(): void
+    {
+        $entity = $this->createStub(Reservation::class);
+        $workflow = $this->makeWorkflow(triggerType: 'invoice.sent');
+        $engine = null;
+        $runs = 0;
+
+        // Like a workflow on "invoice sent" whose action sends the invoice once more
+        $action = $this->createStub(WorkflowActionInterface::class);
+        $action->method('execute')->willReturnCallback(function () use (&$engine, &$runs, $entity): string {
+            ++$runs;
+            self::assertInstanceOf(WorkflowEngine::class, $engine);
+            $engine->processEvent('invoice.sent', $entity);
+
+            return 'sent';
+        });
+
+        $engine = $this->makeEngine([$workflow], $action);
+        $engine->processEvent('invoice.sent', $entity);
+        // Once it is done, the next event may run it again (the log decides about duplicates)
+        $engine->processEvent('invoice.sent', $entity);
+
+        self::assertSame(2, $runs);
+    }
+
     public function testProcessEventSkipsWhenConditionNotMet(): void
     {
         $entity = $this->createStub(Reservation::class);

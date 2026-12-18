@@ -27,6 +27,7 @@ invoice.customer.payment.hint: Only needed for card payment or SEPA direct debit
 invoice.date: Invoice Date
 invoice.date2: Date
 invoice.delete.ask: Delete this invoice?
+invoice.mail.send: 'Send invoice'
 invoice.description: Invoice Management
 invoice.details: Invoice Details
 invoice.enddate: To

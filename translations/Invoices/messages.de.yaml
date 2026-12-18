@@ -27,6 +27,7 @@ invoice.customer.payment.hint: 'Nur nötig bei Kartenzahlung oder SEPA-Lastschri
 invoice.date: Rechnungsdatum
 invoice.date2: Datum
 invoice.delete.ask: 'Diese Rechnung unwiderruflich löschen?'
+invoice.mail.send: 'Rechnung senden'
 invoice.description: Rechnungsverwaltung
 invoice.details: Rechnungsdetails
 invoice.enddate: Bis

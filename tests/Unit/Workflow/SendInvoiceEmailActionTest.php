@@ -7,10 +7,12 @@ namespace App\Tests\Unit\Workflow;
 use App\Entity\FileCorrespondence;
 use App\Entity\Invoice;
 use App\Entity\InvoiceSettingsData;
+use App\Entity\MailAttachment;
 use App\Entity\MailCorrespondence;
 use App\Entity\Reservation;
 use App\Entity\Template;
 use App\Entity\TemplateType;
+use App\Event\InvoiceSentEvent;
 use App\Service\EInvoice\EInvoiceExportService;
 use App\Service\EInvoice\EInvoiceReadiness;
 use App\Service\EInvoice\EInvoiceReadinessService;
@@ -22,6 +24,7 @@ use App\Repository\TemplateRepository;
 use App\Service\MailService;
 use App\Service\TemplatesService;
 use App\Workflow\Action\SendInvoiceEmailAction;
+use App\Workflow\Attachment\ResolvedAttachment;
 use App\Workflow\Attachment\ResolvedAttachmentSet;
 use App\Workflow\Attachment\WorkflowAttachmentResolver;
 use App\Workflow\WorkflowSkippedException;
@@ -29,6 +32,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class SendInvoiceEmailActionTest extends TestCase
@@ -50,6 +54,9 @@ final class SendInvoiceEmailActionTest extends TestCase
     private Template $emailTemplate;
     private Template $pdfTemplate;
     private TemplateRepository $repository;
+    private EventDispatcher $eventDispatcher;
+    /** @var list<InvoiceSentEvent> */
+    private array $sentInvoices = [];
 
     // Replaces the default stubs with mocks for tests that verify expectations.
     /** @phpstan-assert MailService&MockObject $this->mailService */
@@ -67,6 +74,10 @@ final class SendInvoiceEmailActionTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->eventDispatcher = new EventDispatcher();
+        $this->eventDispatcher->addListener(InvoiceSentEvent::class, function (InvoiceSentEvent $event): void {
+            $this->sentInvoices[] = $event;
+        });
         $this->templatesService = $this->createStub(TemplatesService::class);
         $this->mailService = $this->createStub(MailService::class);
         $this->invoiceService = $this->createStub(InvoiceService::class);
@@ -128,6 +139,7 @@ final class SendInvoiceEmailActionTest extends TestCase
             $this->attachmentResolver,
             $this->em,
             $this->translator,
+            $this->eventDispatcher,
         );
     }
 
@@ -287,5 +299,46 @@ final class SendInvoiceEmailActionTest extends TestCase
 
         self::assertCount(1, $files);
         self::assertCount(1, $mails);
+    }
+
+    public function testTheInvoiceAndInvoicesAttachedBesideItAreAnnouncedAsSentOnce(): void
+    {
+        $this->readinessService->method('check')->willReturn($this->readiness(false));
+        $invoice = $this->buildInvoice();
+        $other = $this->buildInvoice();
+        $this->attachmentResolver = $this->createStub(WorkflowAttachmentResolver::class);
+        $this->attachmentResolver->method('resolve')->willReturn(new ResolvedAttachmentSet([
+            $this->invoiceAttachment($invoice),
+            $this->invoiceAttachment($other),
+        ]));
+
+        $this->buildAction()->execute($this->baseConfig(), $invoice, []);
+
+        self::assertSame([$invoice, $other], array_map(static fn (InvoiceSentEvent $event): Invoice => $event->invoice, $this->sentInvoices));
+    }
+
+    public function testASkippedMailAnnouncesNothing(): void
+    {
+        $invoice = $this->buildInvoice();
+        $invoice->setEmail(null);
+
+        try {
+            $this->buildAction()->execute($this->baseConfig(), $invoice, []);
+            self::fail('The mail without recipient must be skipped.');
+        } catch (WorkflowSkippedException) {
+        }
+
+        self::assertSame([], $this->sentInvoices);
+    }
+
+    private function invoiceAttachment(Invoice $invoice): ResolvedAttachment
+    {
+        return new ResolvedAttachment(
+            new MailAttachment('PDF_BYTES', 'R-1.pdf', 'application/pdf'),
+            'R-1',
+            $this->pdfTemplate,
+            '<html>invoice</html>',
+            invoice: $invoice,
+        );
     }
 }

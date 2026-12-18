@@ -132,6 +132,7 @@ workflow:
     reservation_created: "Neue Reservierung angelegt (manuell)"
     invoice_created: "Neue Rechnung erstellt"
     invoice_status_changed: "Rechnungsstatus geändert"
+    invoice_sent: "Rechnung per E-Mail verschickt"
     reservation_status_changed: "Reservierungsstatus geändert"
     reservation_confirmation_sent: "Buchungsbestätigung verschickt"
     reservation_days_before_start: "X Tage vor dem Anreisedatum"
