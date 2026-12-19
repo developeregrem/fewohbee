@@ -117,11 +117,14 @@ accounting:
         remark: Bemerkung
       invoice_number_placeholder: Rechnungs-Nr.
       duplicate:
-        help: Bereits in einem früheren Import übernommen.
+        help: Bereits in einem früheren Import gebucht.
       duplicate_forced:
         help: Diese Duplikat-Zeile wurde bewusst zur erneuten Übernahme markiert.
       ignored:
         help: Vom Import ausgeschlossen.
+      previously_ignored:
+        badge: Zuletzt ignoriert
+        help: Diese Zeile hast du bei einem früheren Import ignoriert. Du kannst sie jetzt buchen oder erneut ignorieren.
       ready:
         help: Bereit zur Buchung.
       pending:

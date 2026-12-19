@@ -289,6 +289,13 @@
                                     <i class="fas fa-code-branch"></i> {{ line.splits|length }}
                                 </span>
                             {% endif %}
+                            {% if line.wasIgnoredBefore|default(false) and not line.isIgnored %}
+                                <span class="badge text-secondary-emphasis bg-secondary-subtle ms-1"
+                                      data-bs-toggle="tooltip"
+                                      title="{{ 'accounting.bank_import.preview.previously_ignored.help'|trans }}">
+                                    <i class="fas fa-eye-slash"></i> {{ 'accounting.bank_import.preview.previously_ignored.badge'|trans }}
+                                </span>
+                            {% endif %}
                         </td>
 
                         <td class="small text-nowrap">{{ line.bookDate|date('d.m.Y') }}</td>

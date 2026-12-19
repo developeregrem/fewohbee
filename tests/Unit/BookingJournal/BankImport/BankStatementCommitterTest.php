@@ -436,6 +436,46 @@ final class BankStatementCommitterTest extends TestCase
         self::assertSame($manualEntry, $fingerprint->getBookingEntry());
     }
 
+    public function testPreviouslyIgnoredLineReusesItsFingerprintWhenBookedAgain(): void
+    {
+        $bankAccount = $this->makeAccount(1200, '1200', 'Bank');
+        $expense = $this->makeAccount(6000, '6000', 'Aufwand');
+        // A fingerprint left over from an earlier import where the line was only
+        // ignored: it exists for the hash but has no booking entry yet.
+        $ignoredFingerprint = new BankImportFingerprint($bankAccount, str_repeat('a', 64));
+        self::assertNull($ignoredFingerprint->getBookingEntry());
+        $manualEntry = new BookingEntry();
+        // Re-offered as a normal, non-duplicate line that the user now books.
+        $state = $this->createState([
+            'amount' => '-50.00',
+            'valueDate' => '2026-04-25',
+            'status' => ImportState::LINE_STATUS_READY,
+            'isDuplicate' => false,
+            'wasIgnoredBefore' => true,
+            'userDebitAccountId' => 6000,
+            'userCreditAccountId' => 1200,
+        ]);
+
+        $journal = $this->createMock(BookingJournalService::class);
+        $journal->method('recalculateDocumentNumbersForYears');
+        $journal->method('createEntryFromStatement')->willReturn($manualEntry);
+
+        $committer = $this->createCommitter(
+            journal: $journal,
+            entryRepo: $this->entryRepo([]),
+            invoiceRepo: $this->invoiceRepo(null),
+            accountRepo: $this->accountRepo([$bankAccount, $expense]),
+            fingerprintRepo: $this->fingerprintRepo($ignoredFingerprint),
+        );
+
+        $result = $committer->commit($state, $bankAccount);
+
+        self::assertSame(1, $result['committed']);
+        // The existing fingerprint is upgraded in place rather than a second row
+        // being inserted for the same (account, hash).
+        self::assertSame($manualEntry, $ignoredFingerprint->getBookingEntry());
+    }
+
     /**
      * @param list<BookingEntry> $existing
      */

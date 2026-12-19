@@ -30,7 +30,10 @@ use Symfony\Component\Uid\Uuid;
  *      the matching invoice's status changed.
  *
  * Every committed line — including ignored ones — is recorded as a
- * {@see BankImportFingerprint} so a re-import recognises it as a duplicate.
+ * {@see BankImportFingerprint}. A fingerprint linked to a booking entry marks
+ * the line as booked (a re-import blocks it to avoid a double booking); a
+ * fingerprint without one marks it as ignored (a re-import only flags it). A
+ * line that was ignored before and is now booked reuses its fingerprint.
  *
  * The whole flow runs in a single DB transaction, which also deletes the
  * draft; a {@see BankStatementImport} audit row remains.
@@ -85,11 +88,13 @@ final class BankStatementCommitter
                     continue;
                 }
 
+                // Reuse an existing fingerprint for this hash when there is one:
+                // a forced duplicate, or a line that was ignored before and is
+                // now booked. The unique (account, hash) constraint allows only
+                // one, so we must upgrade it in place rather than insert a second.
                 $hash = (string) ($line['fingerprint'] ?? '');
-                $fingerprint = $isForcedDuplicate
-                    ? $this->fingerprintRepo->findByHash($bankAccount, $hash)
-                    : null;
-                $fingerprint ??= new BankImportFingerprint($bankAccount, $hash);
+                $fingerprint = $this->fingerprintRepo->findByHash($bankAccount, $hash)
+                    ?? new BankImportFingerprint($bankAccount, $hash);
                 $fingerprint->setStatementImport($audit);
 
                 if (true === ($line['isIgnored'] ?? false)) {

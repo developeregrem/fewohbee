@@ -117,11 +117,14 @@ accounting:
         remark: Remark
       invoice_number_placeholder: Invoice no.
       duplicate:
-        help: Already committed in a previous import.
+        help: Already booked in a previous import.
       duplicate_forced:
         help: This duplicate line has been deliberately marked for re-import.
       ignored:
         help: Excluded from import.
+      previously_ignored:
+        badge: Previously ignored
+        help: You ignored this line in an earlier import. You can book it now or ignore it again.
       ready:
         help: Ready to book.
       pending:

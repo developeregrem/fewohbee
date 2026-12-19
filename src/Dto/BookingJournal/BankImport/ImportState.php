@@ -180,6 +180,7 @@ final class ImportState
                 'status'           => self::LINE_STATUS_PENDING,
                 'isIgnored'        => false,
                 'isDuplicate'      => false,
+                'wasIgnoredBefore' => false,
                 'forceImportDuplicate' => false,
                 'userDebitAccountId'  => null,
                 'userCreditAccountId' => null,

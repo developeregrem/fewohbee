@@ -9,9 +9,12 @@ use App\Entity\AccountingAccount;
 use App\Repository\BankImportFingerprintRepository;
 
 /**
- * Marks lines that have already been committed in a previous import so the user
- * can ignore them at a glance. Compares each line's fingerprint against the
- * fingerprints stored for the same bank account.
+ * Flags lines seen in a previous import, by what happened to them then:
+ *  - a line that was actually booked becomes a hard duplicate (readonly) so it
+ *    cannot be posted twice;
+ *  - a line that was only ignored carries no double-booking risk, so it is
+ *    re-offered as a normal line and merely marked "previously ignored".
+ * The two are told apart by the fingerprint's booking entry (null = ignored).
  */
 final class BankStatementDeduplicator
 {
@@ -27,12 +30,18 @@ final class BankStatementDeduplicator
         }
 
         $hashes = array_map(static fn (array $line): string => (string) $line['fingerprint'], $state->lines);
-        $existing = array_flip($this->fingerprintRepo->findExistingHashes($bankAccount, $hashes));
+        $booked = array_flip($this->fingerprintRepo->findBookedHashes($bankAccount, $hashes));
+        $ignored = array_flip($this->fingerprintRepo->findIgnoredHashes($bankAccount, $hashes));
 
         foreach ($state->lines as &$line) {
-            if (isset($existing[$line['fingerprint']])) {
+            $hash = (string) $line['fingerprint'];
+            if (isset($booked[$hash])) {
                 $line['isDuplicate'] = true;
                 $line['status'] = ImportState::LINE_STATUS_DUPLICATE;
+            } elseif (isset($ignored[$hash])) {
+                // Re-offered as a normal line; only flagged so the user sees
+                // they skipped it before. Status stays whatever the matchers set.
+                $line['wasIgnoredBefore'] = true;
             }
         }
         unset($line);
