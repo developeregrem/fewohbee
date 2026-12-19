@@ -6,13 +6,13 @@
             {# Form grid of hand-written forms (AGENTS.md §12): label left from sm, every field fills its column #}
             <div class="col-md-7">
                 <div class="row mb-3">
-                    <label for="invoice-number" class="col-sm-4 col-form-label text-sm-end">{{ 'invoice.number.short'|trans }} *</label>
+                    <label for="invoice-number" class="col-sm-4 col-form-label text-sm-end required">{{ 'invoice.number.short'|trans }}</label>
                     <div class="col-sm">
                         <input type="text" class="form-control" id="invoice-number" name="number" value="{{ invoice.number }}" required>
                     </div>
                 </div>
                 <div class="row mb-3">
-                    <label for="date" class="col-sm-4 col-form-label text-sm-end">{{ 'invoice.date2'|trans }} *</label>
+                    <label for="date" class="col-sm-4 col-form-label text-sm-end required">{{ 'invoice.date2'|trans }}</label>
                     <div class="col-sm">
                         <input type="date" class="form-control" id="date" name="date" value="{{ invoice.date|date("Y-m-d") }}" required
                                data-payment-invoice-date="" data-action="change->invoices#paymentInvoiceDateChangedAction">

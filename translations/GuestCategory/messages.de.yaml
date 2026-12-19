@@ -32,7 +32,7 @@ guest_category:
     is_counted_in_occupancy.help: "Aktivieren, wenn Gäste dieser Kategorie ein Bett des Zimmers belegen. Diese Anzahl wird von den freien Betten abgezogen. Deaktivieren z. B. für Babys im Babybett."
     min_age: "Min. Alter"
     max_age: "Max. Alter"
-    sort_order: "Sortierreihenfolge"
+    sort_order: "Sortierung"
     active: "Aktiv"
     subsidiaries: "Gültig für Niederlassung"
     subsidiaries.help: "Leer lassen = global verfügbar."
@@ -105,7 +105,7 @@ guest_category_modifier:
     value.help: "Betrag in der eingestellten Währung bei Aufschlag/Pauschalpreis, Prozentsatz bei Rabatt. Bei \"Kostenlos\" wird der Wert ignoriert."
     valid_from: "Gültig ab"
     valid_to: "Gültig bis"
-    sort_order: "Sortierreihenfolge"
+    sort_order: "Sortierung"
     active: "Aktiv"
 
   col:

@@ -41,6 +41,7 @@ class GuestCategoryType extends AbstractType
             ])
             ->add('isCountedInOccupancy', CheckboxType::class, [
                 'label' => 'guest_category.field.is_counted_in_occupancy',
+                'label_attr' => ['class' => 'checkbox-switch'],
                 'help' => 'guest_category.field.is_counted_in_occupancy.help',
                 'required' => false,
             ])
@@ -58,6 +59,7 @@ class GuestCategoryType extends AbstractType
             ])
             ->add('active', CheckboxType::class, [
                 'label' => 'guest_category.field.active',
+                'label_attr' => ['class' => 'checkbox-switch'],
                 'required' => false,
             ])
             ->add('subsidiaries', EntityType::class, [

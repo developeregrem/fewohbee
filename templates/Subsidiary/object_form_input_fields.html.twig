@@ -31,7 +31,7 @@
     <div class="tab-pane fade show active" id="sub-pane-general-{{ object.id }}" role="tabpanel"
          aria-labelledby="sub-tab-general-{{ object.id }}" tabindex="0">
     <div class="row">
-        <label for="name-{{ object.id }}" class="col-sm-4 col-form-label">{{ 'object.name'|trans }} *</label>
+        <label for="name-{{ object.id }}" class="col-sm-4 col-form-label required">{{ 'object.name'|trans }}</label>
 
         <div class="col-sm-8">
             <input type="text" class="form-control" name="name-{{ object.id }}" value="{{ object.name }}"
@@ -39,7 +39,7 @@
         </div>
     </div>
     <div class="row">
-        <label for="description-{{ object.id }}" class="col-sm-4 col-form-label">{{ 'object.description'|trans }} *</label>
+        <label for="description-{{ object.id }}" class="col-sm-4 col-form-label required">{{ 'object.description'|trans }}</label>
 
         <div class="col-sm-8">
             <input type="text" class="form-control" name="description-{{ object.id }}"

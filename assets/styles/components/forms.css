@@ -34,11 +34,27 @@ section.card > .card-body > .mb-3:last-child {
     margin-bottom: 0 !important;
 }
 
-/* Required fields of the form theme carry the same star as the fields written by hand, whose
-   label text ends in " *". Labels of checkboxes and legends of choice lists are left out. */
+/* Required fields carry a star: the form theme and the fields written by hand set the class
+   "required" on the label. Labels of checkboxes and legends of choice lists are left out. The
+   star hangs after the last word, out of the flow (into the gutter beside a field): it never
+   wraps onto a line of its own, and the word keeps the whole column. */
 label.col-form-label.required::after,
 label.form-label.required::after {
-    content: " *";
+    content: "\00a0*";
+    position: absolute;
+}
+
+/* A label beside its field has a narrow column: a long word (Sortierreihenfolge) is hyphenated
+   by the page language and, where the browser can't, broken rather than running into the field */
+label.col-form-label {
+    hyphens: auto;
+    overflow-wrap: break-word;
+}
+
+/* A choice of a short symbol (%, €) in a table column: the column would shrink the select until
+   its arrow covers the symbol */
+.form-select-symbol {
+    min-width: 4.25rem;
 }
 
 /* Date and time fields read from the left like every other field; mobile browsers centre them */

@@ -66,7 +66,7 @@ function form({ calcType, persons = '', surcharge = '' }) {
         controller,
         required: field.required,
         placeholder: field.placeholder,
-        star: !controller.personsRequiredTargets[0].classList.contains('d-none'),
+        star: controller.personsRequiredTargets[0].classList.contains('required'),
         scope: controller.personsScopeTargets[0].classList.contains('d-none') ? null : controller.personsScopeTargets[0].textContent,
         help: controller.personsHelpTargets[0].textContent,
     };
@@ -128,7 +128,7 @@ test('switching from a flat price to one per person makes the number of persons 
 
     assert.equal(controller.personsTarget.required, true);
     assert.equal(controller.personsTarget.placeholder, '');
-    assert.equal(controller.personsRequiredTargets[0].classList.contains('d-none'), false);
+    assert.equal(controller.personsRequiredTargets[0].classList.contains('required'), true);
     assert.equal(controller.personsScopeTargets[0].classList.contains('d-none'), false);
     assert.equal(controller.personsHelpTargets[0].textContent, 'help exact');
 });

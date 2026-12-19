@@ -2,45 +2,28 @@
           data-controller="tourist-tax-mode"
           data-tourist-tax-mode-flat-value="per_night_flat">
     {% import 'common/content_translations.html.twig' as contentTranslations %}
-    <div class="row">
-        <div class="col-md-6">
-            {{ form_row(form.name) }}
-            {{ contentTranslations.inputs(form.translations, 'name') }}
-        </div>
-        <div class="col-md-6">{{ form_row(form.sortOrder) }}</div>
+    {# One field per row as in the other dialogs: beside a half column the labels had no room #}
+    {{ form_row(form.name) }}
+    {{ contentTranslations.inputs(form.translations, 'name') }}
+    {{ form_row(form.sortOrder) }}
+    {{ form_row(form.calculationMode, { attr: { 'data-tourist-tax-mode-target': 'select', 'data-action': 'tourist-tax-mode#update' } }) }}
+    <div data-tourist-tax-mode-target="percentFields">
+        {{ form_row(form.percentageRate) }}
+        {{ form_row(form.percentageBase) }}
     </div>
-    <div class="row">
-        <div class="col-md-6">
-            {{ form_row(form.calculationMode, { attr: { 'data-tourist-tax-mode-target': 'select', 'data-action': 'tourist-tax-mode#update' } }) }}
-        </div>
-    </div>
-    <div class="row" data-tourist-tax-mode-target="percentFields">
-        <div class="col-md-6">{{ form_row(form.percentageRate) }}</div>
-        <div class="col-md-6">{{ form_row(form.percentageBase) }}</div>
-    </div>
-    <div class="row">
-        <div class="col-md-6">{{ form_row(form.validFrom) }}</div>
-        <div class="col-md-6">{{ form_row(form.validTo) }}</div>
-    </div>
+    {{ form_row(form.validFrom) }}
+    {{ form_row(form.validTo) }}
     {% set revenueAccountLabel %}{{ 'tourist_tax.field.revenue_account'|trans }} <span class="text-muted ms-1" tabindex="0" data-bs-container="body" data-bs-toggle="popover" data-bs-placement="top" data-bs-trigger="hover focus" data-bs-html="true" data-bs-content="{{ 'tourist_tax.field.revenue_account.help'|trans|e('html_attr') }}"><i class="fas fa-info-circle"></i></span>{% endset %}
     {% set taxRateHelp %}<a href="{{ path('journal.settings.index', {'tab': 'tab-tax-rates'}) }}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> {{ 'accounting.taxrates.manage_link'|trans }}</a>{% endset %}
-    <div class="row">
-        <div class="col-md-6">
-            {% if is_granted('ROLE_CASHJOURNAL') %}
-                {{ form_row(form.taxRate, { 'help': taxRateHelp, 'help_html': true }) }}
-            {% else %}
-                {{ form_row(form.taxRate) }}
-            {% endif %}
-        </div>
-        <div class="col-md-6">{{ form_row(form.revenueAccount, { 'label': revenueAccountLabel|trim, 'label_html': true }) }}</div>
-    </div>
-    <div class="row">
-        <div class="col">
-            {{ form_row(form.includesVat) }}
-            <div data-tourist-tax-mode-target="adultOnlyWrapper">{{ form_row(form.appliesOnlyToAdult) }}</div>
-            {{ form_row(form.active) }}
-        </div>
-    </div>
+    {% if is_granted('ROLE_CASHJOURNAL') %}
+        {{ form_row(form.taxRate, { 'help': taxRateHelp, 'help_html': true }) }}
+    {% else %}
+        {{ form_row(form.taxRate) }}
+    {% endif %}
+    {{ form_row(form.revenueAccount, { 'label': revenueAccountLabel|trim, 'label_html': true }) }}
+    {{ form_row(form.includesVat) }}
+    <div data-tourist-tax-mode-target="adultOnlyWrapper">{{ form_row(form.appliesOnlyToAdult) }}</div>
+    {{ form_row(form.active) }}
     {{ form_row(form.subsidiaries) }}
 
     <hr data-tourist-tax-mode-target="ratesSection">
