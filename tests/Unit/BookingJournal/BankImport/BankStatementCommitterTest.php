@@ -476,6 +476,78 @@ final class BankStatementCommitterTest extends TestCase
         self::assertSame($manualEntry, $ignoredFingerprint->getBookingEntry());
     }
 
+    public function testLineWithAppliedProposalThatIsNoLongerOpenIsSkippedNotBooked(): void
+    {
+        $bankAccount = $this->makeAccount(1200, '1200', 'Bank');
+        $expense = $this->makeAccount(6000, '6000', 'Aufwand');
+        $state = $this->createState([
+            'amount' => '-50.00',
+            'valueDate' => '2026-04-25',
+            'status' => ImportState::LINE_STATUS_READY,
+            'appliedProposalId' => 7,
+            'userDebitAccountId' => 6000,
+            'userCreditAccountId' => 1200,
+        ]);
+
+        // The receipt was booked or discarded between preview and commit.
+        $receiptProposals = $this->createMock(ReceiptProposalService::class);
+        $receiptProposals->expects(self::once())->method('lockOpenForImport')->with(7)->willReturn(false);
+        $receiptProposals->expects(self::never())->method('markBookedFromImport');
+
+        $journal = $this->createMock(BookingJournalService::class);
+        $journal->expects(self::never())->method('createEntryFromStatement');
+        $journal->expects(self::never())->method('recalculateDocumentNumbersForYears');
+
+        $committer = $this->createCommitter(
+            journal: $journal,
+            entryRepo: $this->entryRepo([]),
+            invoiceRepo: $this->invoiceRepo(null),
+            accountRepo: $this->accountRepo([$bankAccount, $expense]),
+            receiptProposals: $receiptProposals,
+        );
+
+        $result = $committer->commit($state, $bankAccount);
+
+        self::assertSame(0, $result['committed']);
+        self::assertSame(1, $result['proposalConflicts']);
+    }
+
+    public function testLineWithAppliedProposalStillOpenIsBookedAndMarked(): void
+    {
+        $bankAccount = $this->makeAccount(1200, '1200', 'Bank');
+        $expense = $this->makeAccount(6000, '6000', 'Aufwand');
+        $entry = new BookingEntry();
+        $state = $this->createState([
+            'amount' => '-50.00',
+            'valueDate' => '2026-04-25',
+            'status' => ImportState::LINE_STATUS_READY,
+            'appliedProposalId' => 7,
+            'userDebitAccountId' => 6000,
+            'userCreditAccountId' => 1200,
+        ]);
+
+        $receiptProposals = $this->createMock(ReceiptProposalService::class);
+        $receiptProposals->expects(self::once())->method('lockOpenForImport')->with(7)->willReturn(true);
+        $receiptProposals->expects(self::once())->method('markBookedFromImport')->with(7, [$entry], null);
+
+        $journal = $this->createMock(BookingJournalService::class);
+        $journal->method('recalculateDocumentNumbersForYears');
+        $journal->expects(self::once())->method('createEntryFromStatement')->willReturn($entry);
+
+        $committer = $this->createCommitter(
+            journal: $journal,
+            entryRepo: $this->entryRepo([]),
+            invoiceRepo: $this->invoiceRepo(null),
+            accountRepo: $this->accountRepo([$bankAccount, $expense]),
+            receiptProposals: $receiptProposals,
+        );
+
+        $result = $committer->commit($state, $bankAccount);
+
+        self::assertSame(1, $result['committed']);
+        self::assertSame(0, $result['proposalConflicts']);
+    }
+
     /**
      * @param list<BookingEntry> $existing
      */
@@ -513,10 +585,11 @@ final class BankStatementCommitterTest extends TestCase
         AccountingAccountRepository $accountRepo,
         ?TaxRateRepository $taxRateRepo = null,
         ?BankImportFingerprintRepository $fingerprintRepo = null,
+        ?ReceiptProposalService $receiptProposals = null,
     ): BankStatementCommitter {
         $em = $this->createMock(EntityManagerInterface::class);
         $em->expects(self::once())->method('beginTransaction');
-        $em->expects(self::once())->method('flush');
+        $em->method('flush');
         $em->expects(self::once())->method('commit');
 
         return new BankStatementCommitter(
@@ -529,8 +602,8 @@ final class BankStatementCommitterTest extends TestCase
             $taxRateRepo ?? $this->taxRateRepo([]),
             // No draft stored: discarding after the commit is a no-op.
             new BankImportDraftStore($em, $this->createStub(BankImportDraftRepository::class), $this->createStub(Security::class)),
-            // No line carries an accepted proposal here, so nothing is marked booked from the import.
-            $this->createStub(ReceiptProposalService::class),
+            // Unless a test injects one, no line carries an accepted proposal.
+            $receiptProposals ?? $this->createStub(ReceiptProposalService::class),
         );
     }
 

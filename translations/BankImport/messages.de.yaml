@@ -175,6 +175,7 @@ accounting:
       flash:
         done: 'Übernommen: %committed% gebucht, %redated% Datum aktualisiert, %ignored% ignoriert, %duplicates% Duplikate.'
         failed: 'Fehler beim Buchen: %message%'
+        proposal_conflicts: '{1}Eine Zeile wurde übersprungen, weil der zugeordnete Belegvorschlag inzwischen gebucht oder verworfen wurde.|]1,Inf[%count% Zeilen wurden übersprungen, weil der zugeordnete Belegvorschlag inzwischen gebucht oder verworfen wurde.'
 
     split:
       title: Buchung aufteilen

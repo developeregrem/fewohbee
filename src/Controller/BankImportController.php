@@ -656,6 +656,12 @@ class BankImportController extends AbstractController
             '%redated%' => $result['redated'],
         ]));
 
+        if ($result['proposalConflicts'] > 0) {
+            $this->addFlash('warning', new TranslatableMessage('accounting.bank_import.commit.flash.proposal_conflicts', [
+                '%count%' => $result['proposalConflicts'],
+            ]));
+        }
+
         return $this->redirectToRoute('journal.overview');
     }
 

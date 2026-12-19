@@ -284,6 +284,23 @@ class ReceiptProposalService
         $proposal->markBooked(array_map(static fn (BookingEntry $entry): int => (int) $entry->getId(), $entries), $user, $this->clock->now());
     }
 
+    /**
+     * Re-checks, under a row lock, that a proposal matched to a bank-import line is still open.
+     *
+     * The import committer calls this before it books such a line: if the proposal was booked or
+     * discarded since the preview was prepared, booking the line would duplicate the receipt
+     * (booked) or act on a withdrawn one (discarded), so the line must be skipped. A missing
+     * proposal counts as no longer open. Must run inside the committer's transaction; the
+     * PESSIMISTIC_WRITE lock is then held until it commits and blocks a concurrent decision, so
+     * the later {@see markBookedFromImport()} on the same proposal still finds it open.
+     */
+    public function lockOpenForImport(int $proposalId): bool
+    {
+        $proposal = $this->em->find(ReceiptProposal::class, $proposalId, LockMode::PESSIMISTIC_WRITE);
+
+        return $proposal instanceof ReceiptProposal && $proposal->isOpen();
+    }
+
     public function discard(ReceiptProposal $proposal, ?User $user): void
     {
         $this->em->wrapInTransaction(function () use ($proposal, $user): void {

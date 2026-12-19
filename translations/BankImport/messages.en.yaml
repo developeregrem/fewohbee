@@ -175,6 +175,7 @@ accounting:
       flash:
         done: 'Done: %committed% booked, %redated% re-dated, %ignored% ignored, %duplicates% duplicates.'
         failed: 'Booking failed: %message%'
+        proposal_conflicts: '{1}One line was skipped because its matched receipt proposal had been booked or discarded in the meantime.|]1,Inf[%count% lines were skipped because their matched receipt proposals had been booked or discarded in the meantime.'
 
     split:
       title: Split booking

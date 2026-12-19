@@ -54,7 +54,7 @@ final class BankStatementCommitter
     }
 
     /**
-     * @return array{importId: int, committed: int, ignored: int, duplicates: int, redated: int}
+     * @return array{importId: int, committed: int, ignored: int, duplicates: int, redated: int, proposalConflicts: int}
      */
     public function commit(ImportState $state, AccountingAccount $bankAccount, ?User $user = null): array
     {
@@ -76,6 +76,7 @@ final class BankStatementCommitter
             $ignored = 0;
             $duplicates = 0;
             $redated = 0;
+            $proposalConflicts = 0;
             $statementEntryYears = [];
             /** @var list<array{proposalId: int, entries: list<BookingEntry>}> $proposalConsumptions */
             $proposalConsumptions = [];
@@ -85,6 +86,21 @@ final class BankStatementCommitter
                     && true === ($line['forceImportDuplicate'] ?? false);
                 if (true === ($line['isDuplicate'] ?? false) && !$isForcedDuplicate) {
                     ++$duplicates;
+                    continue;
+                }
+
+                // A line the user matched to an AI receipt proposal may only be booked while that
+                // proposal is still open. If it was booked or discarded since the preview was
+                // prepared, booking the line would duplicate the receipt or act on a withdrawn one,
+                // so skip it (no entries, no fingerprint) and report it. The lock is held until
+                // this transaction commits, which also blocks a concurrent decision on the proposal.
+                // Checked before the fingerprint below so a skipped line leaves no trace.
+                $appliedProposalId = $line['appliedProposalId'] ?? null;
+                if (null !== $appliedProposalId
+                    && ImportState::LINE_STATUS_READY === ($line['status'] ?? '')
+                    && true !== ($line['isIgnored'] ?? false)
+                    && !$this->receiptProposals->lockOpenForImport((int) $appliedProposalId)) {
+                    ++$proposalConflicts;
                     continue;
                 }
 
@@ -161,8 +177,8 @@ final class BankStatementCommitter
                 $fingerprint->setBookingEntry($newEntries[0]);
                 $this->em->persist($fingerprint);
                 // A receipt proposal the user accepted on this line is marked
-                // booked once the entries have ids (after the flush below).
-                $appliedProposalId = $line['appliedProposalId'] ?? null;
+                // booked once the entries have ids (after the flush below). It
+                // was confirmed open under lock above, so it still is here.
                 if (null !== $appliedProposalId) {
                     $proposalConsumptions[] = ['proposalId' => (int) $appliedProposalId, 'entries' => $newEntries];
                 }
@@ -198,6 +214,7 @@ final class BankStatementCommitter
             'ignored' => $ignored,
             'duplicates' => $duplicates,
             'redated' => $redated,
+            'proposalConflicts' => $proposalConflicts,
         ];
     }
 
