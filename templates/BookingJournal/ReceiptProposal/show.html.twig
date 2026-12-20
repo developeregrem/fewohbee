@@ -104,10 +104,7 @@
                         </label>
                     </div>
                 {% else %}
-                    <div class="alert alert-warning d-flex align-items-start gap-2 small mb-3" role="alert">
-                        <i class="fas fa-triangle-exclamation mt-1"></i>
-                        <span>{{ 'accounting.receipt_proposal.no_candidates'|trans }}</span>
-                    </div>
+                    <p class="small text-muted">{{ 'accounting.receipt_proposal.no_candidates'|trans }}</p>
                 {% endfor %}
                 {% for account in paymentAccounts %}
                     {% set value = 'new:' ~ account.accountNumber %}
@@ -119,10 +116,7 @@
                     </div>
                 {% endfor %}
                 {% if candidates is not empty %}
-                    <div class="alert alert-warning d-flex align-items-start gap-2 small mb-0" role="alert">
-                        <i class="fas fa-triangle-exclamation mt-1"></i>
-                        <span>{{ 'accounting.receipt_proposal.book_new_hint'|trans }}</span>
-                    </div>
+                    <p class="small text-muted mb-0">{{ 'accounting.receipt_proposal.book_new_hint'|trans }}</p>
                 {% endif %}
             </div>
         </div>
