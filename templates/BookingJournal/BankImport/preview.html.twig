@@ -251,6 +251,9 @@
                     {% set forceDuplicate = line.forceImportDuplicate|default(false) %}
                     {% set readonly = line.isDuplicate and not forceDuplicate %}
                     {% set invoiceManaged = line.matchedInvoiceId and line.matchedInvoiceAmountMatches and line.splits is empty and not (line.userInvoiceNumber|default(null)) %}
+                    {# A split line is booked from its splits; the per-line account, tax and remark are
+                       ignored then, so they are shown read-only instead of as dead inputs. #}
+                    {% set isSplit = line.splits is not empty %}
                     <tr data-bank-import-preview-target="row"
                         data-idx="{{ line.idx }}"
                         data-status="{{ line.status }}"
@@ -331,7 +334,9 @@
                                 </span>
                             {% endif %}
                             <div class="mt-1">
-                                {% if invoiceManaged %}
+                                {% if isSplit %}
+                                    {# booked from its split positions: the per-line remark is unused #}
+                                {% elseif invoiceManaged %}
                                     <div class="small text-body-secondary"
                                          data-bs-toggle="tooltip"
                                          title="{{ 'accounting.bank_import.preview.invoice_remark.help'|trans }}">
@@ -366,25 +371,28 @@
                                    {% if readonly %}disabled{% endif %}>
                         </td>
 
-                        {# Debit account #}
+                        {# Debit account - a split line is booked from its splits, so the cell stays empty #}
                         <td data-col="debit">
-                            <select class="form-select form-select-sm"
-                                    data-action="change->bank-import-preview#fieldChange"
-                                    data-field="debitAccountId"
-                                    {% if readonly %}disabled{% endif %}>
-                                <option value="">—</option>
-                                {% for account in accounts %}
-                                    <option value="{{ account.id }}"
-                                        {% if line.userDebitAccountId == account.id %}selected{% endif %}>
-                                        {{ account.label }}
-                                    </option>
-                                {% endfor %}
-                            </select>
+                            {% if not isSplit %}
+                                <select class="form-select form-select-sm"
+                                        data-action="change->bank-import-preview#fieldChange"
+                                        data-field="debitAccountId"
+                                        {% if readonly %}disabled{% endif %}>
+                                    <option value="">—</option>
+                                    {% for account in accounts %}
+                                        <option value="{{ account.id }}"
+                                            {% if line.userDebitAccountId == account.id %}selected{% endif %}>
+                                            {{ account.label }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            {% endif %}
                         </td>
 
-                        {# Credit account #}
+                        {# Credit account - empty for a split line #}
                         <td data-col="credit">
-                            {% if invoiceManaged %}
+                            {% if isSplit %}
+                            {% elseif invoiceManaged %}
                                 <div class="small text-muted"
                                      data-bs-toggle="tooltip"
                                      title="{{ 'accounting.bank_import.preview.invoice_accounts.help'|trans }}">
@@ -406,9 +414,10 @@
                             {% endif %}
                         </td>
 
-                        {# Tax rate #}
+                        {# Tax rate - empty for a split line #}
                         <td data-col="tax">
-                            {% if invoiceManaged %}
+                            {% if isSplit %}
+                            {% elseif invoiceManaged %}
                                 <div class="small text-muted"
                                      data-bs-toggle="tooltip"
                                      title="{{ 'accounting.bank_import.preview.invoice_tax_rate.help'|trans }}">
