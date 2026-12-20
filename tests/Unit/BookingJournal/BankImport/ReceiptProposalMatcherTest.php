@@ -164,6 +164,62 @@ final class ReceiptProposalMatcherTest extends TestCase
         self::assertNull($state->lines[0]['appliedProposalId'], 'a supplier match is not unique when two receipts share the amount');
     }
 
+    public function testDoesNotAutoAssignOnAReceiptNumberThatIsOnlyAPrefixOfALongerOne(): void
+    {
+        // Point 2a: receipt RE-2026-5 must not match a purpose that references the *different*
+        // receipt RE-2026-50. alnum() drops separators, so the shorter number is a substring of the
+        // longer one; without a boundary check this scores as a number hit and auto-assigns.
+        $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('303.92', '19', '4930')], 'RE-2026-5');
+        $state = $this->stateWithLine([
+            'amount' => '-303.92',
+            'valueDate' => '2026-12-03',
+            'purpose' => 'Zahlung RE-2026-50',
+        ]);
+
+        $matcher = $this->matcher([$proposal]);
+        $matcher->annotate($state, $this->bankAccount());
+        $matcher->autoAssignUnambiguous($state, $this->bankAccount());
+
+        self::assertNull($state->lines[0]['appliedProposalId'], 'a receipt number must match as a whole, not as a numeric prefix');
+    }
+
+    public function testDoesNotAutoAssignWhenTwoBankLinesMatchOneProposal(): void
+    {
+        // Point 2b: one receipt, two statement lines of the same amount/supplier. The proposal is not
+        // uniquely the payment of either line, so neither may be booked automatically - even though
+        // the second line's date is the exact receipt date.
+        $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('303.92', '19', '4930')]);
+        $state = $this->stateWithLines([
+            ['amount' => '-303.92', 'valueDate' => '2026-12-10', 'counterpartyName' => 'Bauhaus GmbH'],
+            ['amount' => '-303.92', 'valueDate' => '2026-12-01', 'counterpartyName' => 'Bauhaus GmbH'],
+        ]);
+
+        $matcher = $this->matcher([$proposal]);
+        $matcher->annotate($state, $this->bankAccount());
+        $matcher->autoAssignUnambiguous($state, $this->bankAccount());
+
+        self::assertNull($state->lines[0]['appliedProposalId'], 'ambiguous: two lines could be this payment');
+        self::assertNull($state->lines[1]['appliedProposalId'], 'ambiguous: two lines could be this payment');
+    }
+
+    public function testDoesNotAutoAssignOnAWeakSupplierTokenOverlap(): void
+    {
+        // Point 2c: "Thomas Philipps" shares only the first name with the counterparty "Thomas
+        // Müller". A single common name part is too weak to identify the supplier on its own.
+        $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('303.92', '19', '4930')], null, 'Thomas Philipps');
+        $state = $this->stateWithLine([
+            'amount' => '-303.92',
+            'valueDate' => '2026-12-03',
+            'counterpartyName' => 'Thomas Müller',
+        ]);
+
+        $matcher = $this->matcher([$proposal]);
+        $matcher->annotate($state, $this->bankAccount());
+        $matcher->autoAssignUnambiguous($state, $this->bankAccount());
+
+        self::assertNull($state->lines[0]['appliedProposalId'], 'a single shared name part is not enough to auto-assign');
+    }
+
     public function testAppliesASinglePositionReceiptToTheLineFields(): void
     {
         $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [
@@ -294,10 +350,10 @@ final class ReceiptProposalMatcherTest extends TestCase
     /**
      * @param list<array{text: ?string, amount: string, taxRate: ?string, accountNumber: ?string}> $lines
      */
-    private function proposal(int $id, string $total, string $payment, string $date, array $lines, ?string $receiptNumber = null): ReceiptProposal
+    private function proposal(int $id, string $total, string $payment, string $date, array $lines, ?string $receiptNumber = null, string $supplier = 'Bauhaus'): ReceiptProposal
     {
         $proposal = new ReceiptProposal(
-            'Bauhaus',
+            $supplier,
             new \DateTimeImmutable($date),
             $receiptNumber,
             $total,
@@ -326,29 +382,40 @@ final class ReceiptProposalMatcherTest extends TestCase
      */
     private function stateWithLine(array $overrides): ImportState
     {
-        $line = array_merge([
-            'idx' => 0,
-            'bookDate' => '2026-12-03',
-            'valueDate' => '2026-12-03',
-            'amount' => '-10.00',
-            'isIgnored' => false,
-            'isDuplicate' => false,
-            'forceImportDuplicate' => false,
-            'userDebitAccountId' => null,
-            'userCreditAccountId' => null,
-            'userTaxRateId' => null,
-            'userRemark' => null,
-            'userInvoiceNumber' => null,
-            'matchedInvoiceId' => null,
-            'matchedInvoiceAmountMatches' => false,
-            'matchedProposalId' => null,
-            'matchedProposalSupplier' => null,
-            'matchedProposalLineCount' => 0,
-            'appliedProposalId' => null,
-            'splits' => [],
-            'status' => ImportState::LINE_STATUS_PENDING,
-        ], $overrides);
+        return $this->stateWithLines([$overrides]);
+    }
 
-        return new ImportState('sid', self::BANK_ID, 'camt', null, 'f.xml', null, null, null, new \DateTimeImmutable(), [$line], []);
+    /**
+     * @param list<array<string, mixed>> $overridesPerLine
+     */
+    private function stateWithLines(array $overridesPerLine): ImportState
+    {
+        $lines = [];
+        foreach ($overridesPerLine as $idx => $overrides) {
+            $lines[] = array_merge([
+                'idx' => $idx,
+                'bookDate' => '2026-12-03',
+                'valueDate' => '2026-12-03',
+                'amount' => '-10.00',
+                'isIgnored' => false,
+                'isDuplicate' => false,
+                'forceImportDuplicate' => false,
+                'userDebitAccountId' => null,
+                'userCreditAccountId' => null,
+                'userTaxRateId' => null,
+                'userRemark' => null,
+                'userInvoiceNumber' => null,
+                'matchedInvoiceId' => null,
+                'matchedInvoiceAmountMatches' => false,
+                'matchedProposalId' => null,
+                'matchedProposalSupplier' => null,
+                'matchedProposalLineCount' => 0,
+                'appliedProposalId' => null,
+                'splits' => [],
+                'status' => ImportState::LINE_STATUS_PENDING,
+            ], $overrides);
+        }
+
+        return new ImportState('sid', self::BANK_ID, 'camt', null, 'f.xml', null, null, null, new \DateTimeImmutable(), $lines, []);
     }
 }

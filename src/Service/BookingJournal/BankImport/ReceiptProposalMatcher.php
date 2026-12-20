@@ -129,10 +129,12 @@ final class ReceiptProposalMatcher
     }
 
     /**
-     * Books a line straight from its matched proposal when the match is unambiguous: a receipt number
-     * found in the statement text assigns on its own; a supplier found there assigns only when the
-     * proposal is the single candidate for that amount, direction and date window. A mere same-amount
-     * coincidence is never assigned automatically - it stays a hint for the user to accept.
+     * Books a line straight from its matched proposal only when the receipt fits this one line and no
+     * other (the line is the proposal's single candidate for that amount, direction and date window).
+     * Given that, a receipt number found as a whole in the statement text assigns on its own; the
+     * supplier's full name found there assigns when the proposal is in turn the line's single
+     * candidate. A mere same-amount coincidence, a partial supplier name, or a receipt that fits
+     * several lines is never assigned automatically - it stays a hint for the user to accept.
      *
      * Runs once, right after the upload. It is deliberately not called when the preview re-annotates,
      * so a proposal the user detached is offered again as a hint but never re-applied behind their back.
@@ -192,9 +194,16 @@ final class ReceiptProposalMatcher
                 }
             }
 
+            // Uniqueness in both directions: as well as this line having a single candidate proposal
+            // above, the proposal must have this line as its single candidate. Two statement lines of
+            // the same amount, direction and date window are both possible payments, so the receipt is
+            // not clearly either one and stays a hint - even when one line's date is the exact match.
+            $lineCandidates = $this->candidateLineCount($state, $proposal, $outgoing[$pid] ?? true);
+
             $score = self::textualScore($line, $proposal);
-            $unambiguous = $score >= self::SCORE_RECEIPT_NUMBER
-                || ($score >= self::SCORE_SUPPLIER && 1 === $candidateCount);
+            $unambiguous = 1 === $lineCandidates
+                && ($score >= self::SCORE_RECEIPT_NUMBER
+                    || ($score >= self::SCORE_SUPPLIER && 1 === $candidateCount));
             if (!$unambiguous) {
                 continue;
             }
@@ -373,6 +382,31 @@ final class ReceiptProposalMatcher
     }
 
     /**
+     * How many of the draft's still-free lines could be the payment of this proposal - the candidate
+     * test from the proposal's side. Lines already applied to a proposal, ignored or unforced
+     * duplicates do not count. Used to refuse an automatic assignment when the receipt fits more than
+     * one line.
+     */
+    private function candidateLineCount(ImportState $state, ReceiptProposal $proposal, bool $proposalOutgoing): int
+    {
+        $count = 0;
+        foreach ($state->lines as $line) {
+            if (null !== ($line['appliedProposalId'] ?? null) || !self::isMatchable($line)) {
+                continue;
+            }
+            $lineCents = self::cents($line['amount'] ?? '0');
+            if (0 === $lineCents) {
+                continue;
+            }
+            if ($this->isCandidate($line, $proposal, $lineCents, self::isOutgoing($line), self::lineDate($line), $proposalOutgoing)) {
+                ++$count;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
      * Whether a receipt is expected to leave the bank account (an expense) rather than reach it. A
      * receipt whose only accounts are revenue - a refund or credit note - comes in as an incoming
      * payment; an expense receipt, a mix, or accounts the assistant left open leave as outgoing.
@@ -434,7 +468,7 @@ final class ReceiptProposalMatcher
                     .((string) ($line['endToEndId'] ?? '')).' '
                     .((string) ($line['mandateReference'] ?? ''))
                 );
-                if (str_contains($references, $needle)) {
+                if (self::referencesNumber($references, $needle)) {
                     $score += self::SCORE_RECEIPT_NUMBER;
                 }
             }
@@ -448,18 +482,29 @@ final class ReceiptProposalMatcher
     }
 
     /**
+     * Whether the statement line names the supplier. A single shared name part is too weak (two firms
+     * can share a first name or a common word), so every significant token of the supplier must appear
+     * - the whole significant name, not just a part. A single-word supplier therefore matches on that
+     * one word, while "Thomas Philipps" needs both "thomas" and "philipps". A supplier with no
+     * significant token (only short words or legal forms) never matches on its name.
+     *
      * @param array<string, mixed> $line
      */
     private static function supplierMatches(array $line, string $supplier): bool
     {
+        $tokens = self::significantTokens($supplier);
+        if ([] === $tokens) {
+            return false;
+        }
+
         $haystack = ' '.self::words((string) ($line['counterpartyName'] ?? '')).' '.self::words((string) ($line['purpose'] ?? '')).' ';
-        foreach (self::significantTokens($supplier) as $token) {
-            if (str_contains($haystack, $token)) {
-                return true;
+        foreach ($tokens as $token) {
+            if (!str_contains($haystack, $token)) {
+                return false;
             }
         }
 
-        return false;
+        return true;
     }
 
     /**
@@ -481,6 +526,35 @@ final class ReceiptProposalMatcher
     private static function alnum(string $value): string
     {
         return (string) preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($value));
+    }
+
+    /**
+     * Whether the alnum reference text contains the alnum receipt number as a whole number, not as a
+     * numeric fragment of a longer one. Both sides have lost their separators, so "re20265" (RE-2026-5)
+     * is a plain substring of "re202650" (RE-2026-50); an occurrence flanked by a digit on either side
+     * is therefore part of a different, longer number and does not count. Adjacent letters are allowed,
+     * so a number running straight into surrounding words still matches.
+     */
+    private static function referencesNumber(string $references, string $needle): bool
+    {
+        $length = \strlen($needle);
+        $offset = 0;
+        while (false !== ($pos = strpos($references, $needle, $offset))) {
+            $before = $pos > 0 ? $references[$pos - 1] : '';
+            $after = $references[$pos + $length] ?? '';
+            if (!self::isAsciiDigit($before) && !self::isAsciiDigit($after)) {
+                return true;
+            }
+            $offset = $pos + 1;
+        }
+
+        return false;
+    }
+
+    /** True only for a single ASCII digit byte; safe on the multibyte bytes alnum() may leave. */
+    private static function isAsciiDigit(string $char): bool
+    {
+        return '' !== $char && $char >= '0' && $char <= '9';
     }
 
     /** Lower-cases and collapses punctuation to single spaces for whole-token matching. */
