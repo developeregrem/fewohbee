@@ -54,10 +54,11 @@ final class ImportState
 
     /**
      * Whether a line the user filled from a receipt proposal still needs manual input before it is
-     * complete: an account side missing on the line or one of its splits, or an empty booking remark.
-     * Only meaningful once a proposal has been applied; returns false for any other line. Drives the
-     * "details missing" hint in the preview and is deliberately independent of the ready/pending
-     * status - a line can be bookable (ready) yet still miss a remark.
+     * complete. For a split line: an account side missing on one of its splits (the per-split remark is
+     * optional, like for the ready/pending status). For a single-position line: a missing account side
+     * or an empty booking remark. Only meaningful once a proposal has been applied; returns false for
+     * any other line. Drives the "details missing" markers in the preview and is deliberately
+     * independent of the ready/pending status - a single-position line can be bookable yet miss a remark.
      *
      * @param array<string, mixed> $line
      */
@@ -67,24 +68,18 @@ final class ImportState
             return false;
         }
 
+        if (self::appliedProposalSplitsIncomplete($line)) {
+            return true;
+        }
+
         $splits = $line['splits'] ?? [];
         if (is_array($splits) && [] !== $splits) {
-            foreach ($splits as $split) {
-                if (!is_array($split)
-                    || null === ($split['debitAccountId'] ?? null)
-                    || null === ($split['creditAccountId'] ?? null)
-                    || '' === trim((string) ($split['remark'] ?? ''))
-                ) {
-                    return true;
-                }
-            }
-
             return false;
         }
 
-        return null === ($line['userDebitAccountId'] ?? null)
-            || null === ($line['userCreditAccountId'] ?? null)
-            || '' === trim((string) ($line['userRemark'] ?? ''));
+        return self::appliedProposalRemarkMissing($line)
+            || null === ($line['userDebitAccountId'] ?? null)
+            || null === ($line['userCreditAccountId'] ?? null);
     }
 
     /**
@@ -110,7 +105,9 @@ final class ImportState
 
     /**
      * Whether an applied multi-position proposal has a split that still needs input: a missing account
-     * side or an empty remark on any split. Points the user at the "split booking" control.
+     * side on any split. Points the user at the "split booking" control. This mirrors the account pair
+     * {@see splitsAreComplete()} requires to post the line; the per-split remark is optional, so an
+     * empty one is not flagged (it would wrongly flag an otherwise bookable line).
      *
      * @param array<string, mixed> $line
      */
@@ -129,7 +126,6 @@ final class ImportState
             if (!is_array($split)
                 || null === ($split['debitAccountId'] ?? null)
                 || null === ($split['creditAccountId'] ?? null)
-                || '' === trim((string) ($split['remark'] ?? ''))
             ) {
                 return true;
             }

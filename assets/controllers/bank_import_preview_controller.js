@@ -496,7 +496,8 @@ export default class extends Controller {
         if (!line || line.appliedProposalId == null) return false;
         const splits = Array.isArray(line.splits) ? line.splits : [];
         if (splits.length > 0) {
-            return splits.some((s) => s.debitAccountId == null || s.creditAccountId == null || !String(s.remark || '').trim());
+            // Split: only the account pair is required, mirroring ImportState; the per-split remark is optional.
+            return splits.some((s) => s.debitAccountId == null || s.creditAccountId == null);
         }
         return line.userDebitAccountId == null || line.userCreditAccountId == null || !String(line.userRemark || '').trim();
     }
@@ -715,6 +716,14 @@ export default class extends Controller {
             if (mode === 'amount') assigned += v;
             else if (mode === 'percent') assigned += total * (v / 100);
             else if (mode === 'remainder') hasRemainder = true;
+
+            // Flag a missing account side, but only on a row that actually contributes an amount:
+            // an empty seed row that gets dropped on submit is not an open spot.
+            const contributes = mode === 'remainder' || v > 0;
+            const debitSel = rowEl.querySelector('.split-debit');
+            const creditSel = rowEl.querySelector('.split-credit');
+            if (debitSel) debitSel.classList.toggle('bi-field-missing', contributes && !debitSel.value);
+            if (creditSel) creditSel.classList.toggle('bi-field-missing', contributes && !creditSel.value);
         });
 
         this.splitAssignedTarget.textContent = this._formatAmountValue(assigned);

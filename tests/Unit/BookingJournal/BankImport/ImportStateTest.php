@@ -151,4 +151,20 @@ final class ImportStateTest extends TestCase
         self::assertFalse(ImportState::appliedProposalSplitsIncomplete($complete));
         self::assertFalse(ImportState::appliedProposalSplitsIncomplete($singlePosition), 'no splits: not a split problem');
     }
+
+    public function testASplitWithBothAccountsButAnEmptyRemarkIsComplete(): void
+    {
+        // The per-split remark is optional - only the account pair is required to post the split, so an
+        // empty remark must not flag the line (the split modal would then show no open spot either).
+        $line = [
+            'appliedProposalId' => 7,
+            'splits' => [
+                ['debitAccountId' => 11, 'creditAccountId' => 5, 'remark' => ''],
+                ['debitAccountId' => 10, 'creditAccountId' => 5, 'remark' => null],
+            ],
+        ];
+
+        self::assertFalse(ImportState::appliedProposalSplitsIncomplete($line));
+        self::assertFalse(ImportState::appliedProposalNeedsInput($line));
+    }
 }

@@ -245,11 +245,14 @@
 }
 
 .bi-table .bi-field-missing,
-.bi-table .bi-field-missing:hover {
+.bi-table .bi-field-missing:hover,
+.split-row .bi-field-missing,
+.split-row .bi-field-missing:hover {
     border-color: var(--feb-danger);
 }
 
-.bi-table .bi-field-missing:focus {
+.bi-table .bi-field-missing:focus,
+.split-row .bi-field-missing:focus {
     border-color: var(--feb-danger);
     box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--feb-danger) 25%, transparent);
 }
