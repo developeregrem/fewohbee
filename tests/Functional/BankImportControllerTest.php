@@ -42,6 +42,23 @@ final class BankImportControllerTest extends WebTestCase
         self::ensureKernelShutdown();
     }
 
+    protected function tearDown(): void
+    {
+        // These tests commit real imports and submit receipt proposals; without cleanup the rows leak
+        // into the shared test database and break other suites run after this one: a committed import
+        // blocks their blanket accounting-account cleanup on its foreign key, and a leftover proposal
+        // and its booking inflate the receipt-proposal suite's counts. The bank-import tables are
+        // populated only by these tests, so clearing them wholesale is safe.
+        $connection = static::getContainer()->get(ManagerRegistry::class)->getManager()->getConnection();
+        $connection->executeStatement('DELETE FROM bank_import_fingerprints');
+        $connection->executeStatement('DELETE FROM bank_statement_imports');
+        $connection->executeStatement('DELETE FROM bank_import_drafts');
+        $connection->executeStatement("DELETE FROM booking_entries WHERE remark = 'Musterhandel'");
+        $connection->executeStatement("DELETE FROM receipt_proposals WHERE supplier = 'Musterhandel'");
+
+        parent::tearDown();
+    }
+
     /**
      * @param array<string, mixed> $expected
      */
