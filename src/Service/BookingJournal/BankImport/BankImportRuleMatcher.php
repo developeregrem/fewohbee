@@ -65,6 +65,32 @@ final class BankImportRuleMatcher
         return $matched;
     }
 
+    /**
+     * Reset one line to the rule baseline - the bank account on the side its sign dictates, every other
+     * rule-managed field cleared - and apply the first matching import rule to it. Used after a receipt
+     * proposal is detached from the line, so the values an import rule would set are restored instead of
+     * left blank. Values the user typed by hand before the proposal are not recoverable - no rule knows
+     * them. A protected duplicate or an ignored line is left untouched.
+     */
+    public function reapplyLine(ImportState $state, int $idx, AccountingAccount $bankAccount): void
+    {
+        if (!isset($state->lines[$idx])) {
+            return;
+        }
+
+        $line = &$state->lines[$idx];
+        if ($this->isProtectedDuplicate($line) || true === ($line['isIgnored'] ?? false)) {
+            unset($line);
+
+            return;
+        }
+
+        $this->resetRuleManagedFields($line, $bankAccount);
+        $this->applyFirstMatchingRule($line, $this->ruleRepo->findActiveForAccount($bankAccount), $state);
+        $line['status'] = ImportState::deriveLineStatus($line);
+        unset($line);
+    }
+
     public function reapplyPreviouslyAppliedRules(ImportState $state, AccountingAccount $bankAccount): int
     {
         $rules = $this->ruleRepo->findActiveForAccount($bankAccount);

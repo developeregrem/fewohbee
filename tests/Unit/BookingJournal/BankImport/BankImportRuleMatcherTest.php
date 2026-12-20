@@ -133,6 +133,65 @@ final class BankImportRuleMatcherTest extends TestCase
     }
 
 
+    public function testReapplyLineRestoresRuleManagedValues(): void
+    {
+        // After a receipt proposal is detached the line is blank; reapplyLine must re-fill it from the
+        // matching import rule, exactly like the global reapply does.
+        $rule = $this->createRule(1, 50, [
+            ['field' => BankImportRule::CONDITION_FIELD_COUNTERPARTY_NAME,
+             'operator' => BankImportRule::CONDITION_OP_CONTAINS,
+             'value' => 'Bauhaus'],
+        ], ['mode' => BankImportRule::ACTION_MODE_ASSIGN, 'debitAccountId' => 4930]);
+
+        $matcher = $this->createMatcher([$rule]);
+        $state = $this->createStateWithLines([
+            ['counterpartyName' => 'Bauhaus', 'amount' => '-50.00',
+             'userDebitAccountId' => null, 'userCreditAccountId' => null],
+        ]);
+
+        $matcher->reapplyLine($state, 0, $this->bankAccountWithId(7));
+
+        self::assertSame(1, $state->lines[0]['appliedRuleId']);
+        self::assertSame(4930, $state->lines[0]['userDebitAccountId']);
+        self::assertSame(7, $state->lines[0]['userCreditAccountId'], 'bank side restored');
+        self::assertSame(ImportState::LINE_STATUS_READY, $state->lines[0]['status']);
+    }
+
+    public function testReapplyLineResetsToBankBaselineWhenNoRuleMatches(): void
+    {
+        // No rule matches: the stale values a detached proposal left behind must be cleared, leaving
+        // only the bank side of the booking.
+        $matcher = $this->createMatcher([]);
+        $state = $this->createStateWithLines([
+            ['counterpartyName' => 'Edeka', 'amount' => '-50.00',
+             'userDebitAccountId' => 999, 'userCreditAccountId' => 7, 'userRemark' => 'alt',
+             'userTaxRateId' => 3, 'appliedRuleId' => 42],
+        ]);
+
+        $matcher->reapplyLine($state, 0, $this->bankAccountWithId(7));
+
+        self::assertNull($state->lines[0]['appliedRuleId']);
+        self::assertNull($state->lines[0]['userDebitAccountId']);
+        self::assertSame(7, $state->lines[0]['userCreditAccountId'], 'only the bank side remains');
+        self::assertNull($state->lines[0]['userRemark']);
+        self::assertNull($state->lines[0]['userTaxRateId']);
+        self::assertSame(ImportState::LINE_STATUS_PENDING, $state->lines[0]['status']);
+    }
+
+    public function testReapplyLineLeavesAnIgnoredLineUntouched(): void
+    {
+        $matcher = $this->createMatcher([]);
+        $state = $this->createStateWithLines([
+            ['counterpartyName' => 'Edeka', 'amount' => '-50.00',
+             'userDebitAccountId' => 999, 'isIgnored' => true, 'status' => ImportState::LINE_STATUS_IGNORED],
+        ]);
+
+        $matcher->reapplyLine($state, 0, $this->bankAccountWithId(7));
+
+        self::assertSame(999, $state->lines[0]['userDebitAccountId']);
+        self::assertSame(ImportState::LINE_STATUS_IGNORED, $state->lines[0]['status']);
+    }
+
     public function testEmptyRulesNoEffect(): void
     {
         $matcher = $this->createMatcher([]);
@@ -293,6 +352,14 @@ final class BankImportRuleMatcherTest extends TestCase
         $account->setAccountNumber('1200');
         $account->setName('Bank');
         $account->setIsBankAccount(true);
+
+        return $account;
+    }
+
+    private function bankAccountWithId(int $id): AccountingAccount
+    {
+        $account = $this->createBankAccount();
+        (new \ReflectionClass($account))->getProperty('id')->setValue($account, $id);
 
         return $account;
     }
