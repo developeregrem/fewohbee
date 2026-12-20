@@ -24,8 +24,8 @@ final class ImportState
     /**
      * Re-derives a single line's status from its current flags. Lines flagged
      * as duplicate or ignored short-circuit; otherwise a line is "ready" once
-     * a user can post it (splits set, an auto-matched invoice on an incoming
-     * line, or both account sides assigned).
+     * a user can post it (complete splits, an auto-matched invoice on an
+     * incoming line, or both account sides assigned).
      *
      * @param array<string, mixed> $line
      */
@@ -39,7 +39,7 @@ final class ImportState
             return self::LINE_STATUS_IGNORED;
         }
 
-        $hasSplits = !empty($line['splits']);
+        $hasSplits = self::splitsAreComplete($line['splits'] ?? []);
         $hasManualInvoiceNumber = '' !== trim((string) ($line['userInvoiceNumber'] ?? ''));
         $hasInvoiceAutoMatch = null !== ($line['matchedInvoiceId'] ?? null)
             && true === ($line['matchedInvoiceAmountMatches'] ?? false)
@@ -50,6 +50,32 @@ final class ImportState
                     && null !== ($line['userCreditAccountId'] ?? null);
 
         return ($hasSplits || $hasInvoiceAutoMatch || $hasAccounts) ? self::LINE_STATUS_READY : self::LINE_STATUS_PENDING;
+    }
+
+    /**
+     * Whether a line's splits exist and every one of them can be posted: each split must have both an
+     * account to debit and an account to credit. A single split position without a recognised account
+     * (e.g. one line of a multi-position AI receipt whose account could not be resolved) makes the
+     * whole line incomplete, so it must not count as ready.
+     *
+     * @param mixed $splits
+     */
+    private static function splitsAreComplete(mixed $splits): bool
+    {
+        if (!is_array($splits) || [] === $splits) {
+            return false;
+        }
+
+        foreach ($splits as $split) {
+            if (!is_array($split)
+                || null === ($split['debitAccountId'] ?? null)
+                || null === ($split['creditAccountId'] ?? null)
+            ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

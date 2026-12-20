@@ -274,6 +274,24 @@ final class ReceiptProposalMatcherTest extends TestCase
         self::assertSame(ImportState::LINE_STATUS_PENDING, $line['status']);
     }
 
+    public function testMultiPositionReceiptWithAnUnknownAccountLeavesTheLinePending(): void
+    {
+        // Point 3: a multi-position receipt where one position has no recognised account produces an
+        // incomplete split, so the whole line must stay pending for the user to finish - just like a
+        // single-position receipt with an unknown account already does.
+        $proposal = $this->proposal(80, '117.00', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [
+            $this->part('107.00', '7', '4200'),
+            $this->part('10.00', '19', '9999'),
+        ]);
+        $line = $this->stateWithLine(['amount' => '-117.00', 'valueDate' => '2026-12-02'])->lines[0];
+
+        $this->matcher([$proposal])->applyToLine($line, $proposal, $this->bankAccount());
+
+        self::assertCount(2, $line['splits']);
+        self::assertNull($line['splits'][1]['debitAccountId'], 'the unknown position has no expense account');
+        self::assertSame(ImportState::LINE_STATUS_PENDING, $line['status'], 'an incomplete split keeps the whole line pending');
+    }
+
     public function testDetachClearsEverythingApplyFilled(): void
     {
         $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [
