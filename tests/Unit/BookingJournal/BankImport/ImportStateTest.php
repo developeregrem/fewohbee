@@ -50,4 +50,105 @@ final class ImportStateTest extends TestCase
 
         self::assertSame(ImportState::LINE_STATUS_PENDING, ImportState::deriveLineStatus($line));
     }
+
+    public function testALineWithoutAnAppliedProposalNeverNeedsInput(): void
+    {
+        $line = ['appliedProposalId' => null, 'userDebitAccountId' => null, 'userCreditAccountId' => null, 'userRemark' => null];
+
+        self::assertFalse(ImportState::appliedProposalNeedsInput($line));
+    }
+
+    public function testAnAppliedSinglePositionNeedsInputWhenAnAccountIsMissing(): void
+    {
+        $line = ['appliedProposalId' => 7, 'userDebitAccountId' => null, 'userCreditAccountId' => 5, 'userRemark' => 'Bauhaus'];
+
+        self::assertTrue(ImportState::appliedProposalNeedsInput($line));
+    }
+
+    public function testAnAppliedSinglePositionNeedsInputWhenTheRemarkIsEmpty(): void
+    {
+        $line = ['appliedProposalId' => 7, 'userDebitAccountId' => 10, 'userCreditAccountId' => 5, 'userRemark' => '  '];
+
+        self::assertTrue(ImportState::appliedProposalNeedsInput($line));
+    }
+
+    public function testACompleteAppliedSinglePositionNeedsNoInput(): void
+    {
+        $line = ['appliedProposalId' => 7, 'userDebitAccountId' => 10, 'userCreditAccountId' => 5, 'userRemark' => 'Bauhaus'];
+
+        self::assertFalse(ImportState::appliedProposalNeedsInput($line));
+    }
+
+    public function testAnAppliedMultiPositionNeedsInputWhenOneSplitHasNoAccount(): void
+    {
+        $line = [
+            'appliedProposalId' => 7,
+            'splits' => [
+                ['debitAccountId' => 11, 'creditAccountId' => 5, 'remark' => 'Bürobedarf'],
+                ['debitAccountId' => null, 'creditAccountId' => 5, 'remark' => 'Kleinteile'],
+            ],
+        ];
+
+        self::assertTrue(ImportState::appliedProposalNeedsInput($line));
+    }
+
+    public function testACompleteAppliedMultiPositionNeedsNoInput(): void
+    {
+        $line = [
+            'appliedProposalId' => 7,
+            'splits' => [
+                ['debitAccountId' => 11, 'creditAccountId' => 5, 'remark' => 'Bürobedarf'],
+                ['debitAccountId' => 10, 'creditAccountId' => 5, 'remark' => 'Kleinteile'],
+            ],
+        ];
+
+        self::assertFalse(ImportState::appliedProposalNeedsInput($line));
+    }
+
+    public function testRemarkMissingOnlyForAnAppliedSinglePositionWithEmptyRemark(): void
+    {
+        $empty = ['appliedProposalId' => 7, 'userDebitAccountId' => 10, 'userCreditAccountId' => 5, 'userRemark' => ' '];
+        $filled = ['appliedProposalId' => 7, 'userDebitAccountId' => 10, 'userCreditAccountId' => 5, 'userRemark' => 'Bauhaus'];
+        $notApplied = ['appliedProposalId' => null, 'userRemark' => ''];
+
+        self::assertTrue(ImportState::appliedProposalRemarkMissing($empty));
+        self::assertFalse(ImportState::appliedProposalRemarkMissing($filled));
+        self::assertFalse(ImportState::appliedProposalRemarkMissing($notApplied));
+    }
+
+    public function testRemarkMissingIgnoresSplitLinesWhoseRemarkLivesPerSplit(): void
+    {
+        // A split line's own remark is expected to be empty; its remarks live per split, so the line
+        // remark field must not be flagged.
+        $line = [
+            'appliedProposalId' => 7,
+            'userRemark' => '',
+            'splits' => [['debitAccountId' => 11, 'creditAccountId' => 5, 'remark' => 'Bürobedarf']],
+        ];
+
+        self::assertFalse(ImportState::appliedProposalRemarkMissing($line));
+    }
+
+    public function testSplitsIncompleteOnlyWhenASplitStillMissesSomething(): void
+    {
+        $incomplete = [
+            'appliedProposalId' => 7,
+            'splits' => [
+                ['debitAccountId' => 11, 'creditAccountId' => 5, 'remark' => 'Bürobedarf'],
+                ['debitAccountId' => null, 'creditAccountId' => 5, 'remark' => 'Kleinteile'],
+            ],
+        ];
+        $complete = [
+            'appliedProposalId' => 7,
+            'splits' => [
+                ['debitAccountId' => 11, 'creditAccountId' => 5, 'remark' => 'Bürobedarf'],
+                ['debitAccountId' => 10, 'creditAccountId' => 5, 'remark' => 'Kleinteile'],
+            ],
+        ];
+        $singlePosition = ['appliedProposalId' => 7, 'userDebitAccountId' => null, 'userCreditAccountId' => 5];
+
+        self::assertTrue(ImportState::appliedProposalSplitsIncomplete($incomplete));
+        self::assertFalse(ImportState::appliedProposalSplitsIncomplete($complete));
+        self::assertFalse(ImportState::appliedProposalSplitsIncomplete($singlePosition), 'no splits: not a split problem');
+    }
 }

@@ -423,6 +423,7 @@ export default class extends Controller {
             row.classList.toggle('text-muted', payload.status === 'ignored' || payload.status === 'duplicate');
             this._refreshStatusBadge(row, payload.status);
             this._refreshIgnoreButton(row, payload.status === 'ignored');
+            this._refreshProposalMarkers(row, this._lineByIdx(idx));
         }
         if (payload?.counts) {
             this._refreshFilterCounts(payload.counts);
@@ -487,6 +488,34 @@ export default class extends Controller {
         // Refresh tooltip.
         const tooltip = Tooltip.getInstance(first);
         if (tooltip) tooltip.setContent({ '.tooltip-inner': title });
+    }
+
+    // Whether a line filled from a receipt proposal still misses an account side or a remark.
+    // Mirrors ImportState::appliedProposalNeedsInput() for the inline edits that skip a reload.
+    _appliedProposalNeedsInput(line) {
+        if (!line || line.appliedProposalId == null) return false;
+        const splits = Array.isArray(line.splits) ? line.splits : [];
+        if (splits.length > 0) {
+            return splits.some((s) => s.debitAccountId == null || s.creditAccountId == null || !String(s.remark || '').trim());
+        }
+        return line.userDebitAccountId == null || line.userCreditAccountId == null || !String(line.userRemark || '').trim();
+    }
+
+    // Mirrors ImportState::appliedProposalRemarkMissing(): a single-position applied proposal whose
+    // line remark is still empty. Split lines keep their remark per split, so they never flag here.
+    _appliedProposalRemarkMissing(line) {
+        if (!line || line.appliedProposalId == null) return false;
+        const splits = Array.isArray(line.splits) ? line.splits : [];
+        if (splits.length > 0) return false;
+        return !String(line.userRemark || '').trim();
+    }
+
+    // Keeps the row marker and the remark-field frame in step after an inline edit. The split icon's
+    // frame only changes when splits change, which always reloads the page, so it needs no update here.
+    _refreshProposalMarkers(row, line) {
+        row.classList.toggle('bi-needs-input', this._appliedProposalNeedsInput(line));
+        const remark = row.querySelector('[data-field="remark"]');
+        if (remark) remark.classList.toggle('bi-field-missing', this._appliedProposalRemarkMissing(line));
     }
 
     _refreshIgnoreButton(row, isIgnored) {

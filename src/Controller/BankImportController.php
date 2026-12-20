@@ -249,6 +249,15 @@ class BankImportController extends AbstractController
         $accounts = $accountRepo->findAllOrdered($activePreset);
         $taxRates = $taxRateRepo->findValidAt(new \DateTimeImmutable(), $activePreset);
 
+        $proposalFlags = [];
+        foreach ($state->lines as $line) {
+            $proposalFlags[(int) ($line['idx'] ?? 0)] = [
+                'row' => ImportState::appliedProposalNeedsInput($line),
+                'remark' => ImportState::appliedProposalRemarkMissing($line),
+                'split' => ImportState::appliedProposalSplitsIncomplete($line),
+            ];
+        }
+
         return $this->render('BookingJournal/BankImport/preview.html.twig', [
             'state' => $state,
             'bankAccount' => $bankAccount,
@@ -256,6 +265,7 @@ class BankImportController extends AbstractController
             'accounts' => $accounts,
             'taxRates' => $taxRates,
             'invoiceMatchingDisabled' => !$numberGenerator->hasConfiguredPattern(),
+            'proposalFlags' => $proposalFlags,
         ]);
     }
 

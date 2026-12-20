@@ -53,6 +53,92 @@ final class ImportState
     }
 
     /**
+     * Whether a line the user filled from a receipt proposal still needs manual input before it is
+     * complete: an account side missing on the line or one of its splits, or an empty booking remark.
+     * Only meaningful once a proposal has been applied; returns false for any other line. Drives the
+     * "details missing" hint in the preview and is deliberately independent of the ready/pending
+     * status - a line can be bookable (ready) yet still miss a remark.
+     *
+     * @param array<string, mixed> $line
+     */
+    public static function appliedProposalNeedsInput(array $line): bool
+    {
+        if (null === ($line['appliedProposalId'] ?? null)) {
+            return false;
+        }
+
+        $splits = $line['splits'] ?? [];
+        if (is_array($splits) && [] !== $splits) {
+            foreach ($splits as $split) {
+                if (!is_array($split)
+                    || null === ($split['debitAccountId'] ?? null)
+                    || null === ($split['creditAccountId'] ?? null)
+                    || '' === trim((string) ($split['remark'] ?? ''))
+                ) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return null === ($line['userDebitAccountId'] ?? null)
+            || null === ($line['userCreditAccountId'] ?? null)
+            || '' === trim((string) ($line['userRemark'] ?? ''));
+    }
+
+    /**
+     * Whether an applied proposal left the line's own booking remark empty, so the remark field needs
+     * filling. Only for a single-position line: a split line keeps its remark per split, not on the
+     * line, so its empty line remark is expected and not flagged here.
+     *
+     * @param array<string, mixed> $line
+     */
+    public static function appliedProposalRemarkMissing(array $line): bool
+    {
+        if (null === ($line['appliedProposalId'] ?? null)) {
+            return false;
+        }
+
+        $splits = $line['splits'] ?? [];
+        if (is_array($splits) && [] !== $splits) {
+            return false;
+        }
+
+        return '' === trim((string) ($line['userRemark'] ?? ''));
+    }
+
+    /**
+     * Whether an applied multi-position proposal has a split that still needs input: a missing account
+     * side or an empty remark on any split. Points the user at the "split booking" control.
+     *
+     * @param array<string, mixed> $line
+     */
+    public static function appliedProposalSplitsIncomplete(array $line): bool
+    {
+        if (null === ($line['appliedProposalId'] ?? null)) {
+            return false;
+        }
+
+        $splits = $line['splits'] ?? [];
+        if (!is_array($splits) || [] === $splits) {
+            return false;
+        }
+
+        foreach ($splits as $split) {
+            if (!is_array($split)
+                || null === ($split['debitAccountId'] ?? null)
+                || null === ($split['creditAccountId'] ?? null)
+                || '' === trim((string) ($split['remark'] ?? ''))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Whether a line's splits exist and every one of them can be posted: each split must have both an
      * account to debit and an account to credit. A single split position without a recognised account
      * (e.g. one line of a multi-position AI receipt whose account could not be resolved) makes the

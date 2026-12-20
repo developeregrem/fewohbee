@@ -257,7 +257,7 @@
                         data-duplicate="{{ line.isDuplicate ? '1' : '' }}"
                         data-rule="{{ line.appliedRuleId ? '1' : '0' }}"
                         data-invoice="{{ line.matchedInvoiceId or (line.userInvoiceNumber|default(null)) ? '1' : '0' }}"
-                        class="{% if readonly or line.isIgnored %}table-secondary text-muted{% endif %}">
+                        class="{% if readonly or line.isIgnored %}table-secondary text-muted{% endif %}{% if proposalFlags[line.idx].row ?? false %} bi-needs-input{% endif %}">
                         <td>
                             <input type="checkbox" class="form-check-input"
                                    data-action="change->bank-import-preview#rowSelectChange"
@@ -338,7 +338,7 @@
                                         <i class="fas fa-receipt me-1"></i>{{ 'accounting.bank_import.preview.invoice_remark.label'|trans }}
                                     </div>
                                 {% else %}
-                                    <input type="text" class="form-control form-control-sm"
+                                    <input type="text" class="form-control form-control-sm{% if proposalFlags[line.idx].remark ?? false %} bi-field-missing{% endif %}"
                                            value="{{ line.userRemark ?? '' }}"
                                            placeholder="{{ 'accounting.bank_import.preview.remark_placeholder'|trans }}"
                                            aria-label="{{ 'accounting.bank_import.preview.col.remark'|trans }}"
@@ -473,6 +473,7 @@
                                         </form>
                                     {% endif %}
                                     <twig:IconButton icon="code-branch" :label="'accounting.bank_import.split.title'|trans"
+                                                     class="{{ (proposalFlags[line.idx].split ?? false) ? 'bi-icon-missing' : '' }}"
                                                      data-action="click->bank-import-preview#openSplit"/>
                                     <twig:IconButton icon="bolt" :label="'accounting.bank_import.rule.title'|trans"
                                                      data-action="click->bank-import-preview#openRule"/>
