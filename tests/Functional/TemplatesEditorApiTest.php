@@ -81,6 +81,29 @@ final class TemplatesEditorApiTest extends WebTestCase
             'Without further services there is no empty table.');
     }
 
+    public function testTheRoomTableOfAReservationListsTheSurchargeAboveItsSum(): void
+    {
+        $client = self::createClient();
+        $client->loginUser($this->getAdminUser(), 'main');
+
+        $type = $this->requireTemplateType('TEMPLATE_RESERVATION_EMAIL');
+        $client->request('GET', '/settings/templates/snippets/'.$type->getId());
+
+        self::assertResponseIsSuccessful();
+        $snippets = array_column(json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR), 'content', 'id');
+        $table = $snippets['reservation.apartment_positions.row'] ?? '';
+
+        $surcharge = new InvoicePosition();
+        $surcharge->setDescription('Aufschlag je weitere Person (4 Nächte × 3 Personen)');
+        $surcharge->setAmount(12);
+        $surcharge->setPrice('15.00');
+        $templates = self::getContainer()->get(TemplatesService::class);
+
+        $rendered = $templates->renderTemplateString($table, ['apartmentPositions' => [], 'apartmentModifierPositions' => [$surcharge], 'sumApartment' => '500,00']);
+        self::assertMatchesRegularExpression('#<td colspan="4">Aufschlag je weitere Person \(4 Nächte × 3 Personen\)</td>\s*<td style="text-align: right;">180,00 €</td>\s*</tr>\s*<tr>\s*<td colspan="5" style="text-align: right;">500,00 €</td>#', $rendered,
+            'The surcharge is a line of the room table, so the sum below adds up');
+    }
+
     public function testPreviewRenderReturnsFriendlyErrorPayload(): void
     {
         $client = self::createClient();

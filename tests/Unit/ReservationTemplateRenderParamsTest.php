@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Entity\CustomerAddresses;
+use App\Entity\InvoiceAppartment;
+use App\Entity\InvoicePosition;
 use App\Entity\Reservation;
 use App\Entity\Template;
 use App\Repository\GuestCategoryRepository;
@@ -27,7 +29,50 @@ final class ReservationTemplateRenderParamsTest extends TestCase
         $invoiceService->method('buildMiscPositions')->willReturn([]);
         $invoiceService->method('buildAppartmentPositions')->willReturn([]);
 
-        $service = new ReservationService(
+        $reservation = new Reservation();
+
+        $params = $this->createService($invoiceService)->buildTemplateRenderParams(new Template(), [$reservation]);
+
+        self::assertSame($reservation, $params['reservation1']);
+        self::assertInstanceOf(CustomerAddresses::class, $params['address']);
+    }
+
+    public function testTheRoomSumIncludesTheSurchargeForFurtherPersons(): void
+    {
+        $room = new InvoiceAppartment();
+        $room->setStartDate(new \DateTimeImmutable('2026-06-01'));
+        $room->setEndDate(new \DateTimeImmutable('2026-06-05'));
+        $room->setIsPerRoom(true);
+        $room->setIsFlatPrice(false);
+        $room->setPrice('80.00');
+        $room->setPersons(2);
+
+        $surcharge = new InvoicePosition();
+        $surcharge->setAmount(12); // 4 nights × 3 further persons
+        $surcharge->setPrice('15.00');
+        $surcharge->setPositionGroup('apartment_modifier');
+
+        $breakfast = new InvoicePosition();
+        $breakfast->setAmount(1);
+        $breakfast->setPrice('40.00');
+
+        $invoiceService = $this->createStub(InvoiceService::class);
+        $invoiceService->method('buildAppartmentPositions')->willReturn([$room]);
+        $invoiceService->method('buildApartmentModifierPositions')->willReturn([$surcharge]);
+        $invoiceService->method('buildMiscPositions')->willReturn([$breakfast]);
+
+        $params = $this->createService($invoiceService)->buildTemplateRenderParams(new Template(), [new Reservation()]);
+
+        self::assertSame([$surcharge], $params['apartmentModifierPositions']);
+        self::assertSame([$breakfast], $params['miscPositions']);
+        self::assertSame(500.0, $params['sumApartmentRaw']); // 4 × 80 + 12 × 15
+        self::assertSame('500,00', $params['sumApartment']);
+        self::assertSame('540,00', $params['totalPrice']);
+    }
+
+    private function createService(InvoiceService $invoiceService): ReservationService
+    {
+        return new ReservationService(
             $this->createStub(EntityManagerInterface::class),
             new RequestStack(),
             $invoiceService,
@@ -37,11 +82,5 @@ final class ReservationTemplateRenderParamsTest extends TestCase
             new \App\Service\ReservationPeriodService(),
             $this->createStub(\App\Service\Pricing\PricePromiseService::class),
         );
-        $reservation = new Reservation();
-
-        $params = $service->buildTemplateRenderParams(new Template(), [$reservation]);
-
-        self::assertSame($reservation, $params['reservation1']);
-        self::assertInstanceOf(CustomerAddresses::class, $params['address']);
     }
 }

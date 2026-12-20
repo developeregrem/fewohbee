@@ -26,8 +26,8 @@ use App\Interfaces\ITemplatePreviewProvider;
 use App\Service\ReservationService;
 use Doctrine\ORM\EntityManagerInterface;
 
-// apartmentPositions/miscPositions are plain arrays of stdClass-like objects built by
-// ReservationService::getTotalPricesForTemplate() – not Doctrine entities.
+// apartmentPositions, apartmentModifierPositions and miscPositions are unsaved invoice positions
+// built by ReservationService::getTotalPricesForTemplate().
 
 /**
  * Base implementation for reservation-based template previews.
@@ -194,7 +194,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
             [
                 'id' => 'reservation.price.total',
                 'label' => 'templates.editor.price.total',
-                'description' => 'templates.editor.price.total.desc',
+                'description' => 'templates.editor.reservation.price.total.desc',
                 'group' => 'templates.editor.group.totals',
                 'complexity' => 'simple',
                 'content' => '[[ sumApartment ]] €',
@@ -221,7 +221,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
                 'description' => 'templates.editor.reservation.appartment_positions.desc',
                 'group' => 'templates.editor.group.reservation',
                 'complexity' => 'easy',
-                'content' => "<table style=\"width: 100%;\">\n  <tbody>\n    <tr>\n      <th>{{ 'reservation.startdate'|trans }}</th>\n      <th>{{ 'reservation.enddate'|trans }}</th>\n      <th>{{ 'reservation.appartment.name'|trans }}</th>\n      <th>{{ 'reservation.persons'|trans }}</th>\n      <th style=\"text-align: right;\">{{ 'reservation.price'|trans }}</th>\n    </tr>\n    <tr data-repeat=\"apartmentPositions\" data-repeat-as=\"position\">\n      <td>[[ position.startDate|date('d.m.Y') ]]</td>\n      <td>[[ position.visibleEndDate|date('d.m.Y') ]]</td>\n      <td>[[ position.description ]]</td>\n      <td>[[ position.persons ]]</td>\n      <td style=\"text-align: right;\">[[ position.totalPrice ]] €</td>\n    </tr>\n    <tr>\n      <td colspan=\"5\" style=\"text-align: right;\">[[ sumApartment ]] €</td>\n    </tr>\n  </tbody>\n</table>",
+                'content' => "<table style=\"width: 100%;\">\n  <tbody>\n    <tr>\n      <th>{{ 'reservation.startdate'|trans }}</th>\n      <th>{{ 'reservation.enddate'|trans }}</th>\n      <th>{{ 'reservation.appartment.name'|trans }}</th>\n      <th>{{ 'reservation.persons'|trans }}</th>\n      <th style=\"text-align: right;\">{{ 'reservation.price'|trans }}</th>\n    </tr>\n    <tr data-repeat=\"apartmentPositions\" data-repeat-as=\"position\">\n      <td>[[ position.startDate|date('d.m.Y') ]]</td>\n      <td>[[ position.visibleEndDate|date('d.m.Y') ]]</td>\n      <td>[[ position.description ]]</td>\n      <td>[[ position.persons ]]</td>\n      <td style=\"text-align: right;\">[[ position.totalPrice ]] €</td>\n    </tr>\n    <tr data-repeat=\"apartmentModifierPositions\" data-repeat-as=\"position\">\n      <td colspan=\"4\">[[ position.description ]]</td>\n      <td style=\"text-align: right;\">[[ position.totalPrice ]] €</td>\n    </tr>\n    <tr>\n      <td colspan=\"5\" style=\"text-align: right;\">[[ sumApartment ]] €</td>\n    </tr>\n  </tbody>\n</table>",
             ],
             [
                 // A table like the one of the rooms; without further services it is left out
@@ -248,6 +248,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
             'sumMiscRaw' => ['type' => 'scalar'],
             'totalPriceRaw' => ['type' => 'scalar'],
             'apartmentPositions' => ['class' => InvoiceAppartment::class, 'collection' => true],
+            'apartmentModifierPositions' => ['class' => InvoicePosition::class, 'collection' => true],
             'miscPositions' => ['class' => InvoicePosition::class, 'collection' => true],
         ];
     }
@@ -369,6 +370,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
             'sumMisc' => number_format(40.0, 2, ',', '.'),
             'totalPrice' => number_format(400.0, 2, ',', '.'),
             'apartmentPositions' => [],
+            'apartmentModifierPositions' => [],
             'miscPositions' => [],
         ];
 

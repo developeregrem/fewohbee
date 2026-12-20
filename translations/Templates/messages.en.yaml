@@ -333,8 +333,9 @@ templates.preview.snippet.pdf_header.desc: Adds a header that appears at the top
 templates.preview.snippet.bookingjournal.positions.desc: Inserts a table with all entries for the selected month, including accounts, amounts, and documents.
 templates.preview.snippet.gdpr.addresses.desc: Inserts one block per stored customer address with postal and contact details.
 templates.preview.snippet.gdpr.reservations.desc: Inserts one block per reservation with stay, booking source, guest count, and invoices.
-templates.editor.reservation.appartment_positions.desc: Inserts a table with all booked rooms, stay dates, guest counts, and prices, with the sum below.
+templates.editor.reservation.appartment_positions.desc: Inserts a table with all booked rooms, stay dates, guest counts, and prices, followed by the surcharges and discounts on the room price (e.g. per additional person) and the sum.
 templates.editor.reservation.misc_positions.desc: Inserts a table with all further services of the reservation, with number, unit price and price, and the sum below. Without any, the table is left out.
+templates.editor.reservation.price.total.desc: Returns the total price of all rooms, with the surcharges and discounts on the room price.
 templates.send: Send
 templates.file.label: Label
 templates.correspondence.delete.ask: 'Delete this document?'

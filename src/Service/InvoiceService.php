@@ -1290,7 +1290,10 @@ class InvoiceService
         $positionAppartment->setEndDate($end);
         $positionAppartment->setVat($price->getVat());
         $positionAppartment->setPrice($rate->unit);
-        $positionAppartment->setPersons($reservation->getPersons());
+        // A per-room price with a surcharge includes only some of the persons; the others are on
+        // the surcharge line, so the room line names the included ones and the two add up.
+        $persons = $reservation->getPersons();
+        $positionAppartment->setPersons($persons - $rate->extraPersons($persons));
         $positionAppartment->setBeds($reservation->getAppartment()->getBedsMax());
         $positionAppartment->setIncludesVat($rate->includesVat);
         $positionAppartment->setIsFlatPrice($rate->isFlatPrice);

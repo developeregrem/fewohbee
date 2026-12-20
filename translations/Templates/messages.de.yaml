@@ -298,8 +298,9 @@ templates.preview.snippet.pdf_header.desc: 'Fügt eine Kopfzeile hinzu, die auf 
 templates.preview.snippet.bookingjournal.positions.desc: 'Fügt eine Tabelle mit allen Buchungen des gewählten Monats und ihren Konten, Beträgen und Belegen ein.'
 templates.preview.snippet.gdpr.addresses.desc: 'Fügt für jede gespeicherte Kundenadresse einen Block mit Anschrift und Kontaktdaten ein.'
 templates.preview.snippet.gdpr.reservations.desc: 'Fügt für jede Reservierung einen Block mit Aufenthalt, Buchungsquelle, Gästezahl und Rechnungen ein.'
-templates.editor.reservation.appartment_positions.desc: 'Fügt eine Tabelle mit allen gebuchten Zimmern, Aufenthaltszeiträumen, Gästezahlen und Preisen ein, darunter die Summe.'
+templates.editor.reservation.appartment_positions.desc: 'Fügt eine Tabelle mit allen gebuchten Zimmern, Aufenthaltszeiträumen, Gästezahlen und Preisen ein, darunter die Aufschläge und Ermäßigungen zum Zimmerpreis (z. B. je weitere Person) und die Summe.'
 templates.editor.reservation.misc_positions.desc: 'Fügt eine Tabelle mit allen weiteren Leistungen der Reservierung ein, mit Anzahl, Einzelpreis und Preis, darunter die Summe. Hat die Reservierung keine, entfällt die Tabelle.'
+templates.editor.reservation.price.total.desc: 'Gibt den Gesamtpreis aller Zimmer aus, mit den Aufschlägen und Ermäßigungen zum Zimmerpreis.'
 templates.send: Senden
 templates.file.label: Bezeichnung
 templates.correspondence.delete.ask: 'Dieses Dokument wirklich löschen?'
