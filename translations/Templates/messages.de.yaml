@@ -263,6 +263,13 @@ templates.editor.row.if_clear: 'Bedingung entfernen'
 templates.editor.snippets.placeholder: 'Baustein einfügen'
 templates.editor.snippets.insert: Einfügen
 templates.editor.snippets.sidebar: Bausteine
+templates.editor.group.reservation: Reservierung
+templates.editor.group.totals: Summen
+templates.editor.group.invoice: Rechnung
+templates.editor.group.bookingjournal: Buchungsjournal
+templates.editor.group.operations: Betriebsbericht
+templates.editor.group.gdpr: DSGVO
+templates.editor.group.pdf: 'Kopf- und Fußzeile'
 templates.editor.tab.edit: Bearbeiten
 templates.editor.tab.preview: Vorschau
 templates.recipient: Empfänger

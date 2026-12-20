@@ -297,6 +297,13 @@ templates.editor.row.if_clear: Clear condition
 templates.editor.snippets.placeholder: Insert snippet
 templates.editor.snippets.insert: Insert
 templates.editor.snippets.sidebar: Building blocks
+templates.editor.group.reservation: Reservation
+templates.editor.group.totals: Totals
+templates.editor.group.invoice: Invoice
+templates.editor.group.bookingjournal: Booking Journal
+templates.editor.group.operations: Operations report
+templates.editor.group.gdpr: GDPR
+templates.editor.group.pdf: Header and footer
 templates.editor.tab.edit: Edit
 templates.editor.tab.preview: Preview
 templates.recipient: Recipient

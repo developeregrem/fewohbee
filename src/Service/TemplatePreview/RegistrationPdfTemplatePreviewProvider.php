@@ -30,7 +30,7 @@ class RegistrationPdfTemplatePreviewProvider extends AbstractReservationTemplate
             'id' => 'pdf.header',
             'label' => 'templates.preview.snippet.pdf_header',
             'description' => 'templates.preview.snippet.pdf_header.desc',
-            'group' => 'PDF',
+            'group' => 'templates.editor.group.pdf',
             'complexity' => 'simple',
             'content' => '<div class="header">\n  <p>Header</p>\n</div>',
         ];
@@ -38,7 +38,7 @@ class RegistrationPdfTemplatePreviewProvider extends AbstractReservationTemplate
             'id' => 'pdf.footer',
             'label' => 'templates.preview.snippet.pdf_footer',
             'description' => 'templates.editor.footer.desc',
-            'group' => 'PDF',
+            'group' => 'templates.editor.group.pdf',
             'complexity' => 'simple',
             'content' => '<div class="footer">\n  <p>Footer</p>\n</div>',
         ];
