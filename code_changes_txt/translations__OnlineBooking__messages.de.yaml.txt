@@ -1,0 +1,24 @@
+diff --git a/translations/OnlineBooking/messages.de.yaml b/translations/OnlineBooking/messages.de.yaml
+index 2e2344da..e45ba3de 100644
+--- a/translations/OnlineBooking/messages.de.yaml
++++ b/translations/OnlineBooking/messages.de.yaml
+@@ -17,6 +17,7 @@ online_booking:
+     restrictions_saved: "Kategorie-Beschränkungen wurden gespeichert."
+     invalid_token: "Ungültiges Sicherheitstoken. Bitte versuchen Sie es erneut."
+   error:
++    terms_not_accepted: "Bitte akzeptieren Sie die AGB, um die Buchung abzuschließen."
+     disabled: "Die Onlinebuchung ist deaktiviert."
+     invalid_status_config: "Die Statuskonfiguration der Onlinebuchung ist ungültig."
+     reservation_origin_missing: "Die konfigurierte Reservierungsherkunft fehlt oder ist ungültig."
+@@ -140,6 +141,11 @@ online_booking:
+     form_invalid_title: "Speichern nicht möglich"
+     form_invalid_hint: "Beim Aktivieren der Onlinebuchung müssen Anfrage-Status, Buchungs-Status und Reservierungsherkunft gesetzt sein."
+   public:
++    accept_terms_prefix: "Ich habe die"
++    terms_link: "AGB / Stornierungsbedingungen"
++    accept_terms_suffix: "gelesen und akzeptiere sie."
++    terms_modal_title: "AGB / Stornierungsbedingungen"
++    close: "Schließen"
+     language: "Sprache"
+     room_fallback: "Zimmer"
+     page_title: "Online-Buchung"
