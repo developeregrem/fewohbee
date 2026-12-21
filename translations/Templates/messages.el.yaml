@@ -288,8 +288,6 @@ templates.preview.snippet.reservation_total: Σύνολο κράτησης
 templates.preview.snippet.reservation_loop: Επαναλαμβανόμενο μπλοκ κράτησης
 templates.preview.snippet.reservation_apartment_positions_row: Πίνακας γραμμών 
   δωματίων κράτησης
-templates.preview.snippet.reservation_misc_positions_line: Γραμμή διαφόρων 
-  στοιχείων κράτησης
 templates.preview.snippet.invoice_number: Αριθμός τιμολογίου
 templates.preview.snippet.invoice_date: Ημερομηνία τιμολογίου
 templates.preview.snippet.invoice_totals: Σύνολα τιμολογίου

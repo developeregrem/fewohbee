@@ -22,7 +22,7 @@ ROLE_RESERVATIONS: Reservations
 ROLE_CUSTOMERS: Customers
 ROLE_INVOICES: Invoices
 ROLE_STATISTICS: Statistics
-ROLE_CASHJOURNAL: Cash journal
+ROLE_CASHJOURNAL: Booking Journal
 ROLE_RESERVATIONS_RO: Reservations read-only
 ROLE_OPERATIONS: Operations
 user.oidc.badge: SSO

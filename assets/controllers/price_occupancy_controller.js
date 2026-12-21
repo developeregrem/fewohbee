@@ -70,7 +70,7 @@ export default class extends Controller {
         const empty = '' === this.personsTarget.value.trim();
         this.personsTarget.required = !optional;
         this.personsTarget.placeholder = optional ? this.personsTarget.dataset.placeholderAny : '';
-        this.personsRequiredTargets.forEach((mark) => mark.classList.toggle('d-none', optional));
+        this.personsRequiredTargets.forEach((label) => label.classList.toggle('required', !optional));
         this.personsScopeTargets.forEach((text) => {
             text.textContent = upTo ? text.dataset.upTo : text.dataset.exact;
             text.classList.toggle('d-none', optional && empty);

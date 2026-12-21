@@ -356,6 +356,54 @@ final class TemplatesServiceTest extends TestCase
         self::assertStringContainsString('<htmlpagefooter name="footer">Footer</htmlpagefooter>', $output);
     }
 
+    public function testAFooterKeepsColumnsBuiltFromNestedContainers(): void
+    {
+        $output = $this->createService()->renderTemplateString(
+            '<p>Body</p><div class="footer"><div>Bank</div><div><div>Kontakt</div></div></div><p>Ende</p>',
+            []
+        );
+
+        self::assertStringContainsString('<htmlpagefooter name="footer"><div>Bank</div><div><div>Kontakt</div></div></htmlpagefooter><sethtmlpagefooter name="footer" value="on" page="ALL"></sethtmlpagefooter><p>Ende</p>', $output);
+    }
+
+    public function testAFooterAtTheEndOfAPdfIsPlacedFirstSoEveryPageHasIt(): void
+    {
+        $frame = '<htmlpagefooter name="footer">Fuß</htmlpagefooter><sethtmlpagefooter name="footer" value="on" page="ALL"></sethtmlpagefooter>';
+
+        self::assertSame('<html><body>'.$frame.'<p>Rechnung</p></body></html>', $this->writtenToMpdf('<html><body><p>Rechnung</p>'.$frame.'</body></html>'));
+        self::assertSame($frame.'<p>Rechnung</p>', $this->writtenToMpdf('<p>Rechnung</p>'.$frame), 'Without a body the frame goes first');
+        self::assertSame('<p>Rechnung</p>', $this->writtenToMpdf('<p>Rechnung</p>'), 'Without a frame nothing moves');
+    }
+
+    /** The HTML getPDFOutput() hands to mPDF. */
+    private function writtenToMpdf(string $html): string
+    {
+        $written = '';
+        $mpdf = $this->createStub(\Mpdf\Mpdf::class);
+        $mpdf->method('WriteHTML')->willReturnCallback(static function (string $html) use (&$written): void {
+            $written = $html;
+        });
+        $mpdf->method('Output')->willReturn('%PDF-');
+        $mpdfs = $this->createStub(MpdfService::class);
+        $mpdfs->method('getMpdf')->willReturn($mpdf);
+
+        $service = new TemplatesService(
+            $this->createSandbox(),
+            $this->createStub(EntityManagerInterface::class),
+            new RequestStack(),
+            $mpdfs,
+            $this->createStub(TranslatorInterface::class),
+            $this->createStub(TemplateRenderParamsResolver::class),
+            $this->createStub(FilesystemOperator::class)
+        );
+        $template = new Template();
+        $template->setParams(json_encode(['orientation' => 'P', 'marginLeft' => 25.0, 'marginRight' => 20.0, 'marginTop' => 20.0,
+            'marginBottom' => 20.0, 'marginHeader' => 9.0, 'marginFooter' => 9.0]));
+        $service->getPDFOutput($html, 'test', $template);
+
+        return $written;
+    }
+
     // ─── Template include tests ─────────────────────────────────────────────
 
     public function testResolveTemplateIncludesReplacesSpanWithContent(): void

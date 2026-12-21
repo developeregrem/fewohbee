@@ -804,7 +804,9 @@ class ReservationService
 
     /**
      * Collects the sum of all prices for the given reservations, e.g. to be used in templates.
-     * Raw sums stay integer zero when their position list is empty.
+     * Raw sums stay integer zero when their position list is empty. The room sum includes the
+     * surcharges and discounts on the room price (further persons, guest categories), as the
+     * reservation's own price overview does.
      *
      * @param array<Reservation> $reservations
      *
@@ -816,6 +818,7 @@ class ReservationService
      *     sumMisc: string,
      *     totalPrice: string,
      *     apartmentPositions: list<\App\Entity\InvoiceAppartment>,
+     *     apartmentModifierPositions: list<\App\Entity\InvoicePosition>,
      *     miscPositions: list<\App\Entity\InvoicePosition>
      * }
      */
@@ -827,6 +830,7 @@ class ReservationService
         foreach ($reservations as $reservation) {
             array_push($invoicePositionsAppartmentsArray, ...$this->is->buildAppartmentPositions($reservation));
         }
+        $apartmentModifierPositions = array_values($this->is->buildApartmentModifierPositions($reservations));
 
         // collect sums
         $sumApartment = 0;
@@ -840,6 +844,9 @@ class ReservationService
         foreach ($invoicePositionsAppartmentsArray as $position) {
             $sumApartment += $position->getTotalPriceRaw();
         }
+        foreach ($apartmentModifierPositions as $position) {
+            $sumApartment += $position->getTotalPriceRaw();
+        }
 
         return [
             'sumApartmentRaw' => $sumApartment,
@@ -849,6 +856,7 @@ class ReservationService
             'sumMisc' => number_format($sumMisc, 2, ',', '.'),
             'totalPrice' => number_format($sumApartment + $sumMisc, 2, ',', '.'),
             'apartmentPositions' => $invoicePositionsAppartmentsArray,
+            'apartmentModifierPositions' => $apartmentModifierPositions,
             'miscPositions' => $invoicePositionsMiscellaneousArray,
         ];
     }

@@ -26,8 +26,8 @@ use App\Interfaces\ITemplatePreviewProvider;
 use App\Service\ReservationService;
 use Doctrine\ORM\EntityManagerInterface;
 
-// apartmentPositions/miscPositions are plain arrays of stdClass-like objects built by
-// ReservationService::getTotalPricesForTemplate() – not Doctrine entities.
+// apartmentPositions, apartmentModifierPositions and miscPositions are unsaved invoice positions
+// built by ReservationService::getTotalPricesForTemplate().
 
 /**
  * Base implementation for reservation-based template previews.
@@ -107,7 +107,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
                 'id' => 'reservation.check_in_times',
                 'label' => 'templates.editor.check_in_times',
                 'description' => 'templates.editor.check_in_times.desc',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'easy',
                 'content' => "<p data-if=\"check_in_times(reservation1.appartment.object)\">[[ check_in_times(reservation1.appartment.object) ]]</p>\n<p data-if=\"reservation1.appartment.object.checkInNote\">[[ reservation1.appartment.object|localized('checkInNote') ]]</p>",
             ],
@@ -115,7 +115,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
                 'id' => 'reservation.guest_checkin_link',
                 'label' => 'templates.editor.guest_checkin_link',
                 'description' => 'templates.editor.guest_checkin_link.desc',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'easy',
                 'content' => "<p data-if=\"guest_checkin_url(reservation1)\"><a href=\"[[ guest_checkin_url(reservation1) ]]\">{{ 'guest_checkin.template.link_text'|trans }}</a></p>",
             ],
@@ -123,14 +123,14 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
                 'id' => 'reservation.opening_hours',
                 'label' => 'templates.editor.opening_hours',
                 'description' => 'templates.editor.opening_hours.desc',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'easy',
                 'content' => "<p data-if=\"opening_hours(reservation1.appartment.object)\">{{ 'object.opening_hours'|trans }}: [[ opening_hours(reservation1.appartment.object) ]]</p>\n<p data-if=\"reservation1.appartment.object.openingHoursNote\">[[ reservation1.appartment.object.openingHoursNote ]]</p>",
             ],
             [
                 'id' => 'reservation.booker.salutation',
                 'label' => 'customer.salutation',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'simple',
                 // In the language of the template, so a language variant greets in its language.
                 'content' => '[[ reservation1.booker.salutation|salutation_label ]]',
@@ -138,64 +138,64 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
             [
                 'id' => 'reservation.booker.lastname',
                 'label' => 'customer.lastname',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'simple',
                 'content' => '[[ reservation1.booker.lastname ]]',
             ],
             [
                 'id' => 'reservation.booker.firstname',
                 'label' => 'customer.firstname',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'simple',
                 'content' => '[[ reservation1.booker.firstname ]]',
             ],
             [
                 'id' => 'reservation.booker.birthday',
                 'label' => 'customer.birthday',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'simple',
                 'content' => "[[ reservation1.booker.birthday|date('d.m.Y') ]]",
             ],
             [
                 'id' => 'reservation.address.company',
                 'label' => 'templates.editor.company',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'simple',
                 'content' => '[[ address.company ]]',
             ],
             [
                 'id' => 'reservation.address.address',
                 'label' => 'templates.editor.address',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'simple',
                 'content' => '[[ address.address ]]',
             ],
             [
                 'id' => 'reservation.address.zip',
                 'label' => 'templates.editor.zip',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'simple',
                 'content' => '[[ address.zip ]]',
             ],
             [
                 'id' => 'reservation.address.city',
                 'label' => 'templates.editor.city',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'simple',
                 'content' => '[[ address.city ]]',
             ],
             [
                 'id' => 'reservation.address.phone',
                 'label' => 'templates.editor.phone',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'simple',
                 'content' => '[[ address.phone ]]',
             ],
             [
                 'id' => 'reservation.price.total',
                 'label' => 'templates.editor.price.total',
-                'description' => 'templates.editor.price.total.desc',
-                'group' => 'Totals',
+                'description' => 'templates.editor.reservation.price.total.desc',
+                'group' => 'templates.editor.group.totals',
                 'complexity' => 'simple',
                 'content' => '[[ sumApartment ]] €',
             ],
@@ -203,7 +203,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
                 'id' => 'reservation.price.misc',
                 'label' => 'templates.editor.misc.total',
                 'description' => 'templates.editor.misc.total.desc',
-                'group' => 'Totals',
+                'group' => 'templates.editor.group.totals',
                 'complexity' => 'simple',
                 'content' => '[[ sumMisc ]] €',
             ],
@@ -211,7 +211,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
                 'id' => 'reservation.price.sum',
                 'label' => 'templates.editor.price.sum',
                 'description' => 'templates.editor.price.sum.desc',
-                'group' => 'Totals',
+                'group' => 'templates.editor.group.totals',
                 'complexity' => 'simple',
                 'content' => '[[ totalPrice ]] €',
             ],
@@ -219,17 +219,18 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
                 'id' => 'reservation.apartment_positions.row',
                 'label' => 'templates.editor.appartment.positions',
                 'description' => 'templates.editor.reservation.appartment_positions.desc',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'easy',
-                'content' => "<table style=\"width:100%; border-collapse: collapse;\"><tr><th>{{ 'reservation.startdate'|trans }}</th><th>{{ 'reservation.enddate'|trans }}</th><th>{{ 'reservation.appartment.name'|trans }}</th><th>{{ 'reservation.persons'|trans }}</th><th>{{ 'reservation.price'|trans }}</th></tr><tr data-repeat=\"apartmentPositions\" data-repeat-as=\"position\"><td>[[ position.startDate|date('d.m.Y') ]]</td><td>[[ position.visibleEndDate|date('d.m.Y') ]]</td><td>[[ position.description ]]</td><td>[[ position.persons ]]</td><td>[[ position.totalPrice ]] €</td></tr></table>",
+                'content' => "<table style=\"width: 100%;\">\n  <tbody>\n    <tr>\n      <th>{{ 'reservation.startdate'|trans }}</th>\n      <th>{{ 'reservation.enddate'|trans }}</th>\n      <th>{{ 'reservation.appartment.name'|trans }}</th>\n      <th>{{ 'reservation.persons'|trans }}</th>\n      <th style=\"text-align: right;\">{{ 'reservation.price'|trans }}</th>\n    </tr>\n    <tr data-repeat=\"apartmentPositions\" data-repeat-as=\"position\">\n      <td>[[ position.startDate|date('d.m.Y') ]]</td>\n      <td>[[ position.visibleEndDate|date('d.m.Y') ]]</td>\n      <td>[[ position.description ]]</td>\n      <td>[[ position.persons ]]</td>\n      <td style=\"text-align: right;\">[[ position.totalPrice ]] €</td>\n    </tr>\n    <tr data-repeat=\"apartmentModifierPositions\" data-repeat-as=\"position\">\n      <td colspan=\"4\">[[ position.description ]]</td>\n      <td style=\"text-align: right;\">[[ position.totalPrice ]] €</td>\n    </tr>\n    <tr>\n      <td colspan=\"5\" style=\"text-align: right;\">[[ sumApartment ]] €</td>\n    </tr>\n  </tbody>\n</table>",
             ],
             [
-                'id' => 'reservation.misc_positions.line',
+                // A table like the one of the rooms; without further services it is left out
+                'id' => 'reservation.misc_positions.table',
                 'label' => 'templates.editor.misc.positions',
                 'description' => 'templates.editor.reservation.misc_positions.desc',
-                'group' => 'Reservation',
+                'group' => 'templates.editor.group.reservation',
                 'complexity' => 'easy',
-                'content' => '<span data-repeat="miscPositions" data-repeat-as="position">[[ position.description ]]: [[ position.totalPrice ]] €<br /></span>',
+                'content' => "<table style=\"width: 100%;\" data-if=\"miscPositions\">\n  <tbody>\n    <tr>\n      <th>{{ 'invoice.position.service'|trans }}</th>\n      <th>{{ 'invoice.position.amount'|trans }}</th>\n      <th style=\"text-align: right;\">{{ 'invoice.price.single'|trans }}</th>\n      <th style=\"text-align: right;\">{{ 'reservation.price'|trans }}</th>\n    </tr>\n    <tr data-repeat=\"miscPositions\" data-repeat-as=\"position\">\n      <td>[[ position.description ]]</td>\n      <td>[[ position.amount ]]</td>\n      <td style=\"text-align: right;\">[[ position.priceFormated ]] €</td>\n      <td style=\"text-align: right;\">[[ position.totalPrice ]] €</td>\n    </tr>\n    <tr>\n      <td colspan=\"4\" style=\"text-align: right;\">[[ sumMisc ]] €</td>\n    </tr>\n  </tbody>\n</table>",
             ],
         ];
     }
@@ -247,6 +248,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
             'sumMiscRaw' => ['type' => 'scalar'],
             'totalPriceRaw' => ['type' => 'scalar'],
             'apartmentPositions' => ['class' => InvoiceAppartment::class, 'collection' => true],
+            'apartmentModifierPositions' => ['class' => InvoicePosition::class, 'collection' => true],
             'miscPositions' => ['class' => InvoicePosition::class, 'collection' => true],
         ];
     }
@@ -368,6 +370,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
             'sumMisc' => number_format(40.0, 2, ',', '.'),
             'totalPrice' => number_format(400.0, 2, ',', '.'),
             'apartmentPositions' => [],
+            'apartmentModifierPositions' => [],
             'miscPositions' => [],
         ];
 

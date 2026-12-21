@@ -25,7 +25,7 @@ price.collapsable.group.2.description: 'Saisonale Informationen'
 price.collapsable.group.3.description: 'Appartment spezifisch'
 price.collapsable.group.4.description: 'Paket mit mehreren Steuersätzen (optional)'
 price.package.enable: 'Als Paket konfigurieren'
-price.package.hint: 'Teile diesen Preis in Komponenten mit unterschiedlichen Steuersätzen auf (z. B. Speisen 7 %, Getränke 19 %). Die Komponenten erscheinen als separate Rechnungspositionen.'
+price.package.hint: 'Teile diesen Preis in Komponenten mit unterschiedlichen Steuersätzen auf (z. B. Speisen 7 %, Getränke 19 %). Die Komponenten erscheinen als separate Rechnungspositionen.'
 price.package.col.description: Beschreibung
 price.package.col.vat: USt
 price.package.col.allocation_type: Art

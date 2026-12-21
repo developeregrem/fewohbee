@@ -22,14 +22,14 @@ const personsField = (page) => page.evaluate(() => {
     const field = document.querySelector('#modal-content-ajax [name="number-of-persons-new"]');
     const scope = document.getElementById('number-of-persons-scope-new');
     const help = document.getElementById('number-of-persons-help-new');
-    const star = document.querySelector('#modal-content-ajax [data-price-occupancy-target="personsRequired"]');
+    const label = document.querySelector('#modal-content-ajax [data-price-occupancy-target="personsRequired"]');
     const helpIs = Object.entries(help.dataset).find(([, text]) => text === help.textContent)?.[0] ?? null;
 
     return {
         required: field.required,
         valid: field.checkValidity(),
         placeholderAny: field.placeholder !== '' && field.placeholder === field.dataset.placeholderAny,
-        star: !star.classList.contains('d-none'),
+        star: label.classList.contains('required'),
         scope: scope.classList.contains('d-none') ? null : (scope.textContent === scope.dataset.upTo ? 'upTo' : 'exact'),
         help: helpIs,
     };

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Entity\InvoicePosition;
 use App\Entity\Template;
 use App\Entity\TemplateType;
 use App\Entity\User;
+use App\Service\TemplatesService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -51,6 +53,55 @@ final class TemplatesEditorApiTest extends WebTestCase
 
         self::assertSame('Gibt die Rechnungsnummer aus.', $snippetsById['invoice.number']['description'] ?? null);
         self::assertArrayNotHasKey('description', $snippetsById['invoice.firstname']);
+    }
+
+    public function testTheFurtherServicesOfAReservationAreInsertedAsTableLikeTheRooms(): void
+    {
+        $client = self::createClient();
+        $client->loginUser($this->getAdminUser(), 'main');
+
+        $type = $this->requireTemplateType('TEMPLATE_RESERVATION_EMAIL');
+        $client->request('GET', '/settings/templates/snippets/'.$type->getId());
+
+        self::assertResponseIsSuccessful();
+        $snippets = array_column(json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR), 'content', 'id');
+        $table = $snippets['reservation.misc_positions.table'] ?? '';
+        self::assertMatchesRegularExpression('#<th>Leistung</th>\s*<th>Anzahl</th>\s*<th style="text-align: right;">Einzelpreis</th>\s*<th style="text-align: right;">Preis</th>#', $table);
+
+        $breakfast = new InvoicePosition();
+        $breakfast->setDescription('Frühstück');
+        $breakfast->setAmount(4);
+        $breakfast->setPrice('12.50');
+        $templates = self::getContainer()->get(TemplatesService::class);
+
+        $rendered = $templates->renderTemplateString($table, ['miscPositions' => [$breakfast], 'sumMisc' => '50,00']);
+        self::assertMatchesRegularExpression('#<td>Frühstück</td>\s*<td>4</td>\s*<td style="text-align: right;">12,50 €</td>\s*<td style="text-align: right;">50,00 €</td>#', $rendered);
+        self::assertStringContainsString('<td colspan="4" style="text-align: right;">50,00 €</td>', $rendered, 'The sum below, as on the invoice');
+        self::assertStringNotContainsString('<table', $templates->renderTemplateString($table, ['miscPositions' => [], 'sumMisc' => '0,00']),
+            'Without further services there is no empty table.');
+    }
+
+    public function testTheRoomTableOfAReservationListsTheSurchargeAboveItsSum(): void
+    {
+        $client = self::createClient();
+        $client->loginUser($this->getAdminUser(), 'main');
+
+        $type = $this->requireTemplateType('TEMPLATE_RESERVATION_EMAIL');
+        $client->request('GET', '/settings/templates/snippets/'.$type->getId());
+
+        self::assertResponseIsSuccessful();
+        $snippets = array_column(json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR), 'content', 'id');
+        $table = $snippets['reservation.apartment_positions.row'] ?? '';
+
+        $surcharge = new InvoicePosition();
+        $surcharge->setDescription('Aufschlag je weitere Person (4 Nächte × 3 Personen)');
+        $surcharge->setAmount(12);
+        $surcharge->setPrice('15.00');
+        $templates = self::getContainer()->get(TemplatesService::class);
+
+        $rendered = $templates->renderTemplateString($table, ['apartmentPositions' => [], 'apartmentModifierPositions' => [$surcharge], 'sumApartment' => '500,00']);
+        self::assertMatchesRegularExpression('#<td colspan="4">Aufschlag je weitere Person \(4 Nächte × 3 Personen\)</td>\s*<td style="text-align: right;">180,00 €</td>\s*</tr>\s*<tr>\s*<td colspan="5" style="text-align: right;">500,00 €</td>#', $rendered,
+            'The surcharge is a line of the room table, so the sum below adds up');
     }
 
     public function testPreviewRenderReturnsFriendlyErrorPayload(): void

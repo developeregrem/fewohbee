@@ -304,6 +304,11 @@ export default class extends Controller {
         this.post(form.dataset.url, serializeForm(form));
     }
 
+    /** The origin of a new booking decides its prices: the preview loads anew with them, on the same tab */
+    changeOrigin() {
+        this.showDetails(this.activeTab(), false);
+    }
+
     /** An extra price or waiving the tourist tax: saved at once, the prices shown again */
     togglePrice(event) {
         const checkbox = event.currentTarget;

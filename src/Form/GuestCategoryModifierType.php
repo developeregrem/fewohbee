@@ -66,6 +66,7 @@ class GuestCategoryModifierType extends AbstractType
             ])
             ->add('active', CheckboxType::class, [
                 'label' => 'guest_category_modifier.field.active',
+                'label_attr' => ['class' => 'checkbox-switch'],
                 'required' => false,
             ])
         ;
