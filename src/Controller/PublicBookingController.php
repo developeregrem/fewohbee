@@ -111,6 +111,10 @@ class PublicBookingController extends AbstractController
                 $preview = $publicBookingService->buildSelectionPreview($booking->dateFrom, $booking->dateTo, $booking->persons, $booking->roomsCount, $booking->occupancySelection, $booking->extrasSelection, $booking->guestCounts, $calendarRoom);
                 $view = $viewFactory->applyPreviewResult($view, $preview, 3);
             } elseif ('submit' === $intent) {
+                if (!$request->request->getBoolean('terms_accepted')) {
+                    throw new PublicBookingException('online_booking.error.terms_not_accepted');
+                }
+
                 $result = $quota->submit(
                     $request->getClientIp() ?? 'unknown',
                     $booking->booker->email,

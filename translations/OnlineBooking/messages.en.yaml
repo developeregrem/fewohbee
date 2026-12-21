@@ -17,6 +17,7 @@ online_booking:
     restrictions_saved: "Category restrictions saved."
     invalid_token: "Invalid security token. Please try again."
   error:
+    terms_not_accepted: "Please accept the terms and conditions to complete the booking."
     disabled: "Online booking is disabled."
     invalid_status_config: "Online booking status configuration is invalid."
     reservation_origin_missing: "Configured reservation origin is missing or invalid."
@@ -140,6 +141,11 @@ online_booking:
     form_invalid_title: "Cannot save settings"
     form_invalid_hint: "When enabling online booking, you must set an inquiry status, booking status, and reservation origin."
   public:
+    accept_terms_prefix: "I have read and accept the"
+    terms_link: "terms and conditions / cancellation policy"
+    accept_terms_suffix: "."
+    terms_modal_title: "Terms and conditions / cancellation policy"
+    close: "Close"
     language: "Language"
     room_fallback: "Room"
     page_title: "Online Booking"
