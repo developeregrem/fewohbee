@@ -273,6 +273,10 @@ final class ReceiptProposalMatcher
         }
 
         $line['appliedProposalId'] = (int) $proposal->getId();
+        // A line driven by a receipt is no longer a rule line: drop any rule that filled it at upload
+        // so "reapply rules" and a later rule re-run leave the receipt's values alone.
+        $line['appliedRuleId'] = null;
+        unset($line['ruleWarning']);
         // Applying it here is a user action; autoAssignUnambiguous() flips this
         // flag afterwards for the lines it fills on its own.
         $line['appliedProposalAuto'] = false;

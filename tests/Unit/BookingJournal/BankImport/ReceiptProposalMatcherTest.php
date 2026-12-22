@@ -240,6 +240,28 @@ final class ReceiptProposalMatcherTest extends TestCase
         self::assertSame(ImportState::LINE_STATUS_READY, $line['status']);
     }
 
+    public function testApplyingAReceiptDropsAnyRuleThatFilledTheLine(): void
+    {
+        // A rule filled the line at upload, then the receipt is applied on top. The line is now driven
+        // by the receipt, so it must stop counting as a rule line - otherwise "reapply rules" or a later
+        // rule re-run would overwrite the receipt's values while the proposal stays linked and booked.
+        $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [
+            $this->part('303.92', '19', '4930'),
+        ], 'RE-2026-5');
+        $line = $this->stateWithLine([
+            'amount' => '-303.92',
+            'valueDate' => '2026-12-03',
+            'appliedRuleId' => 99,
+            'ruleWarning' => ['type' => 'x'],
+        ])->lines[0];
+
+        $this->matcher([$proposal])->applyToLine($line, $proposal, $this->bankAccount());
+
+        self::assertSame(77, $line['appliedProposalId']);
+        self::assertNull($line['appliedRuleId'], 'a receipt-driven line is no longer a rule line');
+        self::assertArrayNotHasKey('ruleWarning', $line, 'the rule warning goes with the rule');
+    }
+
     public function testAppliesAMultiPositionReceiptAsSplits(): void
     {
         $proposal = $this->proposal(78, '117.00', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [

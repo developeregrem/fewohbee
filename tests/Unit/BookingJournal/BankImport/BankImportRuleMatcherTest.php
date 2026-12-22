@@ -110,6 +110,30 @@ final class BankImportRuleMatcherTest extends TestCase
         self::assertSame(ImportState::LINE_STATUS_READY, $state->lines[0]['status']);
     }
 
+    public function testRulesSkipALineDrivenByAReceipt(): void
+    {
+        // Point N4: once a receipt drives the line, neither a rule re-run (annotate) nor "reapply rules"
+        // may touch it - otherwise a rule would overwrite the receipt's accounts while the proposal stays
+        // linked and counted as booked.
+        $rule = $this->createRule(1, 50, [
+            ['field' => BankImportRule::CONDITION_FIELD_COUNTERPARTY_NAME,
+             'operator' => BankImportRule::CONDITION_OP_CONTAINS,
+             'value' => 'PayPal'],
+        ], ['mode' => BankImportRule::ACTION_MODE_ASSIGN, 'debitAccountId' => 500]);
+
+        $matcher = $this->createMatcher([$rule]);
+        $state = $this->createStateWithLines([
+            ['counterpartyName' => 'PayPal', 'amount' => '-19.99',
+             'appliedProposalId' => 77, 'appliedRuleId' => 1, 'userDebitAccountId' => 4930],
+        ]);
+
+        $matcher->annotate($state, $this->createBankAccount());
+        $touched = $matcher->reapplyPreviouslyAppliedRules($state, $this->createBankAccount());
+
+        self::assertSame(0, $touched, 'reapply leaves a receipt-driven line untouched');
+        self::assertSame(4930, $state->lines[0]['userDebitAccountId'], 'the receipt accounts stay');
+    }
+
     public function testAnnotateLineAppliesRuleOnlyToRequestedLine(): void
     {
         $rule = $this->createRule(1, 50, [
