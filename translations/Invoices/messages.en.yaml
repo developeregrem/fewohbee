@@ -161,9 +161,9 @@ invoice.einvoice.violation.sellerElectronicAddress: Company invoice email (elect
 invoice.einvoice.violation.sellerContact: Contact name, phone or email is missing (edit settings)
 invoice.einvoice.violation.accountIBAN: IBAN is missing (edit settings)
 invoice.einvoice.violation.accountIBANBIC: IBAN or BIC is missing (edit settings)
-invoice.einvoice.violation.cardNumber: Card number is missing for card payment (edit invoice)
-invoice.einvoice.violation.customerIBAN: Customer IBAN is missing for direct debit (edit invoice)
-invoice.einvoice.violation.mandateReference: 'Mandate reference is missing for direct debit (required for XRechnung; edit invoice)'
+invoice.einvoice.violation.cardNumber: 'Card number is missing for card payment (edit invoice, "Payment details" of the guest)'
+invoice.einvoice.violation.customerIBAN: 'Customer IBAN is missing for direct debit (edit invoice, "Payment details" of the guest)'
+invoice.einvoice.violation.mandateReference: 'Mandate reference is missing for direct debit (required for XRechnung; edit invoice, "Payment details" of the guest)'
 invoice.einvoice.violation.creditorReference: Creditor ID is missing for direct debit (edit settings)
 invoice.einvoice.violation.positions: The invoice has no positions
 invoice.einvoice.fixlocation.invoice: can be fixed in the invoice

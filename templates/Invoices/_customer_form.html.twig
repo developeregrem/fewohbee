@@ -56,7 +56,9 @@
 {{ form_row(form.buyerReference) }}
 {{ form_row(form.buyerVatId) }}
 
-<details class="mt-4"{% if not form.vars.valid %} open{% endif %}>
+{# Open when the e-invoice lacks one of its fields, so nobody has to search for them. #}
+{% set paymentDetailsMissing = (invoiceViolations ?? [])|filter(v => v.field in ['cardNumber', 'customerIBAN', 'mandateReference'])|length > 0 %}
+<details class="mt-4"{% if not form.vars.valid or paymentDetailsMissing %} open{% endif %}>
     <summary class="fw-bold mb-2">{{ 'invoice.customer.section.payment'|trans }}</summary>
     <p class="text-body-secondary small mb-2">{{ 'invoice.customer.payment.hint'|trans }}</p>
     {{ form_row(form.cardHolder) }}
