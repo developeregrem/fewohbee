@@ -124,7 +124,7 @@ accounting:
         help: Excluded from import.
       previously_ignored:
         badge: Previously ignored
-        help: You ignored this line in an earlier import. You can book it now or ignore it again.
+        help: You ignored this line in an earlier import, so it comes back ignored. Un-ignore it to book it.
       ready:
         help: Ready to book.
       pending:

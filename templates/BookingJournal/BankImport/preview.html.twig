@@ -292,7 +292,7 @@
                                     <i class="fas fa-code-branch"></i> {{ line.splits|length }}
                                 </span>
                             {% endif %}
-                            {% if line.wasIgnoredBefore|default(false) and not line.isIgnored %}
+                            {% if line.wasIgnoredBefore|default(false) %}
                                 <span class="badge text-secondary-emphasis bg-secondary-subtle ms-1"
                                       data-bs-toggle="tooltip"
                                       title="{{ 'accounting.bank_import.preview.previously_ignored.help'|trans }}">

@@ -124,7 +124,7 @@ accounting:
         help: Vom Import ausgeschlossen.
       previously_ignored:
         badge: Zuletzt ignoriert
-        help: Diese Zeile hast du bei einem früheren Import ignoriert. Du kannst sie jetzt buchen oder erneut ignorieren.
+        help: Diese Zeile hast du bei einem früheren Import ignoriert, deshalb kommt sie wieder ignoriert zurück. Hebe das Ignorieren auf, um sie zu buchen.
       ready:
         help: Bereit zur Buchung.
       pending:
