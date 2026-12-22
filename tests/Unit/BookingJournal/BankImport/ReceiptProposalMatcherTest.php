@@ -99,6 +99,22 @@ final class ReceiptProposalMatcherTest extends TestCase
         self::assertSame(1, $state->lines[0]['matchedProposalId'], 'the receipt number in the purpose outranks the nearer date');
     }
 
+    public function testHintLandsOnTheBestMatchingLineNotTheFirst(): void
+    {
+        // Point N2: two statement lines of the same amount. The first is unrelated, the second carries
+        // the receipt number. The receipt's hint must land on the second line, not greedily on the first.
+        $proposal = $this->proposal(77, '212.30', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('212.30', '19', '4930')], 'RE-2026-9');
+        $state = $this->stateWithLines([
+            ['amount' => '-212.30', 'valueDate' => '2026-12-02', 'purpose' => 'SEPA Lastschrift'],
+            ['amount' => '-212.30', 'valueDate' => '2026-12-02', 'purpose' => 'Ueberweisung RE-2026-9'],
+        ]);
+
+        $this->matcher([$proposal])->annotate($state, $this->bankAccount());
+
+        self::assertNull($state->lines[0]['matchedProposalId'], 'the unrelated line gets no hint');
+        self::assertSame(77, $state->lines[1]['matchedProposalId'], 'the receipt number places the hint on the right line');
+    }
+
     public function testAutoAssignsWhenTheReceiptNumberIsInThePurpose(): void
     {
         $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('303.92', '19', '4930')], 'RE-2026-5');

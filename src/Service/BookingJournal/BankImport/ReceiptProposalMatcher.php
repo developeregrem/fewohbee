@@ -52,10 +52,11 @@ final class ReceiptProposalMatcher
      *
      * Only bank/unknown proposals are matched - a cash receipt belongs to the cash book, not the
      * bank import. The payment direction has to fit too: an expense receipt matches an outgoing line,
-     * a pure revenue receipt (e.g. a refund) an incoming one. Among several candidates with the same
-     * amount, the receipt number and supplier found in the statement text rank the match ahead of a
-     * mere same-amount coincidence, the date breaking a remaining tie. Each open proposal is matched
-     * to at most one line.
+     * a pure revenue receipt (e.g. a refund) an incoming one. The receipt number and supplier found in
+     * the statement text rank a match ahead of a mere same-amount coincidence, the date breaking a tie.
+     * Matching is global, not line-by-line: every candidate line/proposal pair is scored and the best
+     * pairs win first, so a proposal goes to the line it fits best across the whole statement rather
+     * than to the first line of the right amount. Each line and each open proposal is used at most once.
      */
     public function annotate(ImportState $state, AccountingAccount $bankAccount): void
     {
@@ -81,11 +82,16 @@ final class ReceiptProposalMatcher
             }
         }
 
-        foreach ($state->lines as &$line) {
+        // Collect every line/proposal pair that could match, then hand each proposal to the line it
+        // fits best across the whole statement - not to the first line of the right amount. Two lines
+        // may share an amount while only one carries the receipt number and the matching date; the hint
+        // has to land on that one.
+        $pairs = [];
+        foreach ($state->lines as $idx => $line) {
             if (null !== ($line['appliedProposalId'] ?? null)) {
                 continue;
             }
-            self::clearMatch($line);
+            self::clearMatch($state->lines[$idx]);
 
             if (!self::isMatchable($line)) {
                 continue;
@@ -98,9 +104,6 @@ final class ReceiptProposalMatcher
             $lineOutgoing = self::isOutgoing($line);
             $lineDate = self::lineDate($line);
 
-            $best = null;
-            $bestScore = -1;
-            $bestDiff = \PHP_INT_MAX;
             foreach ($open as $proposal) {
                 $pid = (int) $proposal->getId();
                 if (isset($used[$pid])) {
@@ -109,23 +112,35 @@ final class ReceiptProposalMatcher
                 if (!$this->isCandidate($line, $proposal, $lineCents, $lineOutgoing, $lineDate, $outgoing[$pid] ?? true)) {
                     continue;
                 }
-                $score = self::textualScore($line, $proposal);
-                $diff = self::dayDiff($lineDate, $proposal);
-                if ($score > $bestScore || ($score === $bestScore && $diff < $bestDiff)) {
-                    $best = $proposal;
-                    $bestScore = $score;
-                    $bestDiff = $diff;
-                }
-            }
-
-            if ($best instanceof ReceiptProposal) {
-                $line['matchedProposalId'] = (int) $best->getId();
-                $line['matchedProposalSupplier'] = $best->getSupplier();
-                $line['matchedProposalLineCount'] = \count($best->getLines());
-                $used[(int) $best->getId()] = true;
+                $pairs[] = [
+                    'idx' => $idx,
+                    'proposal' => $proposal,
+                    'score' => self::textualScore($line, $proposal),
+                    'diff' => self::dayDiff($lineDate, $proposal),
+                ];
             }
         }
-        unset($line);
+
+        // Best match first: a higher textual score wins, the closer date breaks a tie; line order and
+        // proposal id keep the result deterministic. Each line and each proposal is taken at most once.
+        usort($pairs, static fn (array $a, array $b): int => [$b['score'], $a['diff'], $a['idx'], (int) $a['proposal']->getId()]
+            <=> [$a['score'], $b['diff'], $b['idx'], (int) $b['proposal']->getId()]);
+
+        $lineTaken = [];
+        foreach ($pairs as $pair) {
+            $idx = $pair['idx'];
+            $proposal = $pair['proposal'];
+            $pid = (int) $proposal->getId();
+            if (isset($lineTaken[$idx]) || isset($used[$pid])) {
+                continue;
+            }
+
+            $state->lines[$idx]['matchedProposalId'] = $pid;
+            $state->lines[$idx]['matchedProposalSupplier'] = $proposal->getSupplier();
+            $state->lines[$idx]['matchedProposalLineCount'] = \count($proposal->getLines());
+            $lineTaken[$idx] = true;
+            $used[$pid] = true;
+        }
     }
 
     /**
