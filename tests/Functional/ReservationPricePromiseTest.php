@@ -67,6 +67,27 @@ final class ReservationPricePromiseTest extends WebTestCase
         self::assertSame('95.00', (string) $positions[0]->getPrice());
     }
 
+    public function testExtendingAOneNightStayPricesBothNightsForTwoNights(): void
+    {
+        $this->createRoomPrice('205.00');
+        $twoNights = $this->createRoomPrice('194.00', minStay: 2);
+        try {
+            $reservation = $this->createReservation('+830 days', withPromise: true, nights: 1);
+
+            $reservation->setEndDate((clone $reservation->getStartDate())->modify('+2 days'));
+            self::getContainer()->get(PricePromiseService::class)->reconcile($reservation);
+            $this->em()->flush();
+
+            $positions = self::getContainer()->get(InvoiceService::class)->buildAppartmentPositions($reservation);
+            self::assertSame(388.0, array_sum(array_map(static fn ($position): float => $position->getTotalPriceRaw(), $positions)),
+                'Both nights cost the price for two nights, the first one keeps no price for a single night');
+        } finally {
+            // Rows from two nights on would win the two-night stays of the other tests.
+            $twoNights->setActive(false);
+            $this->em()->flush();
+        }
+    }
+
     public function testThePriceTabOnlyOffersTodaysPricesWhenThePriceListChanged(): void
     {
         $client = $this->authenticatedClient();
@@ -376,7 +397,7 @@ final class ReservationPricePromiseTest extends WebTestCase
         ]);
     }
 
-    private function createRoomPrice(string $amount): Price
+    private function createRoomPrice(string $amount, int $minStay = 1): Price
     {
         $price = new Price();
         $price->setType(2);
@@ -387,14 +408,14 @@ final class ReservationPricePromiseTest extends WebTestCase
         $price->setIsPerRoom(true);
         $price->setIsFlatPrice(false);
         $price->setNumberOfPersons(self::PERSONS);
-        $price->setMinStay(1);
+        $price->setMinStay($minStay);
         $price->setActive(true);
         $price->setAllDays(true);
         $price->setAllPeriods(true);
         $price->addReservationOrigin($this->origin());
         $price->addRoomCategory($this->apartment()->getRoomCategory());
         // Rows of earlier tests in this class would compete for the same nights.
-        foreach ($this->em()->getRepository(Price::class)->findBy(['type' => 2, 'numberOfPersons' => self::PERSONS, 'minStay' => 1]) as $old) {
+        foreach ($this->em()->getRepository(Price::class)->findBy(['type' => 2, 'numberOfPersons' => self::PERSONS, 'minStay' => $minStay]) as $old) {
             $old->setActive(false);
         }
         $this->em()->persist($price);
@@ -440,7 +461,7 @@ final class ReservationPricePromiseTest extends WebTestCase
         return $extra;
     }
 
-    private function createReservation(string $arrival, bool $withPromise): Reservation
+    private function createReservation(string $arrival, bool $withPromise, int $nights = 2): Reservation
     {
         $start = new \DateTime($arrival);
         $reservation = new Reservation();
@@ -449,7 +470,7 @@ final class ReservationPricePromiseTest extends WebTestCase
         $reservation->setReservationStatus($this->em()->getRepository(ReservationStatus::class)->findOneBy([], ['id' => 'ASC']));
         $reservation->setPersons(self::PERSONS);
         $reservation->setStartDate($start);
-        $reservation->setEndDate((clone $start)->modify('+2 days'));
+        $reservation->setEndDate((clone $start)->modify('+'.$nights.' days'));
         $reservation->setUuid(Uuid::v4());
         if ($withPromise) {
             self::getContainer()->get(PricePromiseService::class)->reconcile($reservation);

@@ -127,6 +127,20 @@ final readonly class PricePromise
         ];
     }
 
+    /** How many nights the promise spans, from its first night to its last; 0 without any. */
+    public function span(): int
+    {
+        if ([] === $this->nights) {
+            return 0;
+        }
+        $dates = array_keys($this->nights);
+        sort($dates);
+        $first = \DateTimeImmutable::createFromFormat('!Y-m-d', $dates[0]);
+        $last = \DateTimeImmutable::createFromFormat('!Y-m-d', $dates[count($dates) - 1]);
+
+        return false === $first || false === $last ? 0 : (int) $first->diff($last)->days + 1;
+    }
+
     public function night(\DateTimeInterface $night): ?PromisedNight
     {
         return $this->nights[$night->format('Y-m-d')] ?? null;

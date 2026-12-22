@@ -14,10 +14,12 @@ declare(strict_types=1);
 namespace App\Service\Pricing;
 
 use App\Dto\PriceBreakdownLine;
+use App\Dto\Pricing\NightRate;
 use App\Dto\Pricing\PricePromise;
 use App\Dto\Pricing\PromisedExtra;
 use App\Dto\Pricing\PromisedLine;
 use App\Dto\Pricing\PromisedNight;
+use App\Entity\Price;
 use App\Entity\Reservation;
 use App\Repository\ReservationRepository;
 use App\Service\InvoiceService;
@@ -48,7 +50,9 @@ class PricePromiseService
     /**
      * Brings the promise in line with the reservation as it is now. Nights that are still part of
      * the stay keep their promised price as long as room category, subsidiary, origin and guests
-     * are unchanged; all other nights are priced from the current price list. Booked extras keep
+     * are unchanged; all other nights are priced from the current price list. A stay that gets
+     * longer or shorter also prices those nights anew whose price row now applies from another
+     * number of nights on (e.g. one for 1 night becomes one for 2 or more). Booked extras keep
      * their promised unit price, newly booked ones get today's. With $repriceAll everything is
      * priced from the current price list.
      *
@@ -77,12 +81,16 @@ class PricePromiseService
         $rates = $this->priceService->getNightRates($reservation, ignorePromise: true, applyPriceRules: $applyPriceRules);
         $breakdowns = $this->priceService->getPriceBreakdownForReservation($reservation, ignorePromise: true, applyPriceRules: $applyPriceRules);
 
+        // One rate per night; the promise does not store the length, its nights span it.
+        $lengthChanged = $keepNights && $old->span() !== count($rates);
+
         $nights = [];
         $keptAny = false;
         foreach ($rates as $i => $rate) {
             $night = \DateTimeImmutable::createFromInterface($reservation->getStartDate())->setTime(0, 0)->modify('+'.$i.' day');
             $kept = $keepNights ? $old->night($night) : null;
-            if (null !== $kept && isset($existing[$kept->priceId])) {
+            if (null !== $kept && isset($existing[$kept->priceId])
+                && !($lengthChanged && $this->appliesFromOtherStay($existing[$kept->priceId], $rate))) {
                 $nights[$night->format('Y-m-d')] = $kept;
                 $keptAny = true;
                 continue;
@@ -119,6 +127,20 @@ class PricePromiseService
             $extras,
         );
         $reservation->setPricePromise($promise->toArray());
+    }
+
+    /**
+     * Whether the price list now prices the night with a row for another length of stay than the
+     * promised row: a row applies from its minimum stay on, the longest one the stay reaches wins.
+     */
+    private function appliesFromOtherStay(Price $promised, ?NightRate $rate): bool
+    {
+        return null !== $rate && self::minStay($promised) !== self::minStay($rate->price);
+    }
+
+    private static function minStay(Price $price): int
+    {
+        return max(1, (int) $price->getMinStay());
     }
 
     /**

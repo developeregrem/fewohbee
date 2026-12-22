@@ -58,6 +58,65 @@ final class PricePromiseServiceTest extends TestCase
         self::assertSame('95.00', $promise->night(new \DateTimeImmutable('2026-12-22'))?->unit);
     }
 
+    public function testExtendingOneNightToTwoPricesBothNightsForTwoNights(): void
+    {
+        $oneNight = $this->price(21, '205.00', 1);
+        $twoNights = $this->price(22, '194.00', 2);
+        $reservation = $this->reservation('2026-12-20', '2026-12-21');
+        $this->service([$oneNight], [$oneNight, $twoNights], '2026-09-01')->reconcile($reservation);
+
+        $reservation->setEndDate(new \DateTime('2026-12-22'));
+        $this->service([$twoNights, $twoNights], [$oneNight, $twoNights])->reconcile($reservation);
+
+        $promise = PricePromise::fromArray($reservation->getPricePromise());
+        self::assertSame('194.00', $promise?->night(new \DateTimeImmutable('2026-12-20'))?->unit, 'not the price for a single night');
+        self::assertSame('194.00', $promise->night(new \DateTimeImmutable('2026-12-21'))?->unit);
+    }
+
+    public function testShorteningThreeNightsToTwoPricesTheRemainingNightsForTwoNights(): void
+    {
+        $twoNights = $this->price(22, '194.00', 2);
+        $threeNights = $this->price(23, '186.00', 3);
+        $reservation = $this->reservation('2026-12-20', '2026-12-23');
+        $this->service([$threeNights, $threeNights, $threeNights], [$twoNights, $threeNights])->reconcile($reservation);
+
+        $reservation->setEndDate(new \DateTime('2026-12-22'));
+        $this->service([$twoNights, $twoNights], [$twoNights, $threeNights])->reconcile($reservation);
+
+        $promise = PricePromise::fromArray($reservation->getPricePromise());
+        self::assertSame(22, $promise?->night(new \DateTimeImmutable('2026-12-20'))?->priceId);
+        self::assertSame(22, $promise->night(new \DateTimeImmutable('2026-12-21'))?->priceId);
+    }
+
+    public function testExtendingWithinTheSameLengthOfStayKeepsThePromisedNights(): void
+    {
+        $week = $this->price(27, '175.00', 7);
+        $reservation = $this->reservation('2026-12-01', '2026-12-09');
+        $this->service(array_fill(0, 8, $week), [$week], '2026-09-01')->reconcile($reservation);
+
+        $week->setPrice('180.00');
+        $reservation->setEndDate(new \DateTime('2026-12-10'));
+        $this->service(array_fill(0, 9, $week), [$week])->reconcile($reservation);
+
+        $promise = PricePromise::fromArray($reservation->getPricePromise());
+        self::assertSame('2026-09-01', $promise?->promisedOn);
+        self::assertSame('175.00', $promise->night(new \DateTimeImmutable('2026-12-08'))?->unit);
+        self::assertSame('180.00', $promise->night(new \DateTimeImmutable('2026-12-09'))?->unit);
+    }
+
+    public function testAPriceRowForLongerStaysAddedLaterLeavesAnUnchangedStayAlone(): void
+    {
+        $oneNight = $this->price(21, '205.00', 1);
+        $twoNights = $this->price(22, '194.00', 2);
+        $reservation = $this->reservation('2026-12-20', '2026-12-22');
+        $this->service([$oneNight, $oneNight], [$oneNight])->reconcile($reservation);
+
+        $this->service([$twoNights, $twoNights], [$oneNight, $twoNights])->reconcile($reservation);
+
+        self::assertSame(21, PricePromise::fromArray($reservation->getPricePromise())?->night(new \DateTimeImmutable('2026-12-21'))?->priceId,
+            'the length did not change, so the promise holds');
+    }
+
     public function testOtherGuestsArePricedAnewForEveryNight(): void
     {
         $room = $this->price(17, '80.00');
@@ -209,11 +268,12 @@ final class PricePromiseServiceTest extends TestCase
         );
     }
 
-    private function price(int $id, string $amount): Price
+    private function price(int $id, string $amount, ?int $minStay = null): Price
     {
         $price = new Price();
         $price->setId($id);
         $price->setPrice($amount);
+        $price->setMinStay($minStay);
         $price->setIncludesVat(true);
         $price->setIsFlatPrice(false);
         $price->setIsPerRoom(false);
