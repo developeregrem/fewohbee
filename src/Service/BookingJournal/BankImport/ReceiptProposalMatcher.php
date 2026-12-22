@@ -488,9 +488,10 @@ final class ReceiptProposalMatcher
     /**
      * Whether the statement line names the supplier. A single shared name part is too weak (two firms
      * can share a first name or a common word), so every significant token of the supplier must appear
-     * - the whole significant name, not just a part. A single-word supplier therefore matches on that
-     * one word, while "Thomas Philipps" needs both "thomas" and "philipps". A supplier with no
-     * significant token (only short words or legal forms) never matches on its name.
+     * - the whole significant name, not just a part. Each token must match as a whole word, not as a
+     * fragment: "Metro" does not name "Metropol Gebäudereinigung". A single-word supplier therefore
+     * matches on that one word, while "Thomas Philipps" needs both "thomas" and "philipps". A supplier
+     * with no significant token (only short words or legal forms) never matches on its name.
      *
      * @param array<string, mixed> $line
      */
@@ -501,9 +502,11 @@ final class ReceiptProposalMatcher
             return false;
         }
 
+        // words() collapses every separator to a single space; padding both ends lets a plain space
+        // delimit words, so " token " matches a whole word only, never a longer word it is part of.
         $haystack = ' '.self::words((string) ($line['counterpartyName'] ?? '')).' '.self::words((string) ($line['purpose'] ?? '')).' ';
         foreach ($tokens as $token) {
-            if (!str_contains($haystack, $token)) {
+            if (!str_contains($haystack, ' '.$token.' ')) {
                 return false;
             }
         }

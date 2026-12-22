@@ -133,6 +133,24 @@ final class ReceiptProposalMatcherTest extends TestCase
         self::assertSame(77, $state->lines[0]['appliedProposalId']);
     }
 
+    public function testSupplierNameMatchesAsAWholeWordOnly(): void
+    {
+        // Point N3: "Metro" must not name "Metropol Gebäudereinigung". Without the supplier match,
+        // the equal amount alone is not enough to auto-assign.
+        $proposal = $this->proposal(77, '212.30', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('212.30', '19', '4930')], null, 'Metro');
+        $state = $this->stateWithLine([
+            'amount' => '-212.30',
+            'valueDate' => '2026-12-03',
+            'counterpartyName' => 'Metropol Gebäudereinigung',
+        ]);
+
+        $matcher = $this->matcher([$proposal]);
+        $matcher->annotate($state, $this->bankAccount());
+        $matcher->autoAssignUnambiguous($state, $this->bankAccount());
+
+        self::assertNull($state->lines[0]['appliedProposalId'], 'a supplier name is a whole word, not a prefix of a longer one');
+    }
+
     public function testDoesNotAutoAssignOnAmountAlone(): void
     {
         $proposal = $this->proposal(77, '303.92', ReceiptProposal::PAYMENT_BANK, '2026-12-01', [$this->part('303.92', '19', '4930')]);
