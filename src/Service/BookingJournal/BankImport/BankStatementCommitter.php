@@ -33,7 +33,10 @@ use Symfony\Component\Uid\Uuid;
  * {@see BankImportFingerprint}. A fingerprint linked to a booking entry marks
  * the line as booked (a re-import blocks it to avoid a double booking); a
  * fingerprint without one marks it as ignored (a re-import only flags it). A
- * line that was ignored before and is now booked reuses its fingerprint.
+ * line that was only ignored before reuses its fingerprint when booked now; a
+ * line whose fingerprint is already booked (e.g. a second still-open preview of
+ * the same statement) is skipped as a duplicate at commit unless the user forced
+ * it, so it is never booked twice.
  *
  * The whole flow runs in a single DB transaction, which also deletes the
  * draft; a {@see BankStatementImport} audit row remains.
@@ -104,13 +107,26 @@ final class BankStatementCommitter
                     continue;
                 }
 
-                // Reuse an existing fingerprint for this hash when there is one:
-                // a forced duplicate, or a line that was ignored before and is
-                // now booked. The unique (account, hash) constraint allows only
-                // one, so we must upgrade it in place rather than insert a second.
+                // Look up an existing fingerprint for this hash. The unique (account, hash) constraint
+                // allows only one, so a re-import upgrades it in place rather than inserting a second.
                 $hash = (string) ($line['fingerprint'] ?? '');
-                $fingerprint = $this->fingerprintRepo->findByHash($bankAccount, $hash)
-                    ?? new BankImportFingerprint($bankAccount, $hash);
+                $existingFingerprint = $this->fingerprintRepo->findByHash($bankAccount, $hash);
+
+                // Guard against a double booking from two open previews of the same statement: the
+                // second preview was annotated before the first was committed, so its shared lines are
+                // not flagged as duplicates. If such a line has meanwhile been booked (its fingerprint
+                // now carries a booking entry), booking it again would duplicate it - skip it as a
+                // duplicate, unless the user deliberately forced the import. A fingerprint left from an
+                // earlier ignore carries no booking entry and is reused and booked onto below.
+                if (true !== ($line['isIgnored'] ?? false)
+                    && null !== $existingFingerprint
+                    && null !== $existingFingerprint->getBookingEntry()
+                    && true !== ($line['forceImportDuplicate'] ?? false)) {
+                    ++$duplicates;
+                    continue;
+                }
+
+                $fingerprint = $existingFingerprint ?? new BankImportFingerprint($bankAccount, $hash);
                 $fingerprint->setStatementImport($audit);
 
                 if (true === ($line['isIgnored'] ?? false)) {

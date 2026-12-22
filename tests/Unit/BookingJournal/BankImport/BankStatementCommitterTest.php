@@ -436,6 +436,77 @@ final class BankStatementCommitterTest extends TestCase
         self::assertSame($manualEntry, $fingerprint->getBookingEntry());
     }
 
+    public function testLineWhoseFingerprintIsAlreadyBookedIsSkippedAsDuplicate(): void
+    {
+        $bankAccount = $this->makeAccount(1200, '1200', 'Bank');
+        $expense = $this->makeAccount(6000, '6000', 'Aufwand');
+        // Two still-open previews of the same statement: the first was committed, so this line's hash
+        // now carries a booking entry. This second preview was annotated before that commit, so the
+        // line is not flagged a duplicate - booking it again would double it.
+        $bookedFingerprint = new BankImportFingerprint($bankAccount, str_repeat('a', 64));
+        $bookedFingerprint->setBookingEntry(new BookingEntry());
+        $state = $this->createState([
+            'amount' => '-50.00',
+            'valueDate' => '2026-04-25',
+            'status' => ImportState::LINE_STATUS_READY,
+            'isDuplicate' => false,
+            'userDebitAccountId' => 6000,
+            'userCreditAccountId' => 1200,
+        ]);
+
+        $journal = $this->createMock(BookingJournalService::class);
+        $journal->expects(self::never())->method('createEntryFromStatement');
+        $journal->expects(self::never())->method('recalculateDocumentNumbersForYears');
+
+        $committer = $this->createCommitter(
+            journal: $journal,
+            entryRepo: $this->entryRepo([]),
+            invoiceRepo: $this->invoiceRepo(null),
+            accountRepo: $this->accountRepo([$bankAccount, $expense]),
+            fingerprintRepo: $this->fingerprintRepo($bookedFingerprint),
+        );
+
+        $result = $committer->commit($state, $bankAccount);
+
+        self::assertSame(0, $result['committed'], 'an already booked line is not booked a second time');
+        self::assertSame(1, $result['duplicates']);
+    }
+
+    public function testForcedImportBooksEvenWhenTheFingerprintIsAlreadyBooked(): void
+    {
+        $bankAccount = $this->makeAccount(1200, '1200', 'Bank');
+        $expense = $this->makeAccount(6000, '6000', 'Aufwand');
+        $bookedFingerprint = new BankImportFingerprint($bankAccount, str_repeat('a', 64));
+        $bookedFingerprint->setBookingEntry(new BookingEntry());
+        // The user saw the duplicate flag and deliberately chose "import anyway".
+        $state = $this->createState([
+            'amount' => '-50.00',
+            'valueDate' => '2026-04-25',
+            'status' => ImportState::LINE_STATUS_READY,
+            'isDuplicate' => true,
+            'forceImportDuplicate' => true,
+            'userDebitAccountId' => 6000,
+            'userCreditAccountId' => 1200,
+        ]);
+
+        $journal = $this->createMock(BookingJournalService::class);
+        $journal->method('recalculateDocumentNumbersForYears');
+        $journal->expects(self::once())->method('createEntryFromStatement')->willReturn(new BookingEntry());
+
+        $committer = $this->createCommitter(
+            journal: $journal,
+            entryRepo: $this->entryRepo([]),
+            invoiceRepo: $this->invoiceRepo(null),
+            accountRepo: $this->accountRepo([$bankAccount, $expense]),
+            fingerprintRepo: $this->fingerprintRepo($bookedFingerprint),
+        );
+
+        $result = $committer->commit($state, $bankAccount);
+
+        self::assertSame(1, $result['committed'], 'a forced import books despite an existing booking');
+        self::assertSame(0, $result['duplicates']);
+    }
+
     public function testPreviouslyIgnoredLineReusesItsFingerprintWhenBookedAgain(): void
     {
         $bankAccount = $this->makeAccount(1200, '1200', 'Bank');
