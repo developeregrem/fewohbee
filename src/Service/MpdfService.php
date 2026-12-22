@@ -13,14 +13,18 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Service\Pdf\PdfAssetFetcher;
 use Mpdf\Config\ConfigVariables;
 use Mpdf\Config\FontVariables;
+use Mpdf\Container\SimpleContainer;
 use Mpdf\Mpdf;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class MpdfService
 {
+    /** @param list<string> $assetAllowList Addresses the operator approves in ICS_FEED_ALLOWLIST */
     public function __construct(
         private readonly RequestStack $requestStack,
         private readonly CustomFontManager $customFonts,
@@ -28,6 +32,8 @@ class MpdfService
         private readonly string $tempDir,
         #[Autowire('%locale%')]
         private readonly string $defaultLocale,
+        private readonly HttpClientInterface $httpClient,
+        private readonly array $assetAllowList = [],
     ) {
     }
 
@@ -66,6 +72,9 @@ class MpdfService
             $config['fontdata'] = $defaultFontConfig['fontdata'] + $customFontData;
         }
 
-        return new Mpdf($config);
+        // Images and stylesheets in the HTML are untrusted; a fetcher per document keeps its own limits.
+        return new Mpdf($config, new SimpleContainer([
+            'assetFetcher' => new PdfAssetFetcher($this->httpClient, $this->assetAllowList),
+        ]));
     }
 }

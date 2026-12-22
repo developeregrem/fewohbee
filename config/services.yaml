@@ -32,7 +32,7 @@ parameters:
     env(FROM_NAME): ''
     env(RETURN_PATH): ''
     env(MAILER_DSN): 'null://null'
-    # self-hosted exceptions for internal iCal feed hosts (IP addresses or CIDR subnets).
+    # self-hosted exceptions for internal iCal feed and PDF image hosts (IP addresses or CIDR subnets).
     env(ICS_FEED_ALLOWLIST): ''
     # define the redis host
     env(REDIS_HOST): 'redis'
@@ -104,9 +104,15 @@ services:
         arguments:
             $appSecret: '%env(APP_SECRET)%'
 
+    # ICS_FEED_ALLOWLIST is the one allow list for user-supplied web addresses: iCal feeds as well as
+    # images and stylesheets in PDF templates.
     App\Service\Calendar\Sync\Ics\IcsFeedClient:
         arguments:
             $allowList: '%env(csv:ICS_FEED_ALLOWLIST)%'
+
+    App\Service\MpdfService:
+        arguments:
+            $assetAllowList: '%env(csv:ICS_FEED_ALLOWLIST)%'
 
     # User-authored templates: only these extensions exist in the sandbox; TemplateSecurityPolicy
     # decides which of their filters/functions templates may use.

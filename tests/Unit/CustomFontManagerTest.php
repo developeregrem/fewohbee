@@ -14,6 +14,7 @@ use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\Visibility;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -90,6 +91,7 @@ final class CustomFontManagerTest extends TestCase
             $this->manager,
             $this->workDirectory.'/mpdf-cache',
             'de',
+            new MockHttpClient(),
         );
         $mpdf = $service->getMpdf();
         $mpdf->WriteHTML(sprintf('<p style="font-family: %s, sans-serif">FewohBee ÄÖÜ</p>', $family->alias));

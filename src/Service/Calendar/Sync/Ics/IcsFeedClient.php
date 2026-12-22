@@ -6,7 +6,7 @@ namespace App\Service\Calendar\Sync\Ics;
 
 use App\Exception\IcsFeedException;
 use App\Exception\IcsFeedFailure;
-use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
+use App\Service\Network\UserUrlNetworkGuard;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -23,18 +23,8 @@ final class IcsFeedClient
     /** @param list<string> $allowList Operator-controlled IP addresses or CIDR subnets, never user input. */
     public function __construct(HttpClientInterface $httpClient, array $allowList = [])
     {
-        $allowList = array_values(array_filter(array_map(trim(...), $allowList), static fn (string $entry): bool => '' !== $entry));
-        foreach ($allowList as $entry) {
-            [$ip, $prefix] = array_pad(explode('/', $entry, 2), 2, null);
-            if (false === filter_var($ip, FILTER_VALIDATE_IP)
-                || (null !== $prefix && (!ctype_digit($prefix) || (int) $prefix > (str_contains($ip, ':') ? 128 : 32)))
-            ) {
-                throw new \InvalidArgumentException('ICS_FEED_ALLOWLIST must contain only IP addresses or CIDR subnets.');
-            }
-        }
-
         // Keep the network boundary shared by preview and every stored-feed import.
-        $this->httpClient = new NoPrivateNetworkHttpClient($httpClient, allowList: $allowList);
+        $this->httpClient = UserUrlNetworkGuard::wrap($httpClient, $allowList);
     }
 
     /**

@@ -29,6 +29,7 @@ use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -756,6 +757,50 @@ final class TemplatesServiceTest extends TestCase
         self::assertStringContainsString('data:image/jpeg;base64,', $output);
     }
 
+    /**
+     * mPDF reads no local files any more, so every way a template can reference an uploaded image
+     * has to arrive embedded.
+     */
+    #[DataProvider('exportImageReferences')]
+    public function testPrepareImagesEmbedsEveryFormOfReference(string $html, string $expected): void
+    {
+        $png = $this->onePixelPng();
+        $service = $this->createServiceWithExportStorage($this->exportStorageWith('logo-abc123.png', $png));
+
+        $output = $service->prepareImagesForRendering($html);
+
+        self::assertSame(str_replace('DATA', 'data:image/png;base64,'.base64_encode($png), $expected), $output);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function exportImageReferences(): iterable
+    {
+        yield 'src in single quotes' => [
+            "<img src='/resources/images/export/logo-abc123.png'>",
+            "<img src='DATA'>",
+        ];
+        yield 'bare CSS url' => [
+            '<style>.logo { background: url(/resources/images/export/logo-abc123.png) no-repeat; }</style>',
+            '<style>.logo { background: url(DATA) no-repeat; }</style>',
+        ];
+        yield 'quoted CSS url' => [
+            "<style>.logo { background-image: url( 'https://bucket.example/t/export/logo-abc123.png?v=2' ); }</style>",
+            "<style>.logo { background-image: url('DATA'); }</style>",
+        ];
+        yield 'CSS url in a style attribute' => [
+            '<div style="background-image: url(&quot;/resources/images/export/logo-abc123.png&quot;)">x</div>',
+            '<div style="background-image: url(&quot;DATA&quot;)">x</div>',
+        ];
+    }
+
+    public function testPrepareImagesLeavesOtherAddressesAlone(): void
+    {
+        $service = $this->createServiceWithExportStorage($this->exportStorageWith('logo-abc123.png', $this->onePixelPng()));
+        $html = '<img src="https://www.example.com/logo.png"><div style="background: url(/img/bg.png)">x</div>';
+
+        self::assertSame($html, $service->prepareImagesForRendering($html));
+    }
+
     public function testGetPdfOutputEmbedsMigratedExportImageIntoPdf(): void
     {
         $png = $this->onePixelPng();
@@ -777,7 +822,7 @@ final class TemplatesServiceTest extends TestCase
             $this->createSandbox(),
             $this->createStub(EntityManagerInterface::class),
             $requestStack,
-            new MpdfService($requestStack, $customFonts, sys_get_temp_dir().'/mpdf-test', 'de'),
+            new MpdfService($requestStack, $customFonts, sys_get_temp_dir().'/mpdf-test', 'de', new MockHttpClient()),
             $translator,
             $this->createStub(TemplateRenderParamsResolver::class),
             $this->exportStorageWith('logo-abc123.png', $png)

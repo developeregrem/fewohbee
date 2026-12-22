@@ -722,30 +722,40 @@ class TemplatesService
      * is what let us drop the internal http-only nginx host mPDF used to fetch from
      * (which only ever existed to dodge self-signed-certificate errors).
      *
-     * A missing/unreadable file leaves the original src untouched (mPDF then simply
+     * Inlining is also what keeps uploaded images in the PDF at all: mPDF's asset fetcher
+     * (PdfAssetFetcher) never reads local files and only reaches public web addresses. So
+     * both forms a template can reference an image in are covered, an src attribute in
+     * either quotes and a CSS url(), bare, quoted or with the &quot; of a style attribute.
+     *
+     * A missing/unreadable file leaves the original reference untouched (mPDF then simply
      * skips the broken image, as it always did for a missing file).
      */
     public function prepareImagesForRendering(string $input): string
     {
         $embedded = [];
+        $dataUri = function (string $filename) use (&$embedded): ?string {
+            $filename = rawurldecode($filename);
+            if (!array_key_exists($filename, $embedded)) {
+                $embedded[$filename] = $this->exportImageDataUri($filename);
+            }
 
-        return preg_replace_callback(
-            // Match an <img> src that points at an export image, capturing the bare
-            // filename after the last "/export/" segment (local path or S3 URL alike).
-            '/src="([^"]*\/export\/([^"\/?]+)[^"]*)"/i',
-            function (array $m) use (&$embedded): string {
-                $filename = rawurldecode($m[2]);
+            return $embedded[$filename];
+        };
 
-                if (!array_key_exists($filename, $embedded)) {
-                    $embedded[$filename] = $this->exportImageDataUri($filename);
-                }
-
-                return null === $embedded[$filename]
-                    ? $m[0]
-                    : 'src="'.$embedded[$filename].'"';
-            },
+        // Match a src that points at an export image, capturing the bare filename after
+        // the last "/export/" segment (local path or S3 URL alike).
+        $input = preg_replace_callback(
+            '/src=(["\'])([^"\']*\/export\/([^"\'\/?]+)[^"\']*)\1/i',
+            static fn (array $m): string => null === ($uri = $dataUri($m[3])) ? $m[0] : 'src='.$m[1].$uri.$m[1],
             $input
-        );
+        ) ?? $input;
+
+        // The same for a CSS url(); the empty alternative lets the closing quote match no quote.
+        return preg_replace_callback(
+            '/url\(\s*(&quot;|["\']|)([^"\'()\s]*\/export\/([^"\'()\/?&\s]+)[^"\'()\s]*?)\1\s*\)/i',
+            static fn (array $m): string => null === ($uri = $dataUri($m[3])) ? $m[0] : 'url('.$m[1].$uri.$m[1].')',
+            $input
+        ) ?? $input;
     }
 
     /**
