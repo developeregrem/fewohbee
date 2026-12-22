@@ -309,12 +309,14 @@
         </div>
         <div id="reservation-price-misc-options" class="row justify-content-start">
         {% set reservationPrices =  attribute(reservations, 0).prices %}
+        {# Each switch saves at once - read-only staff see what is booked but cannot change it. #}
+        {% set canChangePrices = is_granted('ROLE_RESERVATIONS') %}
         {% for price in miscPrices %}
             <div class="col-md-4">
                 <form id="update-misc-price-{{ price.id }}" action="{{ path('reservations.update.misc.price', {'reservationId': reservationId, 'id': price.id}) }}">
                     <div class="form-check form-switch">
                         <input type="checkbox" class="form-check-input" id="customCheck{{ loop.index }}"
-                               data-action="change->reservation-dialog#togglePrice"{% if existsById(reservationPrices, price) %} checked{% endif %}>
+                               data-action="change->reservation-dialog#togglePrice"{% if existsById(reservationPrices, price) %} checked{% endif %}{% if not canChangePrices %} disabled{% endif %}>
                         <label class="form-check-label" for="customCheck{{ loop.index }}">{{ price.description }}</label>
                     </div>
                     <input type="hidden" name="_token" value="{{ csrf_token('reservation-update-misc-price') }}"/>
@@ -329,7 +331,7 @@
                     <div class="form-check form-switch">
                         <input type="checkbox" class="form-check-input" id="kurtaxe-waived-toggle"
                                data-action="change->reservation-dialog#togglePrice"
-                               {% if attribute(reservations, 0).kurtaxeWaived %} checked{% endif %}>
+                               {% if attribute(reservations, 0).kurtaxeWaived %} checked{% endif %}{% if not canChangePrices %} disabled{% endif %}>
                         <label class="form-check-label" for="kurtaxe-waived-toggle"
                                title="{{ 'reservation.kurtaxe.waived.help'|trans }}">
                             {{ 'reservation.kurtaxe.waived'|trans }}

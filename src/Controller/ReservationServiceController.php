@@ -1873,7 +1873,11 @@ class ReservationServiceController extends AbstractController
         return new Response('', Response::HTTP_NO_CONTENT);
     }
 
+    /**
+     * @param int|string $reservationId Reservation ID, or 'new' during reservation creation
+     */
     #[Route(path: '/{reservationId}/edit/kurtaxe-waived/toggle', name: 'reservations.update.kurtaxe.waived', methods: ['POST'])]
+    #[IsGranted('ROLE_RESERVATIONS')]
     public function toggleKurtaxeWaivedForReservation($reservationId, ManagerRegistry $doctrine, RequestStack $requestStack, Request $request): Response
     {
         if (!$this->isCsrfTokenValid('reservation-update-kurtaxe-waived', $request->request->get('_token'))) {
@@ -1910,6 +1914,7 @@ class ReservationServiceController extends AbstractController
      * @param int|string $reservationId Reservation ID, or 'new' during reservation creation
      */
     #[Route(path: '/{reservationId}/edit/prices/{id}/update', name: 'reservations.update.misc.price', methods: ['POST'])]
+    #[IsGranted('ROLE_RESERVATIONS')]
     public function updateMiscPriceForReservation($reservationId, Price $price, ManagerRegistry $doctrine, ReservationService $rs, PricePromiseService $pricePromises, RequestStack $requestStack, Request $request): Response
     {
         if ($this->isCsrfTokenValid('reservation-update-misc-price', $request->request->get('_token'))) {
@@ -2020,9 +2025,16 @@ class ReservationServiceController extends AbstractController
     }
 
     #[Route('/conflicts/{id}/ignore', name: 'reservations.conflicts.ignore', methods: ['DELETE'])]
+    #[IsGranted('ROLE_RESERVATIONS')]
     /** Mark a conflict reservation as ignored. */
     public function ignoreConflictAction(ManagerRegistry $doctrine, Request $request, Reservation $reservation): Response
     {
+        // The shared delete popover builds its token as 'delete' ~ id; the conflict list passes
+        // "conflict<id>" so the token stays distinct from other entities' delete tokens.
+        if (!$this->isCsrfTokenValid('deleteconflict'.$reservation->getId(), (string) $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+
         if ($reservation->isConflict()) {
             $reservation->setIsConflictIgnored(true);
             $doctrine->getManager()->flush();
@@ -2046,9 +2058,14 @@ class ReservationServiceController extends AbstractController
     }
 
     #[Route('/conflicts/{id}/resolve', name: 'reservations.conflicts.resolve', methods: ['POST'])]
+    #[IsGranted('ROLE_RESERVATIONS')]
     /** Try to resolve a conflict by rechecking current overlaps. */
-    public function resolveConflictAction(ImportedReservationSynchronizer $calendarImportService, Reservation $reservation): Response
+    public function resolveConflictAction(ImportedReservationSynchronizer $calendarImportService, Request $request, Reservation $reservation): Response
     {
+        if (!$this->isCsrfTokenValid('resolveconflict'.$reservation->getId(), (string) $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+
         $success = false;
         if ($reservation->isConflict()) {
             $success = $calendarImportService->resolveConflictReservation($reservation);
