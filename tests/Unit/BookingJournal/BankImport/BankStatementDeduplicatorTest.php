@@ -27,16 +27,17 @@ final class BankStatementDeduplicatorTest extends TestCase
         self::assertFalse($state->lines[0]['wasIgnoredBefore'] ?? false);
     }
 
-    public function testAnIgnoredHashIsReOfferedAndOnlyFlagged(): void
+    public function testAnIgnoredHashComesBackAlreadyIgnored(): void
     {
         $state = $this->stateWithHashes([self::IGNORED_HASH]);
 
         $this->deduplicator([], [self::IGNORED_HASH])->annotate($state, $this->bankAccount());
 
-        self::assertFalse($state->lines[0]['isDuplicate'], 'an only-ignored line carries no double-booking risk');
+        self::assertFalse($state->lines[0]['isDuplicate'], 'an only-ignored line is not a hard duplicate');
         self::assertTrue($state->lines[0]['wasIgnoredBefore']);
-        // Status stays whatever the matchers set — the line is bookable again.
-        self::assertSame(ImportState::LINE_STATUS_PENDING, $state->lines[0]['status']);
+        // Re-offered but kept ignored: no matcher fills or books it until the user un-ignores it.
+        self::assertTrue($state->lines[0]['isIgnored']);
+        self::assertSame(ImportState::LINE_STATUS_IGNORED, $state->lines[0]['status']);
     }
 
     public function testAnUnknownHashIsLeftUntouched(): void
@@ -59,8 +60,10 @@ final class BankStatementDeduplicatorTest extends TestCase
         self::assertTrue($state->lines[0]['isDuplicate']);
         self::assertTrue($state->lines[1]['wasIgnoredBefore']);
         self::assertFalse($state->lines[1]['isDuplicate']);
+        self::assertTrue($state->lines[1]['isIgnored'], 'the only-ignored line returns ignored');
         self::assertFalse($state->lines[2]['isDuplicate']);
         self::assertFalse($state->lines[2]['wasIgnoredBefore'] ?? false);
+        self::assertFalse($state->lines[2]['isIgnored'] ?? false);
     }
 
     /**

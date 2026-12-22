@@ -12,8 +12,12 @@ use App\Repository\BankImportFingerprintRepository;
  * Flags lines seen in a previous import, by what happened to them then:
  *  - a line that was actually booked becomes a hard duplicate (readonly) so it
  *    cannot be posted twice;
- *  - a line that was only ignored carries no double-booking risk, so it is
- *    re-offered as a normal line and merely marked "previously ignored".
+ *  - a line that was only ignored comes back already ignored, and marked
+ *    "previously ignored": a line is usually ignored because its payment is
+ *    already booked (from a receipt, by hand, as an internal transfer), so
+ *    re-offering it as live would let a rule book it a second time. It returns
+ *    ignored so no matcher touches it and nothing posts without the user
+ *    deliberately un-ignoring it.
  * The two are told apart by the fingerprint's booking entry (null = ignored).
  */
 final class BankStatementDeduplicator
@@ -39,9 +43,11 @@ final class BankStatementDeduplicator
                 $line['isDuplicate'] = true;
                 $line['status'] = ImportState::LINE_STATUS_DUPLICATE;
             } elseif (isset($ignored[$hash])) {
-                // Re-offered as a normal line; only flagged so the user sees
-                // they skipped it before. Status stays whatever the matchers set.
+                // Comes back already ignored so no matcher fills or books it; the flag lets the
+                // preview show it was skipped before. The user un-ignores it to act on it.
                 $line['wasIgnoredBefore'] = true;
+                $line['isIgnored'] = true;
+                $line['status'] = ImportState::LINE_STATUS_IGNORED;
             }
         }
         unset($line);
