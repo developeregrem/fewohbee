@@ -16,8 +16,7 @@
                 <div class="accordion-body">
                     {# mb-3: the language switch below moves up by its mt-n2, as under the fields of the form theme #}
                     <div class="row mb-3">
-                        <label for="description-{{ price.id }}" class="col-sm-4 col-form-label text-sm-end">{{ 'price.description'|trans }}
-                            *</label>
+                        <label for="description-{{ price.id }}" class="col-sm-4 col-form-label text-sm-end required">{{ 'price.description'|trans }}</label>
 
                         <div class="col-sm-8">
                             <input type="text" class="form-control" name="description-{{ price.id }}" id="description-{{ price.id }}"
@@ -27,7 +26,7 @@
                     {% import 'common/content_translations.html.twig' as contentTranslations %}
                     {{ contentTranslations.rawInputs('translations-' ~ price.id, price, 'description', {horizontal: true, offsetClass: 'col-sm-8 offset-sm-4', base: price.description, maxLength: 100}) }}
                     <div class="row">
-                        <label for="price-{{ price.id }}" class="col-sm-4 col-form-label text-sm-end">{{ 'price.price'|trans }} *</label>
+                        <label for="price-{{ price.id }}" class="col-sm-4 col-form-label text-sm-end required">{{ 'price.price'|trans }}</label>
 
                         <div class="col-sm-4">
                             <input type="text" class="form-control" name="price-{{ price.id }}" id="price-{{ price.id }}"
@@ -43,7 +42,7 @@
                         </div>
                     </div>
                     <div class="row">
-                        <label for="inputVat" class="col-sm-4 col-form-label text-sm-end">{{ 'price.vat'|trans }} *</label>
+                        <label for="inputVat" class="col-sm-4 col-form-label text-sm-end required">{{ 'price.vat'|trans }}</label>
 
                         <div class="col-sm-8">
                             <input type="text" class="form-control" name="vat-{{ price.id }}"
@@ -69,7 +68,7 @@
                         </div>
                     </div>
                     <div class="row">
-                        <label for="type-{{ price.id }}" class="col-sm-4 col-form-label text-sm-end">{{ 'price.type'|trans }} *</label>
+                        <label for="type-{{ price.id }}" class="col-sm-4 col-form-label text-sm-end required">{{ 'price.type'|trans }}</label>
 
                         <div class="col-sm-8">
                             <select id="type-{{ price.id }}" name="type-{{ price.id }}" class="form-select"
@@ -81,7 +80,7 @@
                         </div>
                     </div>
                     <div class="row">
-                        <label for="origin-{{ price.id }}" class="col-sm-4 col-form-label text-sm-end">{{ 'price.origin'|trans }} *</label>
+                        <label for="origin-{{ price.id }}" class="col-sm-4 col-form-label text-sm-end required">{{ 'price.origin'|trans }}</label>
                         <div class="col-sm-8">
                             <select id="origin-{{ price.id }}" name="origin-{{ price.id }}[]" class="form-select" multiple>
                                 {% for origin in origins %}
@@ -361,22 +360,28 @@
                 <div class="accordion-body">
                     <fieldset id="price-form-fieldset-type-appartment-{{ price.id }}" {% if price.id == "new" or price.type != 2 %} disabled {% endif %}>
                     <div class="row">
-                        <label for="number-of-persons"
-                               class="col-sm-4 col-form-label text-sm-end">{{ 'price.numberofpersons'|trans }} *</label>
+                        {# Elsewhere a number of persons is matched exactly; with a surcharge it is "up to", so the field says which.
+                           Where the amount does not depend on the party (flat, per room without surcharge) it may stay empty: every party. #}
+                        {% set upTo = price.hasExtraPersonSurcharge|default(false) %}
+                        {% set personsOptional = price.canApplyToAnyNumberOfPersons|default(false) %}
+                        {% set personsHelp = upTo ? 'price.numberofpersons.help.up_to' : (personsOptional ? 'price.numberofpersons.help.optional' : 'price.numberofpersons.help.exact') %}
+                        <label for="number-of-persons" data-price-occupancy-target="personsRequired"
+                               class="col-sm-4 col-form-label text-sm-end{% if not personsOptional %} required{% endif %}">{{ 'price.numberofpersons'|trans }}</label>
 
                         <div class="col-sm-8">
-                            {# Elsewhere a number of persons is matched exactly; with a surcharge it is "up to", so the field says which. #}
-                            {% set upTo = price.hasExtraPersonSurcharge|default(false) %}
                             <div class="d-flex align-items-center gap-2">
-                                <span class="fw-semibold text-nowrap" id="number-of-persons-scope-{{ price.id }}" data-price-occupancy-target="personsScope"
+                                <span class="fw-semibold text-nowrap{% if personsOptional and price.numberofpersons is null %} d-none{% endif %}" id="number-of-persons-scope-{{ price.id }}" data-price-occupancy-target="personsScope"
                                       data-exact="{{ 'price.numberofpersons.scope.exact'|trans }}" data-up-to="{{ 'price.numberofpersons.scope.up_to'|trans }}">{{ (upTo ? 'price.numberofpersons.scope.up_to' : 'price.numberofpersons.scope.exact')|trans }}</span>
                                 <input type="text" id="number-of-persons" class="form-control"
                                        name="number-of-persons-{{ price.id }}" value="{{ price.numberofpersons }}"
+                                       {%- if personsOptional %} placeholder="{{ 'price.numberofpersons.any'|trans }}"{% endif %}
+                                       data-placeholder-any="{{ 'price.numberofpersons.any'|trans }}"
                                        aria-describedby="number-of-persons-scope-{{ price.id }} number-of-persons-help-{{ price.id }}"
                                        data-price-occupancy-target="persons" data-action="input->price-occupancy#update">
                             </div>
                             <div class="form-text" id="number-of-persons-help-{{ price.id }}" data-price-occupancy-target="personsHelp"
-                                 data-exact="{{ 'price.numberofpersons.help.exact'|trans }}" data-up-to="{{ 'price.numberofpersons.help.up_to'|trans }}">{{ (upTo ? 'price.numberofpersons.help.up_to' : 'price.numberofpersons.help.exact')|trans }}</div>
+                                 data-exact="{{ 'price.numberofpersons.help.exact'|trans }}" data-up-to="{{ 'price.numberofpersons.help.up_to'|trans }}"
+                                 data-optional="{{ 'price.numberofpersons.help.optional'|trans }}">{{ personsHelp|trans }}</div>
                         </div>
                     </div>
                     <div class="row">
@@ -398,7 +403,7 @@
                         </div>
                     </div>
                     <div class="row">
-                        <label for="inputMinStay" class="col-sm-4 col-form-label text-sm-end">{{ units.text('price.minstay', dayUnit) }} *</label>
+                        <label for="inputMinStay" class="col-sm-4 col-form-label text-sm-end required">{{ units.text('price.minstay', dayUnit) }}</label>
 
                         <div class="col-sm-8">
                             <input type="text" id="min-stay" class="form-control" name="min-stay-{{ price.id }}"
@@ -487,7 +492,7 @@
                                             </select>
                                         </td>
                                         <td>
-                                            <select class="form-select form-select-sm" name="component-type-{{ price.id }}[{{ rowKey }}]" data-action="change->price-components#updateSumPreviewAction">
+                                            <select class="form-select form-select-sm form-select-symbol" name="component-type-{{ price.id }}[{{ rowKey }}]" data-action="change->price-components#updateSumPreviewAction">
                                                 <option value="percent"{% if component.allocationType.value == 'percent' %} selected{% endif %}>%</option>
                                                 <option value="amount"{% if component.allocationType.value == 'amount' %} selected{% endif %}>{{ currency_symbol }}</option>
                                             </select>
@@ -532,7 +537,7 @@
                 </select>
             </td>
             <td>
-                <select class="form-select form-select-sm" name="component-type-{{ price.id }}[__KEY__]" data-action="change->price-components#updateSumPreviewAction">
+                <select class="form-select form-select-sm form-select-symbol" name="component-type-{{ price.id }}[__KEY__]" data-action="change->price-components#updateSumPreviewAction">
                     <option value="percent">%</option>
                     <option value="amount">{{ currency_symbol }}</option>
                 </select>

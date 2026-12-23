@@ -14,6 +14,7 @@ use App\Entity\MailCorrespondence;
 use App\Entity\Reservation;
 use App\Entity\Template;
 use App\Entity\TemplateType;
+use App\Event\InvoiceSentEvent;
 use App\Repository\TemplateRepository;
 use App\Service\AppSettingsService;
 use App\Service\MailService;
@@ -26,6 +27,7 @@ use App\Workflow\WorkflowSkippedException;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class SendTemplateEmailActionTest extends TestCase
@@ -39,9 +41,16 @@ final class SendTemplateEmailActionTest extends TestCase
     private TranslatorInterface $translator;
     private TemplateRepository $repository;
     private Template $template;
+    private EventDispatcher $eventDispatcher;
+    /** @var list<InvoiceSentEvent> */
+    private array $sentInvoices = [];
 
     protected function setUp(): void
     {
+        $this->eventDispatcher = new EventDispatcher();
+        $this->eventDispatcher->addListener(InvoiceSentEvent::class, function (InvoiceSentEvent $event): void {
+            $this->sentInvoices[] = $event;
+        });
         $this->templatesService = $this->createStub(TemplatesService::class);
         $this->mailService = $this->createStub(MailService::class);
         $this->settingsService = $this->createStub(AppSettingsService::class);
@@ -84,6 +93,7 @@ final class SendTemplateEmailActionTest extends TestCase
             $this->attachmentResolver,
             $this->em,
             $this->translator,
+            $this->eventDispatcher,
         );
     }
 
@@ -257,6 +267,35 @@ final class SendTemplateEmailActionTest extends TestCase
             self::assertInstanceOf(Correspondence::class, $mail);
             self::assertSame('rechnung@example.com', $mail->getRecipient());
         }
+    }
+
+    public function testAttachedInvoicesAreAnnouncedAsSent(): void
+    {
+        $invoice = new Invoice();
+        $invoiceAttachment = new ResolvedAttachment(
+            new MailAttachment('PDF_BYTES', 'R-1.pdf', 'application/pdf'),
+            'R-1',
+            $this->buildTemplate('Rechnung', 'TEMPLATE_INVOICE_PDF', 13),
+            '<html>invoice</html>',
+            invoice: $invoice,
+        );
+        $this->attachmentResolver = $this->createStub(WorkflowAttachmentResolver::class);
+        $this->attachmentResolver->method('resolve')->willReturn(new ResolvedAttachmentSet([$this->buildAttachment(), $invoiceAttachment]));
+
+        $this->buildAction()->execute($this->baseConfig(['attachments' => [['type' => 'invoice_pdf']]]), new Reservation(), []);
+
+        self::assertCount(1, $this->sentInvoices);
+        self::assertSame($invoice, $this->sentInvoices[0]->invoice);
+    }
+
+    public function testAMailWithoutInvoicesAnnouncesNone(): void
+    {
+        $this->attachmentResolver = $this->createStub(WorkflowAttachmentResolver::class);
+        $this->attachmentResolver->method('resolve')->willReturn(new ResolvedAttachmentSet([$this->buildAttachment()]));
+
+        $this->buildAction()->execute($this->baseConfig(), new Reservation(), []);
+
+        self::assertSame([], $this->sentInvoices);
     }
 
     public function testResolverSkipPropagates(): void

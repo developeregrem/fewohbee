@@ -166,8 +166,11 @@ function element(tagName, options, children = []) {
     return node;
 }
 
-/** Nights the fake endpoint reports for whole months, all free unless listed as busy. */
-function calendarResponse(url, busy) {
+/**
+ * Nights the fake endpoint reports for whole months, all free unless listed as busy,
+ * with the booking rules `rules(day)` returns for every night and the departure day after.
+ */
+function calendarResponse(url, busy, rules) {
     const params = new URL(url, 'https://booking.example.test').searchParams;
     const [year, month] = params.get('from').split('-').map(Number);
     const months = Number(params.get('months'));
@@ -179,14 +182,22 @@ function calendarResponse(url, busy) {
         nights[key(night)] = busy.includes(key(night)) ? 0 : 1;
     }
 
-    return { from: key(start), toExclusive: key(end), hasMore: true, nights };
+    const restrictions = {};
+    for (const day = new Date(start); day <= end; day.setUTCDate(day.getUTCDate() + 1)) {
+        const values = rules(key(day), day.getUTCDay());
+        if (values) {
+            restrictions[key(day)] = values;
+        }
+    }
+
+    return { from: key(start), toExclusive: key(end), hasMore: true, nights, restrictions };
 }
 
 /**
  * Boot the calendar on a booking page rendered at `serverNow` in `timeZone`, while
  * the guest's clock reads `guestNow`.
  */
-async function bookingPage({ serverNow, timeZone, guestNow, dateFrom = '', dateTo = '', busy = [] }) {
+async function bookingPage({ serverNow, timeZone, guestNow, dateFrom = '', dateTo = '', busy = [], rules = () => null }) {
     let now = Date.parse(guestNow);
     class GuestDate extends Date {
         constructor(...args) {
@@ -200,7 +211,14 @@ async function bookingPage({ serverNow, timeZone, guestNow, dateFrom = '', dateT
 
     const data = {
         fhbCalendar: '/book/calendar-data',
-        fhbCalendarLabels: JSON.stringify({ pickArrival: 'pick arrival', pickDeparture: 'pick departure' }),
+        fhbCalendarLabels: JSON.stringify({
+            pickArrival: 'pick arrival',
+            pickDeparture: 'pick departure',
+            pickDepartureMin: 'pick departure, at least %count% nights',
+            noArrival: 'no arrival',
+            noDeparture: 'no departure',
+            minNights: 'at least %count% nights',
+        }),
         fhbCalendarLocale: 'de',
         fhbCalendarMonths: '12',
     };
@@ -240,7 +258,7 @@ async function bookingPage({ serverNow, timeZone, guestNow, dateFrom = '', dateT
         Date: GuestDate,
         Event,
         CustomEvent,
-        fetch: (url) => Promise.resolve({ ok: true, json: () => Promise.resolve(calendarResponse(url, busy)) }),
+        fetch: (url) => Promise.resolve({ ok: true, json: () => Promise.resolve(calendarResponse(url, busy, rules)) }),
         document: {
             readyState: 'complete',
             createElement: (tagName) => new FakeElement(tagName),
@@ -421,4 +439,112 @@ test('a restored stay still ahead is kept and shown', async () => {
     assert.deepEqual(page.changes, []);
     assert.equal(page.day('2026-12-03').classList.contains('is-start'), true);
     assert.equal(page.day('2026-12-05').classList.contains('is-end'), true);
+});
+
+/** Saturday to Saturday for at least a week, as holiday flats often rent. */
+function saturdayToSaturday(day, weekday) {
+    return weekday === 6 ? { min_stay_arrival: 7 } : { closed_to_arrival: 1, closed_to_departure: 1 };
+}
+
+const SUNDAY = { serverNow: '2026-11-29T10:00:00+01:00', timeZone: 'Europe/Berlin', guestNow: '2026-11-29T09:00:00Z' };
+
+function isMuted(page, key) {
+    return page.day(key).classList.contains('is-muted');
+}
+
+test('only days the booking rules allow can start a stay', async () => {
+    const page = await bookingPage({ ...SUNDAY, rules: saturdayToSaturday });
+
+    assertBookable(page, '2026-12-05');
+    assert.equal(isMuted(page, '2026-12-05'), false);
+    // Free, but no arrival: quieter, and a click says why instead of selecting it.
+    assert.equal(isMuted(page, '2026-12-09'), true);
+    assert.equal(page.day('2026-12-09').disabled, false);
+
+    page.pick('2026-12-09');
+    assert.equal(page.status(), 'no arrival');
+    assert.equal(page.day('2026-12-09').classList.contains('is-start'), false);
+});
+
+test('the guest is told the minimum stay and kept from departing too early', async () => {
+    const page = await bookingPage({ ...SUNDAY, rules: saturdayToSaturday });
+
+    page.pick('2026-12-05');
+    assert.equal(page.status(), 'pick departure, at least 7 nights');
+    assert.equal(isMuted(page, '2026-12-09'), true);
+    assert.equal(isMuted(page, '2026-12-12'), false);
+
+    // A refused departure keeps the arrival rather than starting over from there.
+    page.pick('2026-12-09');
+    assert.equal(page.status(), 'no departure');
+    assert.equal(page.day('2026-12-05').classList.contains('is-start'), true);
+    assert.equal(page.fromInput.value, '');
+
+    page.pick('2026-12-12');
+    assert.equal(page.fromInput.value, '2026-12-05');
+    assert.equal(page.toInput.value, '2026-12-12');
+});
+
+test('a departure before the minimum stay names the minimum', async () => {
+    const page = await bookingPage({ ...SUNDAY, rules: () => ({ min_stay_arrival: 3 }) });
+
+    page.pick('2026-12-01');
+    page.pick('2026-12-02');
+    assert.equal(page.status(), 'at least 3 nights');
+    assert.equal(page.toInput.value, '');
+
+    page.pick('2026-12-04');
+    assert.equal(page.toInput.value, '2026-12-04');
+});
+
+test('a night rule raises the minimum of a longer stay that reaches it', async () => {
+    // Stays touching the night of 3 December must last four nights; shorter ones before it may not reach it.
+    const page = await bookingPage({ ...SUNDAY, rules: (day) => (day === '2026-12-03' ? { min_stay_through: 4 } : null) });
+
+    page.pick('2026-12-01');
+    assert.equal(page.status(), 'pick departure');
+    assert.equal(isMuted(page, '2026-12-03'), false);
+    assert.equal(isMuted(page, '2026-12-04'), true);
+
+    page.pick('2026-12-04');
+    assert.equal(page.status(), 'at least 4 nights');
+    page.pick('2026-12-05');
+    assert.equal(page.toInput.value, '2026-12-05');
+});
+
+test('an arrival whose minimum stay does not fit before the next booking is not offered', async () => {
+    const page = await bookingPage({ ...SUNDAY, rules: saturdayToSaturday, busy: ['2026-12-09'] });
+
+    assert.equal(isMuted(page, '2026-12-05'), true);
+    page.pick('2026-12-05');
+    assert.equal(page.status(), 'no arrival');
+    assert.equal(isMuted(page, '2026-12-12'), false);
+});
+
+test('nights not loaded yet do not keep an arrival from being offered', async () => {
+    // Two months are on screen; the week from 26 December reaches into January.
+    const page = await bookingPage({ ...SUNDAY, rules: saturdayToSaturday });
+
+    assert.equal(isMuted(page, '2026-12-26'), false);
+    page.pick('2026-12-26');
+    assert.equal(page.day('2026-12-26').classList.contains('is-start'), true);
+});
+
+test('a second click on the open arrival lets go of it', async () => {
+    const page = await bookingPage({ ...SUNDAY, rules: saturdayToSaturday });
+
+    page.pick('2026-12-05');
+    page.pick('2026-12-05');
+    assert.equal(page.day('2026-12-05').classList.contains('is-start'), false);
+    assert.equal(page.status(), 'pick arrival');
+});
+
+test('without booking rules every free day stays an arrival and a departure', async () => {
+    const page = await bookingPage(SUNDAY);
+
+    assert.equal(isMuted(page, '2026-12-09'), false);
+    page.pick('2026-12-09');
+    assert.equal(page.status(), 'pick departure');
+    page.pick('2026-12-10');
+    assert.equal(page.toInput.value, '2026-12-10');
 });

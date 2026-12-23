@@ -528,6 +528,9 @@ class TemplatesServiceController extends AbstractController
             if (!empty($snippet['description'])) {
                 $snippet['description'] = $translator->trans($snippet['description']);
             }
+            if (!empty($snippet['group'])) {
+                $snippet['group'] = $translator->trans($snippet['group']);
+            }
             if (!empty($snippet['content']) && is_string($snippet['content'])) {
                 try {
                     // Render snippet labels/text (e.g. {{ '...'|trans }}) while

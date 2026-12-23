@@ -694,7 +694,7 @@ class TemplatesService
             $params->marginFooter
         );
 
-        $inputMapped = $this->prepareImagesForRendering($input);
+        $inputMapped = $this->placePageFramesFirst($this->prepareImagesForRendering($input));
 
         /*
          * mode
@@ -1044,10 +1044,66 @@ class TemplatesService
         $t5 = str_replace('[#', '{#', $t4);
         $t6 = str_replace('#]', '#}', $t5);
 
-        $t7 = preg_replace('/<div class="footer">([\s\S]*?)<\/div>/i', '<htmlpagefooter name="footer">$1</htmlpagefooter><sethtmlpagefooter name="footer" value="on" page="ALL"></sethtmlpagefooter>', $t6);
-        $t8 = preg_replace('/<div class="header">([\s\S]*?)<\/div>/i', '<htmlpageheader name="header">$1</htmlpageheader><sethtmlpageheader name="header" value="on" show-this-page="1"></sethtmlpageheader>', $t7);
+        $t7 = $this->convertPageFrame($t6, 'footer', '<htmlpagefooter name="footer">', '</htmlpagefooter><sethtmlpagefooter name="footer" value="on" page="ALL"></sethtmlpagefooter>');
 
-        return $t8;
+        return $this->convertPageFrame($t7, 'header', '<htmlpageheader name="header">', '</htmlpageheader><sethtmlpageheader name="header" value="on" show-this-page="1"></sethtmlpageheader>');
+    }
+
+    /**
+     * Turns the editor's <div class="footer"> or <div class="header"> into mPDF's page footer or
+     * header. The container ends at its own </div>, so columns built from nested <div>s stay in it.
+     */
+    private function convertPageFrame(string $html, string $class, string $open, string $close): string
+    {
+        $offset = 0;
+        while (1 === preg_match('/<div class="'.$class.'">/i', $html, $start, PREG_OFFSET_CAPTURE, $offset)) {
+            $from = $start[0][1];
+            $contentFrom = $from + strlen($start[0][0]);
+            $depth = 1;
+            $position = $contentTo = $contentFrom;
+            while ($depth > 0 && 1 === preg_match('#<(/?)div\b[^>]*>#i', $html, $tag, PREG_OFFSET_CAPTURE, $position)) {
+                $depth += '' === $tag[1][0] ? 1 : -1;
+                $contentTo = $tag[0][1];
+                $position = $tag[0][1] + strlen($tag[0][0]);
+            }
+            if ($depth > 0) {
+                break; // never closed: left as it is
+            }
+            $frame = $open.substr($html, $contentFrom, $contentTo - $contentFrom).$close;
+            $html = substr($html, 0, $from).$frame.substr($html, $position);
+            $offset = $from + strlen($frame);
+        }
+
+        return $html;
+    }
+
+    /**
+     * mPDF switches a page header or footer on where it stands in the document: a footer at the
+     * end of a template would only print on the last page. Moving them to the start of the body
+     * puts them on every page, wherever the template has them.
+     */
+    private function placePageFramesFirst(string $html): string
+    {
+        $frames = '';
+        $html = preg_replace_callback(
+            '#<htmlpage(header|footer)\b[^>]*>[\s\S]*?</htmlpage\1>\s*<sethtmlpage\1\b[^>]*>\s*</sethtmlpage\1>#i',
+            static function (array $match) use (&$frames): string {
+                $frames .= $match[0];
+
+                return '';
+            },
+            $html,
+        ) ?? $html;
+        if ('' === $frames) {
+            return $html;
+        }
+        if (1 === preg_match('/<body\b[^>]*>/i', $html, $body, PREG_OFFSET_CAPTURE)) {
+            $at = $body[0][1] + strlen($body[0][0]);
+
+            return substr($html, 0, $at).$frames.substr($html, $at);
+        }
+
+        return $frames.$html;
     }
 
     /**

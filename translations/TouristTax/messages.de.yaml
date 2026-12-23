@@ -27,7 +27,7 @@ tourist_tax:
     applies_only_to_adult.help: "Verhalten z. B. der CH-Beherbergungsabgabe oder der Berliner City Tax — Kinder/Babys werden nicht berechnet."
     valid_from: "Gültig ab"
     valid_to: "Gültig bis"
-    sort_order: "Sortierreihenfolge"
+    sort_order: "Sortierung"
     active: "Aktiv"
     subsidiaries: "Gültig für Niederlassung"
     subsidiaries.help: "Leer lassen = global. Niederlassungs-spezifische Abgaben sind sichtbar, sobald die Niederlassung mindestens einmal verknüpft ist."

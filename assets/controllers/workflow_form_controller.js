@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { request as httpRequest, send } from '../js/http.js';
+import { enableDeletePopover } from '../js/utils.js';
 
 /**
  * Manages the dynamic workflow create/edit form.
@@ -26,16 +27,25 @@ export default class extends Controller {
     connect() {
         this._conditionCounter = 0;
 
+        // Load execution log if the container is present. Only after the options: the log
+        // brings CSRF tokens that the session keeps, and a request running at the same time
+        // could write its older session over them where the session storage does not lock.
+        const loadLogs = () => {
+            if (this.hasLogContainerTarget && this.logUrlValue) {
+                this._loadLogs(this.logUrlValue);
+            }
+        };
+
         // If editing an existing workflow, load compatible options for current trigger
         const currentTrigger = this.triggerTypeTarget.value;
         if (currentTrigger) {
-            this._loadCompatibleOptions(currentTrigger, true);
+            this._loadCompatibleOptions(currentTrigger, true, loadLogs);
             this._updatePreviewVisibility();
+        } else {
+            loadLogs();
         }
 
-        // Load execution log if the container is present
         if (this.hasLogContainerTarget && this.logUrlValue) {
-            this._loadLogs(this.logUrlValue);
             this.logContainerTarget.addEventListener('click', (event) => {
                 const link = event.target.closest('a[data-page]');
                 if (!link) return;
@@ -158,7 +168,7 @@ export default class extends Controller {
         return JSON.stringify(conditions);
     }
 
-    _loadCompatibleOptions(triggerType, isRestore) {
+    _loadCompatibleOptions(triggerType, isRestore, onDone = null) {
         httpRequest({
             url: this.compatibleUrlValue,
             method: 'POST',
@@ -180,6 +190,7 @@ export default class extends Controller {
                     this._restoreConditions();
                 }
             },
+            onComplete: onDone,
         });
     }
 
@@ -560,7 +571,14 @@ export default class extends Controller {
         // returned fragment is Twig-rendered with autoescaping enabled.
         send(url)
             .then(r => r.text())
-            .then(html => { this.logContainerTarget.innerHTML = html; })
+            .then(html => {
+                this.logContainerTarget.innerHTML = html;
+                // Scheduled runs can be discarded; the log then shows the note about it
+                enableDeletePopover({
+                    root: this.logContainerTarget,
+                    onSuccess: () => this._loadLogs(this.logUrlValue),
+                });
+            })
             .catch(() => { this.logContainerTarget.innerHTML = ''; });
     }
 

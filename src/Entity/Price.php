@@ -29,6 +29,11 @@ class Price implements ContentTranslatable
     private float|string|null $vat = null;
     #[ORM\Column(type: 'string', length: 100)]
     private ?string $description = null;
+    /**
+     * The party a room price is for, matched exactly. Null on a room price means every party, which
+     * only a flat price or a per-room price without surcharge may say (see appliesToAnyNumberOfPersons()).
+     * Misc prices have none.
+     */
     #[ORM\Column(type: 'smallint', nullable: true)]
     private int|string|null $numberOfPersons = null;
     #[ORM\Column(type: 'smallint', nullable: true)]
@@ -542,6 +547,24 @@ class Price implements ContentTranslatable
     public function hasExtraPersonSurcharge(): bool
     {
         return $this->isPerRoom && null !== $this->extraPersonSurcharge;
+    }
+
+    /**
+     * Whether the amount does not depend on the party, so the price may leave the number of persons
+     * open: a flat price, or a per-room price without a surcharge for further persons.
+     */
+    public function canApplyToAnyNumberOfPersons(): bool
+    {
+        return $this->isFlatPrice || ($this->isPerRoom && null === $this->extraPersonSurcharge);
+    }
+
+    /**
+     * Whether this room price serves every party up to the room's beds. A price for an exact party
+     * takes precedence (PriceRepository::findApartmentPrices()).
+     */
+    public function appliesToAnyNumberOfPersons(): bool
+    {
+        return 2 === (int) $this->type && null === $this->numberOfPersons && $this->canApplyToAnyNumberOfPersons();
     }
 
     /** Whether a portal brokers this service along with the stay, see the property. */

@@ -8,6 +8,7 @@ use App\Dto\PublicBooking\PublicBookingRequest;
 use App\Entity\Appartment;
 use App\Entity\OnlineBookingConfig;
 use App\Exception\PublicBookingException;
+use App\Exception\PublicBookingQuotaExceeded;
 use App\Repository\GuestCategoryRepository;
 use App\Service\Localization\ContentTranslator;
 use Psr\Log\LoggerInterface;
@@ -231,7 +232,8 @@ class PublicBookingViewModelFactory
         // Repeated failures on the final step are usually something the guest
         // cannot resolve — surface a "contact the property directly" notice.
         if ('submit' === $intent) {
-            $view['submitFallbackNotice'] = $this->abuseProtectionService->registerSubmitFailure($request);
+            $view['submitFallbackNotice'] = $error instanceof PublicBookingQuotaExceeded
+                || $this->abuseProtectionService->registerSubmitFailure($request);
         }
 
         if (null !== $booking && in_array($intent, ['preview', 'submit'], true) && [] === $view['availability']) {

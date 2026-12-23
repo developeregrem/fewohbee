@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Workflow\Attachment;
 
+use App\Entity\Invoice;
 use App\Entity\MailAttachment;
 use App\Entity\Template;
 
@@ -23,6 +24,8 @@ final readonly class ResolvedAttachment
         public string $renderedHtml,
         /** Set only when the exact bytes must be preserved (hybrid ZUGFeRD PDF). */
         public ?string $binaryPayload = null,
+        /** The invoice this is the PDF of; null for any other document. */
+        public ?Invoice $invoice = null,
     ) {
     }
 
@@ -34,6 +37,7 @@ final readonly class ResolvedAttachment
             $this->template,
             $this->renderedHtml,
             $this->binaryPayload,
+            $this->invoice,
         );
     }
 }

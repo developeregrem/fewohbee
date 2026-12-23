@@ -8,12 +8,14 @@ use App\Entity\Invoice;
 use App\Entity\MailCorrespondence;
 use App\Entity\Reservation;
 use App\Entity\Template;
+use App\Event\InvoiceSentEvent;
 use App\Service\AppSettingsService;
 use App\Service\MailService;
 use App\Service\TemplatesService;
 use App\Workflow\Attachment\WorkflowAttachmentResolver;
 use App\Workflow\WorkflowSkippedException;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -47,6 +49,7 @@ class SendTemplateEmailAction implements WorkflowActionInterface
         private readonly WorkflowAttachmentResolver $attachmentResolver,
         private readonly EntityManagerInterface $em,
         private readonly TranslatorInterface $translator,
+        private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -219,6 +222,9 @@ class SendTemplateEmailAction implements WorkflowActionInterface
         }
         if ([] !== $reservations) {
             $this->em->flush();
+        }
+        foreach ($attachmentSet->invoices() as $invoice) {
+            $this->eventDispatcher->dispatch(new InvoiceSentEvent($invoice));
         }
 
         $summary = $attachmentSet->count() > 0

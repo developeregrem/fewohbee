@@ -329,6 +329,29 @@ uiTest('the preview keeps its times, status, origin and remark when it loads ane
     await closeDialog(page);
 });
 
+uiTest('another origin loads the preview anew with its prices, on the details', page, async (page) => {
+    await selectInPlan(page);
+    await goToGuest(page);
+    await pickGuest(page);
+
+    const reloaded = await nextPreview(page);
+    const origin = await page.evaluate(() => {
+        const field = document.getElementById('reservation-origin');
+        const other = [...field.options].map((option) => option.value).find((value) => value !== field.value);
+        field.value = other ?? '';
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+        return other;
+    });
+    assert.ok(origin, 'the sample data have a single origin');
+    await reloaded();
+    const shown = await page.evaluate(() => ({
+        origin: document.getElementById('reservation-origin').value,
+        details: !!document.querySelector('#reservation.active'),
+    }));
+    assert.deepEqual(shown, { origin, details: true }, 'the preview did not load anew on the details with the origin picked');
+    await closeDialog(page);
+});
+
 uiTest('a guest added on the way is kept when going back from the preview', page, async (page) => {
     const lastname = `Browsertest${Date.now()}`;
     const free = await selectInPlan(page);

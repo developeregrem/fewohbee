@@ -360,6 +360,7 @@ class WorkflowAttachmentResolver
             // Only the hybrid PDF must be preserved byte-for-byte; plain PDFs are
             // re-rendered from the stored HTML on download.
             $asEInvoice ? $pdf : null,
+            $invoice,
         );
     }
 

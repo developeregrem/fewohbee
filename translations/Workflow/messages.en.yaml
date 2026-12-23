@@ -131,6 +131,7 @@ workflow:
     reservation_created: "New reservation created (manually)"
     invoice_created: "New invoice created"
     invoice_status_changed: "Invoice status changed"
+    invoice_sent: "Invoice sent by email"
     reservation_status_changed: "Reservation status changed"
     reservation_confirmation_sent: "Booking confirmation sent"
     reservation_days_before_start: "X days before arrival date"
@@ -150,6 +151,17 @@ workflow:
     run_on_days.mon_sat: "Monday to Saturday"
     run_at_hour: "Not before"
     run_at_hour_help: "The run starts at the first pass at or after this hour. 00:00 means as early as possible."
+    delay: "Delay"
+    delay_help: "The action runs after this time, at the next pass of the scheduled automations (every 15 minutes). The conditions are only checked then – if the booking has been cancelled meanwhile, for example, the action is dropped."
+    delay_after: "after %delay%"
+    delay.0: "None – run at once"
+    delay.15: "15 minutes"
+    delay.30: "30 minutes"
+    delay.60: "1 hour"
+    delay.120: "2 hours"
+    delay.360: "6 hours"
+    delay.720: "12 hours"
+    delay.1440: "24 hours"
 
   condition:
     invoice_status_is: "Invoice status is"
@@ -159,6 +171,8 @@ workflow:
     invoice_payment_means_is: "Payment method is"
     reservation_origin_is: "Origin is"
     invoice_reservation_origin_is: "Reservation origin is"
+    reservation_room_kind_is: "Kind of room is"
+    invoice_room_kind_is: "Kind of room of the reservation is"
     reservation_has_invoice: "Invoice exists"
     has_invoice.label: "Which invoice has to exist?"
     has_invoice.any: "Any invoice (excluding cancelled)"
@@ -202,6 +216,14 @@ workflow:
     status_success: "Success"
     status_skipped: "Skipped"
     status_error: "Error"
+    status_pending: "Scheduled"
+    actions: "Actions"
+    pending_from: "from %date%"
+    pending_message: "Waiting for the configured delay"
+    pending_message_by: "Waiting for the configured delay, triggered by %user%"
+    pending_cancel: "Discard scheduled run"
+    pending_cancel_ask: "Discard scheduled run?"
+    pending_cancel_hint: "The action will then not run for this record."
 
   system:
     confirm_online_booking:
@@ -244,6 +266,8 @@ workflow:
 
   log:
     condition_not_met: "Condition not met"
+    delayed_cancelled: "Scheduled run discarded by %user%"
+    delayed_disabled: "Skipped: the automation was disabled when the delay had passed"
     skipped_no_template: "Skipped: no template configured"
     skipped_template_not_found: "Skipped: template #%id% not found"
     skipped_template_incompatible: "Skipped: template type \"%type%\" is not compatible (expected \"%expected%\")"

@@ -236,7 +236,6 @@ templates.preview.snippet.reservation_dates: Reservation dates
 templates.preview.snippet.reservation_total: Reservation total
 templates.preview.snippet.reservation_loop: Reservation repeat block
 templates.preview.snippet.reservation_apartment_positions_row: Reservation apartment positions table
-templates.preview.snippet.reservation_misc_positions_line: Reservation misc positions line
 templates.preview.snippet.invoice_number: Invoice number
 templates.preview.snippet.invoice_date: Invoice date
 templates.preview.snippet.invoice_totals: Invoice totals
@@ -298,6 +297,13 @@ templates.editor.row.if_clear: Clear condition
 templates.editor.snippets.placeholder: Insert snippet
 templates.editor.snippets.insert: Insert
 templates.editor.snippets.sidebar: Building blocks
+templates.editor.group.reservation: Reservation
+templates.editor.group.totals: Totals
+templates.editor.group.invoice: Invoice
+templates.editor.group.bookingjournal: Booking Journal
+templates.editor.group.operations: Operations report
+templates.editor.group.gdpr: GDPR
+templates.editor.group.pdf: Header and footer
 templates.editor.tab.edit: Edit
 templates.editor.tab.preview: Preview
 templates.recipient: Recipient
@@ -327,8 +333,9 @@ templates.preview.snippet.pdf_header.desc: Adds a header that appears at the top
 templates.preview.snippet.bookingjournal.positions.desc: Inserts a table with all entries for the selected month, including accounts, amounts, and documents.
 templates.preview.snippet.gdpr.addresses.desc: Inserts one block per stored customer address with postal and contact details.
 templates.preview.snippet.gdpr.reservations.desc: Inserts one block per reservation with stay, booking source, guest count, and invoices.
-templates.editor.reservation.appartment_positions.desc: Inserts a table with all booked rooms, stay dates, guest counts, and prices.
-templates.editor.reservation.misc_positions.desc: Inserts all additional reservation positions line by line with description and total price.
+templates.editor.reservation.appartment_positions.desc: Inserts a table with all booked rooms, stay dates, guest counts, and prices, followed by the surcharges and discounts on the room price (e.g. per additional person) and the sum.
+templates.editor.reservation.misc_positions.desc: Inserts a table with all further services of the reservation, with number, unit price and price, and the sum below. Without any, the table is left out.
+templates.editor.reservation.price.total.desc: Returns the total price of all rooms, with the surcharges and discounts on the room price.
 templates.send: Send
 templates.file.label: Label
 templates.correspondence.delete.ask: 'Delete this document?'

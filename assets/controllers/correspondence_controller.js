@@ -72,6 +72,17 @@ export default class extends Controller {
     }
 
     /**
+     * The invoices of the reservation in a new e-mail, written from the default invoice mail: the
+     * server prepares it (data-url, data-token) and answers with the editor.
+     */
+    sendInvoice(event) {
+        event.preventDefault();
+        const { url, token, title } = event.currentTarget.dataset;
+        setModalTitle(title || '');
+        this.post(url, { _token: token });
+    }
+
+    /**
      * The templates for the reservations picked. While an e-mail is written (data-inprocess) only
      * files to attach, and the server keeps what was typed.
      */

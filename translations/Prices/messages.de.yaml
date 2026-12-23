@@ -25,7 +25,7 @@ price.collapsable.group.2.description: 'Saisonale Informationen'
 price.collapsable.group.3.description: 'Appartment spezifisch'
 price.collapsable.group.4.description: 'Paket mit mehreren Steuersätzen (optional)'
 price.package.enable: 'Als Paket konfigurieren'
-price.package.hint: 'Teile diesen Preis in Komponenten mit unterschiedlichen Steuersätzen auf (z. B. Speisen 7 %, Getränke 19 %). Die Komponenten erscheinen als separate Rechnungspositionen.'
+price.package.hint: 'Teile diesen Preis in Komponenten mit unterschiedlichen Steuersätzen auf (z. B. Speisen 7 %, Getränke 19 %). Die Komponenten erscheinen als separate Rechnungspositionen.'
 price.package.col.description: Beschreibung
 price.package.col.vat: USt
 price.package.col.allocation_type: Art
@@ -63,6 +63,7 @@ price.flash.create.success: 'Der Preis wurde erfolgreich angelegt.'
 price.flash.delete.success: 'Preisklasse erfolgreich gelöscht.'
 price.flash.edit.success: 'Der Preis wurde erfolgreich bearbeitet.'
 price.flash.mixed_room_kinds: 'Ein Preis gilt entweder für Unterkünfte oder für Veranstaltungsräume. Wähle nur Zimmerkategorien einer Raumart.'
+price.flash.persons_required: 'Gib die Anzahl der Personen an. Offen lassen kannst du sie nur bei einem Pauschalpreis oder einem Preis pro Zimmer ohne Aufschlag.'
 price.friday: Freitag
 price.from: Von
 price.inactive: 'Nicht Aktiv'
@@ -97,7 +98,9 @@ price.numberofpersons.scope.exact: genau
 price.numberofpersons.scope.up_to: 'bis zu'
 price.numberofpersons.help.exact: 'Der Preis gilt nur, wenn genau so viele Personen gebucht sind.'
 price.numberofpersons.help.up_to: 'Der Preis gilt auch für weniger Personen. Darüber kommt der Aufschlag je weitere Person hinzu.'
+price.numberofpersons.help.optional: 'Leer gilt der Preis für jede Personenzahl. Mit einer Zahl gilt er nur, wenn genau so viele Personen gebucht sind.'
 price.numberofpersons.up_to_count: 'bis %count%'
+price.numberofpersons.any: alle
 price.extra_person_surcharge: 'Aufschlag je weitere Person'
 price.extra_person_surcharge.disabled: 'Nur bei Berechnungsart „Pro Nacht, pro Zimmer“.'
 price.extra_person_surcharge.disabled.day: 'Nur bei Berechnungsart „Pro Tag, pro Raum“.'

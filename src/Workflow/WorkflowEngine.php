@@ -13,6 +13,16 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class WorkflowEngine
 {
+    /**
+     * The workflows running for an entity right now, keyed by workflow and entity. An action can
+     * raise the event of its own trigger again (a workflow on "invoice sent" that sends the
+     * invoice); it is logged only once the action is done, so without this it would start
+     * itself over and over.
+     *
+     * @var array<string, true>
+     */
+    private array $running = [];
+
     public function __construct(
         private readonly WorkflowRepository $workflowRepository,
         private readonly WorkflowConditionRegistry $conditionRegistry,
@@ -20,11 +30,13 @@ class WorkflowEngine
         private readonly WorkflowLogService $logService,
         private readonly LoggerInterface $logger,
         private readonly TranslatorInterface $translator,
+        private readonly WorkflowPendingRunService $pendingRuns,
     ) {
     }
 
     /**
-     * Process all active workflows for an event-driven trigger.
+     * Process all active workflows for an event-driven trigger. A workflow with a delay
+     * (WorkflowDelay) is kept as a pending run instead and runs later, see processPendingRun().
      *
      * @param object $entity The entity that caused the event
      * @param array<string, mixed> $context Extra data (e.g. previousStatus, booker, allReservations)
@@ -41,7 +53,48 @@ class WorkflowEngine
                 }
             }
 
-            $this->executeWorkflow($workflow, $entity, $context, logConditionSkip: true);
+            $key = spl_object_id($workflow).':'.spl_object_id($entity);
+            if (isset($this->running[$key])) {
+                continue;
+            }
+
+            $delay = $workflow->getDelayMinutes();
+            $entityId = method_exists($entity, 'getId') ? $entity->getId() : null;
+            if ($delay > 0 && null !== $workflow->getId() && is_int($entityId)) {
+                $this->pendingRuns->schedule($workflow, $entity, $entityId, $context, $delay);
+                continue;
+            }
+
+            $this->running[$key] = true;
+            try {
+                $this->executeWorkflow($workflow, $entity, $context, logConditionSkip: true);
+            } finally {
+                unset($this->running[$key]);
+            }
+        }
+    }
+
+    /**
+     * A delayed run that is due (WorkflowPendingRun): its conditions are checked now, so that a
+     * change in the meantime counts, e.g. a cancelled booking. A skip is logged, as for an
+     * event. Returns true if the action was executed.
+     *
+     * @param array<string, mixed> $context the event's context, loaded anew
+     */
+    public function processPendingRun(Workflow $workflow, object $entity, array $context): bool
+    {
+        if (null !== $workflow->getId() && method_exists($entity, 'getId') && null !== $entity->getId()) {
+            if ($this->logService->hasBeenProcessed($workflow->getId(), $entity::class, $entity->getId())) {
+                return false;
+            }
+        }
+
+        $key = spl_object_id($workflow).':'.spl_object_id($entity);
+        $this->running[$key] = true;
+        try {
+            return $this->executeWorkflow($workflow, $entity, $context, logConditionSkip: true);
+        } finally {
+            unset($this->running[$key]);
         }
     }
 

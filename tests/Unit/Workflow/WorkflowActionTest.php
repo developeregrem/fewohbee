@@ -401,6 +401,7 @@ final class WorkflowActionTest extends TestCase
             $this->createStub(WorkflowAttachmentResolver::class),
             $em,
             $this->translator,
+            $this->createStub(EventDispatcherInterface::class),
         );
     }
 }

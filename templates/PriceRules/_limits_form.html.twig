@@ -1,4 +1,6 @@
 {# Body of the limits offcanvas: how far price rules may move a price in total, and how changed prices are rounded. #}
+{# Labels stand above their fields in the narrow panel, not beside them as in the app's form theme #}
+{% form_theme form 'bootstrap_5_layout.html.twig' %}
 {{ form_start(form, {attr: {'data-action': 'submit->price-rules#submitForm', 'novalidate': 'novalidate'}}) }}
     {{ form_errors(form) }}
     <p class="text-body-secondary small">{{ 'price_rules.limits.help'|trans }}</p>

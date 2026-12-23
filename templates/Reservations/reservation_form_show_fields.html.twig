@@ -119,7 +119,8 @@
                     </div>
                     <div class="col-6 col-lg-3">
                         <label for="reservation-origin" class="form-label">{{ 'reservation.origin'|trans }}</label>
-                        <select id="reservation-origin" name="reservation-origin" class="form-select">
+                        <select id="reservation-origin" name="reservation-origin" class="form-select"
+                                data-action="change->reservation-dialog#changeOrigin">
                             {% for origin in origins %}
                                 <option value="{{ origin.id }}" {% if first.reservationOrigin and origin.id == first.reservationOrigin.id %} selected {% endif %}>
                                     {{ origin.name }}
@@ -213,13 +214,49 @@
         <div class="d-flex align-items-center mb-2">
             <h2 class="small text-uppercase fw-semibold text-body-secondary mb-0 me-auto">{{ 'reservation.correspondences.reservation'|trans }}</h2>
             {% if mode is defined and mode == 'edit' and is_granted('ROLE_RESERVATIONS') %}
-                <a href="#" class="btn btn-sm btn-secondary text-nowrap"
-                   data-action="click->correspondence#start"
-                   data-url="{{ path('correspondence.select.reservation') }}"
-                   data-reservation-id="{{ reservationId }}"
-                   data-create-new="true">
-                    <i class="fas fa-plus me-1"></i> {{ 'button.add'|trans }}
-                </a>
+                {# Its menu holds the shortcuts to documents written right away: the booking confirmation
+                   (as in the footer, see reservation_form_show) and, with invoices and a default invoice
+                   mail, the invoice mail #}
+                {% set confirmationShortcut = confirmationButton|default(null) %}
+                <div class="btn-group">
+                    <a href="#" class="btn btn-sm btn-secondary text-nowrap"
+                       data-action="click->correspondence#start"
+                       data-url="{{ path('correspondence.select.reservation') }}"
+                       data-reservation-id="{{ reservationId }}"
+                       data-create-new="true">
+                        <i class="fas fa-plus me-1"></i> {{ 'button.add'|trans }}
+                    </a>
+                    {% if confirmationShortcut or invoiceMailEnabled|default(false) %}
+                        <button type="button" class="btn btn-sm btn-secondary dropdown-toggle dropdown-toggle-split"
+                                data-bs-toggle="dropdown" aria-expanded="false"
+                                aria-label="{{ 'reservation.correspondences.more'|trans }}"></button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            {% if confirmationShortcut %}
+                                {% if confirmationEmails|length > 1 %}
+                                    {# The addresses indented below the confirmation, and set apart from the
+                                       next shortcut, so that they read as its choices, not as shortcuts #}
+                                    <li><h6 class="dropdown-header"><i class="fas fa-paper-plane fa-fw me-1"></i>{{ 'reservation.confirmation.title'|trans }}</h6></li>
+                                    {% for email in confirmationEmails %}
+                                        <li><button type="button" class="dropdown-item text-break ps-5" data-email="{{ email }}"
+                                                    {% for name, value in confirmationShortcut %} {{ name }}="{{ value }}"{% endfor %}><i class="fas fa-envelope fa-fw me-1 text-body-secondary"></i>{{ email }}</button></li>
+                                    {% endfor %}
+                                    {% if invoiceMailEnabled|default(false) %}<li><hr class="dropdown-divider"></li>{% endif %}
+                                {% else %}
+                                    <li><button type="button" class="dropdown-item" id="correspondence-send-confirmation"
+                                                {%- if attribute(reservations, 0).booker is null %} disabled{% endif %}
+                                                {% for name, value in confirmationShortcut %} {{ name }}="{{ value }}"{% endfor %}><i class="fas fa-paper-plane fa-fw me-1"></i>{{ 'reservation.confirmation.title'|trans }}</button></li>
+                                {% endif %}
+                            {% endif %}
+                            {% if invoiceMailEnabled|default(false) %}
+                                <li><button type="button" class="dropdown-item" id="correspondence-send-invoice"
+                                            data-action="correspondence#sendInvoice"
+                                            data-url="{{ path('reservations.invoice_mail.open', {'id': reservationId}) }}"
+                                            data-token="{{ csrf_token('reservation-invoice-mail-' ~ reservationId) }}"
+                                            data-title="{{ 'invoice.mail.send'|trans }}"><i class="fas fa-file-invoice fa-fw me-1"></i>{{ 'invoice.mail.send'|trans }}</button></li>
+                            {% endif %}
+                        </ul>
+                    {% endif %}
+                </div>
             {% endif %}
         </div>
         {% if correspondences is empty %}

@@ -264,7 +264,9 @@ class PriceService implements ResetInterface
         $this->setRoomCategories($request, $price, $id);
 
         if (2 == $price->getType()) {
-            $price->setNumberOfPersons($request->request->get('number-of-persons-'.$id));
+            // Empty means every party; validate() refuses that where the amount depends on the party.
+            $persons = trim((string) $request->request->get('number-of-persons-'.$id, ''));
+            $price->setNumberOfPersons('' === $persons ? null : $persons);
             $price->setMinStay($request->request->get('min-stay-'.$id));
         } else {
             $price->setNumberOfPersons(null);
@@ -362,6 +364,9 @@ class PriceService implements ResetInterface
     public function validate(Price $price): array
     {
         $errors = $price->mixesRoomKinds() ? ['price.flash.mixed_room_kinds'] : [];
+        if (2 === (int) $price->getType() && null === $price->getNumberOfPersons() && !$price->canApplyToAnyNumberOfPersons()) {
+            $errors[] = 'price.flash.persons_required';
+        }
 
         return [...$errors, ...$this->validateComponents($price)];
     }

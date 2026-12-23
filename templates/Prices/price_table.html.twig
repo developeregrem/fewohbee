@@ -53,6 +53,8 @@
                 {% if price.hasExtraPersonSurcharge %}
                     <div class="small text-body-secondary">{{ 'price.extra_person_surcharge.short'|trans({'%amount%': price.extraPersonSurcharge|number_format(2, ',', '.') ~ ' ' ~ currency_symbol}) }}</div>
                 {% endif %}
+            {%- elseif price.appliesToAnyNumberOfPersons -%}
+                {{ 'price.numberofpersons.any'|trans }}
             {%- else -%}
                 -
             {%- endif -%}

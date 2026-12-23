@@ -5,16 +5,21 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Entity\Appartment;
+use App\Entity\BookingRestrictionRule;
+use App\Entity\Enum\BookingRestrictionType;
 use App\Entity\Enum\PublicBookingMode;
 use App\Entity\Enum\PublicBookingTheme;
 use App\Entity\OnlineBookingConfig;
 use App\Entity\RoomCategory;
 use App\Entity\Subsidiary;
 use App\Repository\AppartmentRepository;
+use App\Repository\BookingRestrictionRuleRepository;
 use App\Service\AvailabilityService;
+use App\Service\OnlineBooking\BookingRestrictionService;
 use App\Service\OnlineBooking\OnlineBookingConfigService;
 use App\Service\OnlineBooking\OnlineBookingRestrictionService;
 use App\Service\OnlineBooking\PublicBookingCalendarService;
+use App\Service\ReservationPeriodService;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -49,7 +54,7 @@ final class PublicBookingCalendarServiceTest extends TestCase
         self::assertTrue($result->nights[$departureDay]);
     }
 
-    public function testAvailabilityExposesNothingBeyondNightBooleans(): void
+    public function testAvailabilityExposesNothingBeyondNightBooleansAndBookingRules(): void
     {
         $room = $this->makeRoom(1, 'Doppelzimmer');
         $month = new \DateTimeImmutable('first day of next month');
@@ -58,12 +63,54 @@ final class PublicBookingCalendarServiceTest extends TestCase
 
         $payload = $service->getAvailability((string) $room->getUuid(), $month->format('Y-m'), 1)->toArray();
 
-        self::assertSame(['room', 'from', 'toExclusive', 'nights', 'hasMore'], array_keys($payload));
+        self::assertSame(['room', 'from', 'toExclusive', 'nights', 'hasMore', 'restrictions'], array_keys($payload));
         self::assertSame((string) $room->getUuid(), $payload['room']);
         self::assertTrue($payload['hasMore']);
         $distinctValues = array_unique(array_values($payload['nights']));
         sort($distinctValues);
         self::assertSame([0, 1], $distinctValues);
+        // Without booking rules nothing is sent for them.
+        self::assertSame([], $payload['restrictions']);
+    }
+
+    public function testAvailabilityCarriesTheBookingRulesOfTheRoomCategory(): void
+    {
+        $room = $this->makeRoom(1, 'Ferienwohnung');
+        $month = new \DateTimeImmutable('first day of next month');
+        // Saturday to Saturday, for at least a week.
+        $service = $this->makeService([$room], [], rules: [
+            $this->rule(BookingRestrictionType::CLOSED_TO_ARRIVAL, null, [1, 2, 3, 4, 5, 7]),
+            $this->rule(BookingRestrictionType::CLOSED_TO_DEPARTURE, null, [1, 2, 3, 4, 5, 7]),
+            $this->rule(BookingRestrictionType::MIN_STAY_ARRIVAL, 7, [6]),
+        ]);
+
+        $result = $service->getAvailability((string) $room->getUuid(), $month->format('Y-m'), 1);
+
+        self::assertNotNull($result);
+        $saturday = $month->modify('saturday');
+        self::assertSame(['min_stay_arrival' => 7], $result->restrictions[$saturday->format('Y-m-d')]);
+        self::assertSame(
+            ['closed_to_arrival' => 1, 'closed_to_departure' => 1],
+            $result->restrictions[$saturday->modify('+1 day')->format('Y-m-d')],
+        );
+        // The departure day after the last night travels along: no later window may report it.
+        self::assertCount(count($result->nights) + 1, $result->restrictions);
+        self::assertArrayHasKey($result->toExclusive, $result->restrictions);
+    }
+
+    public function testRoomWithoutCategoryHasNoBookingRules(): void
+    {
+        $room = $this->makeRoom(1, 'Doppelzimmer');
+        $room->setRoomCategory(null);
+        $month = new \DateTimeImmutable('first day of next month');
+        $service = $this->makeService([$room], [], rules: [
+            $this->rule(BookingRestrictionType::MIN_STAY_ARRIVAL, 3, [1, 2, 3, 4, 5, 6, 7]),
+        ]);
+
+        $result = $service->getAvailability((string) $room->getUuid(), $month->format('Y-m'), 1);
+
+        self::assertNotNull($result);
+        self::assertSame([], $result->restrictions);
     }
 
     public function testAvailabilityIsRefusedForRoomsOutsideTheReleasedScope(): void
@@ -193,14 +240,16 @@ final class PublicBookingCalendarServiceTest extends TestCase
     }
 
     /**
-     * @param Appartment[]        $rooms
-     * @param array<string, true> $occupiedNights
+     * @param Appartment[]                 $rooms
+     * @param array<string, true>          $occupiedNights
+     * @param list<BookingRestrictionRule> $rules          booking rules in force, resolved by the real resolver
      */
     private function makeService(
         array $rooms,
         array $occupiedNights,
         ?OnlineBookingConfig $config = null,
         ?\DateTimeImmutable $horizon = null,
+        array $rules = [],
     ): PublicBookingCalendarService {
         $config ??= $this->makeConfig();
 
@@ -218,12 +267,27 @@ final class PublicBookingCalendarServiceTest extends TestCase
         $this->restrictionService = $this->createStub(OnlineBookingRestrictionService::class);
         $this->restrictionService->method('getMaxDepartureDate')->willReturn($horizon);
 
+        $ruleRepository = $this->createStub(BookingRestrictionRuleRepository::class);
+        $ruleRepository->method('findActiveForPeriod')->willReturn($rules);
+
         return new PublicBookingCalendarService(
             $configService,
             $this->appartmentRepository,
             $this->availabilityService,
             $this->restrictionService,
+            new BookingRestrictionService($ruleRepository, new ReservationPeriodService()),
         );
+    }
+
+    /** @param list<int> $weekdays ISO weekdays, 1 = Monday */
+    private function rule(BookingRestrictionType $type, ?int $nights, array $weekdays): BookingRestrictionRule
+    {
+        $rule = new BookingRestrictionRule();
+        $rule->setType($type);
+        $rule->setMinNights($nights);
+        $rule->setWeekdays($weekdays);
+
+        return $rule;
     }
 
     private function makeRoom(int $id, string $categoryName, string $number = '1'): Appartment

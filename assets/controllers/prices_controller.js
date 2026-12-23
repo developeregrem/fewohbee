@@ -142,7 +142,6 @@ export default class extends Controller {
         const fieldset = this.element.querySelector(`#price-form-fieldset-type-appartment-${priceId}`);
         const collapse = this.element.querySelector(`#collapseThree-${priceId}`);
         const headingButton = this.element.querySelector(`#headingThree-${priceId} button`);
-        const numberOfPersons = this.element.querySelector(`#price-form-fieldset-type-appartment-${priceId} #number-of-persons`);
         const numberOfBeds = this.element.querySelector(`#price-form-fieldset-type-appartment-${priceId} #number-of-beds`);
         const minStay = this.element.querySelector(`#price-form-fieldset-type-appartment-${priceId} #min-stay`);
         const isAppartment = parseInt(value, 10) === 2;
@@ -163,9 +162,8 @@ export default class extends Controller {
             headingButton.classList.toggle('collapsed', !isAppartment);
             headingButton.disabled = !isAppartment;
         }
-        if (numberOfPersons) {
-            numberOfPersons.required = isAppartment;
-        }
+        // Whether the number of persons is required follows the calculation type (price-occupancy);
+        // for a misc price the disabled fieldset keeps it out of the validation.
         if (numberOfBeds) {
             numberOfBeds.required = isAppartment;
         }
@@ -239,6 +237,8 @@ export default class extends Controller {
         }
         if (priceId === 'new' && isAppartment && perRoomRadio && !perRoomRadio.disabled) {
             perRoomRadio.checked = true;
+            // Lets price-occupancy relabel the surcharge and the number of persons.
+            perRoomRadio.dispatchEvent(new Event('change', { bubbles: true }));
         }
     }
 

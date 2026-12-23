@@ -4,14 +4,24 @@ declare(strict_types=1);
 
 namespace App\Service\OnlineBooking;
 
+use App\Exception\BookingProtectionUnavailable;
 use App\Exception\PublicBookingException;
 use App\Security\ClientFingerprint;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Uid\Uuid;
 
+/**
+ * Protects public availability queries, calendar requests and booking forms.
+ *
+ * Applies the standard request limits and bot checks, issues and consumes
+ * single-use submit tokens, and tracks repeated failures for the guest help
+ * message. These safeguards also run when extended quotas are disabled.
+ */
 class PublicBookingAbuseProtectionService
 {
     private const SUBMIT_TOKEN_CACHE_PREFIX = 'public_booking_submit_token_';
@@ -37,6 +47,10 @@ class PublicBookingAbuseProtectionService
         // bound token would always be lost between the preview and submit step.
         #[Autowire(service: 'cache.app')]
         private readonly CacheItemPoolInterface $submitTokenStore,
+        #[Autowire('%env(bool:EXTENDED_ABUSE_PROTECTION)%')]
+        private readonly bool $extended = false,
+        #[Autowire(service: 'monolog.logger.abuse')]
+        private readonly LoggerInterface $logger = new NullLogger(),
     ) {
     }
 
@@ -85,21 +99,32 @@ class PublicBookingAbuseProtectionService
      */
     public function registerSubmitFailure(Request $request): bool
     {
-        $key = $this->submitFailureCacheKey($request);
-        $item = $this->submitTokenStore->getItem($key);
-        $count = ($item->isHit() ? (int) $item->get() : 0) + 1;
+        try {
+            $key = $this->submitFailureCacheKey($request);
+            $item = $this->submitTokenStore->getItem($key);
+            $count = ($item->isHit() ? (int) $item->get() : 0) + 1;
 
-        $item->set($count);
-        $item->expiresAfter(self::SUBMIT_FAILURE_TTL_SECONDS);
-        $this->submitTokenStore->save($item);
+            $item->set($count);
+            $item->expiresAfter(self::SUBMIT_FAILURE_TTL_SECONDS);
+            $this->submitTokenStore->save($item);
 
-        return $count >= self::SUBMIT_FALLBACK_THRESHOLD;
+            return $count >= self::SUBMIT_FALLBACK_THRESHOLD;
+        } catch (\Exception $e) {
+            $this->logger->warning('abuse_store_unavailable', ['operation' => 'submit_feedback', 'error' => $e::class]);
+
+            return true;
+        }
     }
 
     /** Reset the submit failure counter after a successful booking. */
     public function clearSubmitFailures(Request $request): void
     {
-        $this->submitTokenStore->deleteItem($this->submitFailureCacheKey($request));
+        // The reservation is already persisted. A cleanup failure must not invite a second submission.
+        try {
+            $this->submitTokenStore->deleteItem($this->submitFailureCacheKey($request));
+        } catch (\Exception $e) {
+            $this->logger->warning('abuse_store_unavailable', ['operation' => 'submit_cleanup', 'error' => $e::class]);
+        }
     }
 
     /**
@@ -120,10 +145,17 @@ class PublicBookingAbuseProtectionService
     {
         $token = Uuid::v4()->toRfc4122();
 
-        $item = $this->submitTokenStore->getItem($this->submitTokenCacheKey($token));
-        $item->set(true);
-        $item->expiresAfter(self::SUBMIT_TOKEN_TTL_SECONDS);
-        $this->submitTokenStore->save($item);
+        try {
+            $item = $this->submitTokenStore->getItem($this->submitTokenCacheKey($token));
+            $item->set(true);
+            $item->expiresAfter(self::SUBMIT_TOKEN_TTL_SECONDS);
+            if (!$this->submitTokenStore->save($item)) {
+                throw new \RuntimeException('Submit token unavailable.');
+            }
+        } catch (\Exception $e) {
+            $this->logger->warning('abuse_store_unavailable', ['operation' => 'submit_token', 'error' => $e::class]);
+            throw new BookingProtectionUnavailable();
+        }
 
         return $token;
     }
@@ -172,7 +204,10 @@ class PublicBookingAbuseProtectionService
         }
 
         // Delete on first use so the token cannot be replayed or double-submitted.
-        $this->submitTokenStore->deleteItem($cacheKey);
+        if (!$this->submitTokenStore->deleteItem($cacheKey)) {
+            $this->logger->warning('abuse_store_unavailable', ['operation' => 'consume_token']);
+            throw new BookingProtectionUnavailable();
+        }
     }
 
     /** Build a PSR-6 safe cache key for a submit token (hashed to neutralize arbitrary input). */
@@ -190,6 +225,6 @@ class PublicBookingAbuseProtectionService
     /** Build a stable limiter key based on client IP and the current public-booking flow step. */
     private function buildLimiterKey(Request $request, string $scope): string
     {
-        return ClientFingerprint::limiterKey($request, $scope);
+        return ClientFingerprint::limiterKey($request, $scope, $this->extended);
     }
 }

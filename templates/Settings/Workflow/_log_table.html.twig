@@ -1,6 +1,10 @@
 {# Execution log of one workflow, loaded and paged by workflow_form_controller.js (links with
-   data-page); the arrows of the paginator are the targets of the swipe-nav around it. #}
-{% if logs|length > 0 %}
+   data-page); the arrows of the paginator are the targets of the swipe-nav around it. Runs that
+   still wait for their delay (WorkflowPendingRun) come first, on the first page, and can be
+   discarded there. #}
+{% use "common/delete_popover.html.twig" %}
+{% set pendingRuns = pendingRuns|default([]) %}
+{% if logs|length > 0 or pendingRuns|length > 0 %}
 <div class="table-responsive">
     <table class="table table-hover align-middle data-table data-table-stack">
         <thead>
@@ -9,9 +13,35 @@
                 <th>{{ 'workflow.logs.status'|trans }}</th>
                 <th>{{ 'workflow.logs.entity'|trans }}</th>
                 <th>{{ 'workflow.logs.message'|trans }}</th>
+                {% if pendingRuns|length > 0 %}<th class="text-end"><span class="visually-hidden">{{ 'workflow.logs.actions'|trans }}</span></th>{% endif %}
             </tr>
         </thead>
         <tbody>
+            {% for run in pendingRuns %}
+                {% set user = run.triggeredBy %}
+                <tr data-pending-run="{{ run.id }}">
+                    <td class="text-nowrap">{{ 'workflow.logs.pending_from'|trans({'%date%': run.dueAt|date('d.m.Y H:i')}) }}</td>
+                    <td class="cell-meta">
+                        <span class="badge text-info-emphasis bg-info-subtle"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>{{ 'workflow.logs.status_pending'|trans }}</span>
+                    </td>
+                    <td class="cell-meta text-body-secondary">#{{ run.entityId }}</td>
+                    <td class="cell-meta small">
+                        {{- user ? 'workflow.logs.pending_message_by'|trans({'%user%': (user.firstname ~ ' ' ~ user.lastname)|trim}) : 'workflow.logs.pending_message'|trans -}}
+                    </td>
+                    <td class="cell-actions data-table-actions text-end">
+                        {% set id = 'workflow-pending-' ~ run.id %}
+                        {% set targetUrl = path('settings.workflows.pending.cancel', {id: run.id}) %}
+                        {% set deletePopoverHint = 'workflow.logs.pending_cancel_hint'|trans %}
+                        <button type="button" class="btn btn-icon text-danger" id="workflow-pending-cancel-{{ run.id }}"
+                                title="{{ 'workflow.logs.pending_cancel'|trans }}" aria-label="{{ 'workflow.logs.pending_cancel'|trans }}"
+                                data-popover="delete"
+                                data-title="{{ 'workflow.logs.pending_cancel_ask'|trans }}"
+                                data-bs-content='{{ block('deletePopoverContent') }}'>
+                            <i class="fas fa-times" aria-hidden="true"></i>
+                        </button>
+                    </td>
+                </tr>
+            {% endfor %}
             {% for log in logs %}
                 {% set tone = log.status == 'success' ? 'success' : (log.status == 'skipped' ? 'warning' : 'danger') %}
                 <tr>
@@ -21,6 +51,7 @@
                     </td>
                     <td class="cell-meta text-body-secondary">{% if log.entityId %}#{{ log.entityId }}{% endif %}</td>
                     <td class="cell-meta small">{{ log.message|length > 120 ? log.message[:120] ~ '…' : log.message }}</td>
+                    {% if pendingRuns|length > 0 %}<td class="cell-actions data-table-actions"></td>{% endif %}
                 </tr>
             {% endfor %}
         </tbody>

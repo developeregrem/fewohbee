@@ -105,6 +105,42 @@ final class InvoiceServiceBuildPositionsTest extends TestCase
         // per room: 1 unit × 1 = 1
         self::assertSame(1, $positions[0]->getAmount());
         self::assertSame(100.0, $positions[0]->getTotalPriceRaw());
+        self::assertSame(3, $positions[0]->getPersons());
+    }
+
+    public function testTheRoomLineOfAPriceWithSurchargeNamesOnlyTheIncludedPersons(): void
+    {
+        $price = $this->createApartmentPrice(1, 80.0, true);
+        $price->setNumberOfPersons(2);
+        $price->setExtraPersonSurcharge('15');
+        $reservation = $this->createReservation(1, 5, '2026-03-25', '2026-03-27');
+
+        $priceService = $this->createStub(PriceService::class);
+        $priceService->method('getNightRates')
+            ->willReturn($this->nightRates('2026-03-25', [$price, $price]));
+
+        $positions = $this->createService($priceService)->buildAppartmentPositions($reservation);
+
+        self::assertCount(1, $positions);
+        // the 3 further persons are on the surcharge line; the room price stays 2 × 80
+        self::assertSame(2, $positions[0]->getPersons());
+        self::assertSame(160.0, $positions[0]->getTotalPriceRaw());
+    }
+
+    public function testASmallerPartyThanThePriceIncludesKeepsItsPersons(): void
+    {
+        $price = $this->createApartmentPrice(1, 80.0, true);
+        $price->setNumberOfPersons(2);
+        $price->setExtraPersonSurcharge('15');
+        $reservation = $this->createReservation(1, 1, '2026-03-25', '2026-03-26');
+
+        $priceService = $this->createStub(PriceService::class);
+        $priceService->method('getNightRates')
+            ->willReturn($this->nightRates('2026-03-25', [$price]));
+
+        $positions = $this->createService($priceService)->buildAppartmentPositions($reservation);
+
+        self::assertSame(1, $positions[0]->getPersons());
     }
 
     public function testBuildAppartmentPositionsSameDayFlatPrice(): void

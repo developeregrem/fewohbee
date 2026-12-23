@@ -15,7 +15,7 @@ invoice.appartment.position.startdate: From
 invoice.appartment.position.vat: Tax
 invoice.brutto: Gross
 invoice.company: Company
-invoice.containing.vat: VAT included
+invoice.containing.vat: VAT
 invoice.customer.recommendation: Preselection
 invoice.customer.section.contact: Contact
 invoice.customer.section.address: Address
@@ -27,6 +27,7 @@ invoice.customer.payment.hint: Only needed for card payment or SEPA direct debit
 invoice.date: Invoice Date
 invoice.date2: Date
 invoice.delete.ask: Delete this invoice?
+invoice.mail.send: 'Send invoice'
 invoice.description: Invoice Management
 invoice.details: Invoice Details
 invoice.enddate: To

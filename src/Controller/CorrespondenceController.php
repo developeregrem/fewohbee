@@ -24,6 +24,7 @@ use App\Service\EInvoice\EInvoiceExportService;
 use App\Service\EInvoice\EInvoiceReadinessService;
 use App\Service\InvoiceService;
 use App\Service\MailService;
+use App\Service\Invoice\InvoiceMailService;
 use App\Service\Reservation\ReservationConfirmationService;
 use App\Service\Reservation\ReservationMailRecipientResolver;
 use App\Service\ReservationService;
@@ -118,7 +119,7 @@ class CorrespondenceController extends AbstractController
      */
     #[IsGranted('ROLE_RESERVATIONS')]
     #[Route('/email/send', name: 'correspondence.email.send', methods: ['POST'])]
-    public function sendEmailAction(EntityManagerInterface $em, CSRFProtectionService $csrf, TemplatesService $ts, RequestStack $requestStack, MailService $mailer, ReservationConfirmationService $confirmations, Request $request)
+    public function sendEmailAction(EntityManagerInterface $em, CSRFProtectionService $csrf, TemplatesService $ts, RequestStack $requestStack, MailService $mailer, ReservationConfirmationService $confirmations, InvoiceMailService $invoiceMails, Request $request)
     {
         $error = false;
         if ($csrf->validateCSRFToken($request)) {
@@ -170,6 +171,7 @@ class CorrespondenceController extends AbstractController
                     $em->flush();
                 }
                 $confirmations->recordSentFromEditor($template, $reservations);
+                $invoiceMails->recordSentFromEditor($attachmentIds);
 
                 $this->addFlash('success', 'templates.sendemail.success');
                 $requestStack->getSession()->remove(self::EMAIL_DRAFT_SESSION_KEY);
@@ -329,7 +331,7 @@ class CorrespondenceController extends AbstractController
      */
     #[IsGranted('ROLE_RESERVATIONS')]
     #[Route('/attachment/add', name: 'correspondence.attachment.add', methods: ['POST'])]
-    public function addAttachmentAction(ManagerRegistry $doctrine, TemplatesService $ts, Request $request, InvoiceService $is, EInvoiceExportService $einvoice, EInvoiceReadinessService $readinessService, RequestStack $requestStack, ReservationService $rs, ReservationMailRecipientResolver $recipients): Response
+    public function addAttachmentAction(ManagerRegistry $doctrine, TemplatesService $ts, Request $request, InvoiceService $is, EInvoiceExportService $einvoice, EInvoiceReadinessService $readinessService, RequestStack $requestStack, ReservationService $rs, ReservationMailRecipientResolver $recipients, InvoiceMailService $invoiceMails): Response
     {
         $em = $doctrine->getManager();
         $error = false;
@@ -358,6 +360,10 @@ class CorrespondenceController extends AbstractController
                     }
                 }
                 $cId = $ts->makeCorespondenceOfInvoice($cId, $is, $binaryPayload, $asEInvoice);
+                if (null !== $cId) {
+                    // So that sending the mail announces the invoice as sent
+                    $invoiceMails->rememberAttachedInvoice($cId, $invoice);
+                }
                 $this->useInvoiceRecipient($requestStack, $recipients, $invoice, $rs->getSelectedReservations());
             }
         }

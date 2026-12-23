@@ -78,11 +78,13 @@ class TouristTaxType extends AbstractType
             ])
             ->add('includesVat', CheckboxType::class, [
                 'label' => 'tourist_tax.field.includes_vat',
+                'label_attr' => ['class' => 'checkbox-switch'],
                 'help' => 'tourist_tax.field.includes_vat.help',
                 'required' => false,
             ])
             ->add('appliesOnlyToAdult', CheckboxType::class, [
                 'label' => 'tourist_tax.field.applies_only_to_adult',
+                'label_attr' => ['class' => 'checkbox-switch'],
                 'required' => false,
             ])
             ->add('validFrom', DateType::class, [
@@ -103,6 +105,7 @@ class TouristTaxType extends AbstractType
             ])
             ->add('active', CheckboxType::class, [
                 'label' => 'tourist_tax.field.active',
+                'label_attr' => ['class' => 'checkbox-switch'],
                 'required' => false,
             ])
             ->add('subsidiaries', EntityType::class, [

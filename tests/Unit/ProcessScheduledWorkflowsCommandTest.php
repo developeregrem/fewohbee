@@ -13,6 +13,8 @@ use App\Workflow\Condition\WorkflowConditionRegistry;
 use App\Workflow\Trigger\WorkflowTriggerInterface;
 use App\Workflow\Trigger\WorkflowTriggerRegistry;
 use App\Workflow\WorkflowEngine;
+use App\Workflow\WorkflowLogService;
+use App\Workflow\WorkflowPendingRunService;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
 use PHPUnit\Framework\TestCase;
@@ -20,6 +22,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class ProcessScheduledWorkflowsCommandTest extends TestCase
 {
@@ -96,6 +99,9 @@ final class ProcessScheduledWorkflowsCommandTest extends TestCase
             $em,
             new NullLogger(),
             new RequestStack(),
+            $this->createStub(WorkflowPendingRunService::class),
+            $this->createStub(WorkflowLogService::class),
+            $this->createStub(TranslatorInterface::class),
         ));
     }
 }

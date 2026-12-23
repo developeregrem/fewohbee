@@ -1,5 +1,7 @@
 {# Body of the price rule offcanvas, loaded and submitted over fetch: validation errors come back
    from the server and are rendered here. The preview below the fields is reloaded on every change. #}
+{# Labels stand above their fields in the narrow panel, not beside them as in the app's form theme #}
+{% form_theme form 'bootstrap_5_layout.html.twig' %}
 {% set allWeekdays = form.weekdays.vars.value|length == 7 %}
 {% set limited = not allWeekdays or form.firstNight.vars.value is not empty %}
 {{ form_start(form, {attr: {

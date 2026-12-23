@@ -10,6 +10,7 @@ use App\Event\CalendarImportBookingCreatedEvent;
 use App\Event\GuestCheckInConfirmedEvent;
 use App\Event\GuestCheckInSubmittedEvent;
 use App\Event\InvoiceCreatedEvent;
+use App\Event\InvoiceSentEvent;
 use App\Event\InvoiceStatusChangedEvent;
 use App\Event\OnlineBookingCreatedEvent;
 use App\Event\ReservationConfirmationSentEvent;
@@ -18,6 +19,7 @@ use App\Event\ReservationStatusChangedEvent;
 use App\Workflow\Trigger\AssistantReservationCreatedTrigger;
 use App\Workflow\Trigger\GuestCheckInConfirmedTrigger;
 use App\Workflow\Trigger\GuestCheckInSubmittedTrigger;
+use App\Workflow\Trigger\InvoiceSentTrigger;
 use App\Workflow\Trigger\ReservationConfirmationSentTrigger;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -41,6 +43,7 @@ class WorkflowEventSubscriber implements EventSubscriberInterface
             ReservationStatusChangedEvent::class => 'onReservationStatusChanged',
             InvoiceCreatedEvent::class => 'onInvoiceCreated',
             InvoiceStatusChangedEvent::class => 'onInvoiceStatusChanged',
+            InvoiceSentEvent::class => 'onInvoiceSent',
             GuestCheckInSubmittedEvent::class => 'onGuestCheckInSubmitted',
             GuestCheckInConfirmedEvent::class => 'onGuestCheckInConfirmed',
             ReservationConfirmationSentEvent::class => 'onReservationConfirmationSent',
@@ -101,6 +104,11 @@ class WorkflowEventSubscriber implements EventSubscriberInterface
     public function onInvoiceCreated(InvoiceCreatedEvent $event): void
     {
         $this->engine->processEvent('invoice.created', $event->invoice);
+    }
+
+    public function onInvoiceSent(InvoiceSentEvent $event): void
+    {
+        $this->engine->processEvent(InvoiceSentTrigger::TYPE, $event->invoice);
     }
 
     public function onGuestCheckInSubmitted(GuestCheckInSubmittedEvent $event): void

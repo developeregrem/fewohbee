@@ -15,7 +15,7 @@ invoice.appartment.position.startdate: Von
 invoice.appartment.position.vat: Steuer
 invoice.brutto: Brutto
 invoice.company: Firma
-invoice.containing.vat: 'enthaltene Mehrwersteuer'
+invoice.containing.vat: Mehrwertsteuer
 invoice.customer.recommendation: Vorauswahl
 invoice.customer.section.contact: Kontakt
 invoice.customer.section.address: Adresse
@@ -27,6 +27,7 @@ invoice.customer.payment.hint: 'Nur nötig bei Kartenzahlung oder SEPA-Lastschri
 invoice.date: Rechnungsdatum
 invoice.date2: Datum
 invoice.delete.ask: 'Diese Rechnung unwiderruflich löschen?'
+invoice.mail.send: 'Rechnung senden'
 invoice.description: Rechnungsverwaltung
 invoice.details: Rechnungsdetails
 invoice.enddate: Bis
@@ -77,7 +78,7 @@ invoice.status.unpaid: offen
 invoice.status.paid: bezahlt
 invoice.status.prepaid: angezahlt
 invoice.status.change: Zahlungsstatus ändern
-invoice.template: 'Rechnungstemplate wählen'
+invoice.template: Rechnungsvorlage
 invoice.template.bound_count: '{1} 1 Vorlage wird automatisch nach Zahlungsmethode gewählt|]1,Inf[ %count% Vorlagen werden automatisch nach Zahlungsmethode gewählt'
 invoice.template.none_found: 'Für diese Rechnung gibt es keine passende Rechnungsvorlage. Lege eine nicht eingebettete Rechnungsvorlage ohne Zahlungsmethode an.'
 invoice.title: Rechnungsverwaltung

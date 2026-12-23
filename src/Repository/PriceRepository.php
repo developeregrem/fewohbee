@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\AccountingAccount;
+use App\Entity\Appartment;
 use App\Entity\Price;
 use App\Entity\PriceComponent;
 use App\Entity\Reservation;
@@ -19,6 +20,12 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class PriceRepository extends ServiceEntityRepository
 {
+    /**
+     * A room price without a number of persons serves every party; only an amount that does not
+     * depend on the party may leave it open (Price::appliesToAnyNumberOfPersons()).
+     */
+    private const string ANY_PARTY = 'p.numberOfPersons IS NULL AND (p.isFlatPrice = true OR (p.isPerRoom = true AND p.extraPersonSurcharge IS NULL))';
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Price::class);
@@ -155,7 +162,7 @@ class PriceRepository extends ServiceEntityRepository
                 /* select only room type and active prices */
             ->where('p.type = 2 AND p.active = true')
                 /* make sure that all room specific fields match */
-            ->andWhere('p.minStay = :ms and p.numberOfPersons = :nop')
+            ->andWhere('p.minStay = :ms')
                 /* the prices share at least one room category */
             ->andWhere(':rcs MEMBER OF p.roomCategories')
                 /* select only prices for the given reservation origin */
@@ -165,7 +172,6 @@ class PriceRepository extends ServiceEntityRepository
                     .' OR (:we = true AND p.wednesday = true) OR (:th = true AND p.thursday = true)  OR (:fr = true AND p.friday = true)'
                     .' OR (:sa = true AND p.saturday = true) OR (:su = true AND p.sunday = true))')
             ->setParameter('rcs', $price->getRoomCategories())
-            ->setParameter('nop', $price->getNumberOfPersons())
             ->setParameter('ms', $price->getMinStay())
             ->setParameter('ros', $price->getReservationOrigins())
             ->setParameter('ad', $price->getAllDays())
@@ -177,6 +183,14 @@ class PriceRepository extends ServiceEntityRepository
             ->setParameter('sa', $price->getSaturday())
             ->setParameter('su', $price->getSunday());
 
+        // Only prices for the same party compete. One for every party gives way to an exact one
+        // (findApartmentPrices()), so it only conflicts with another one for every party.
+        if (null === $price->getNumberOfPersons()) {
+            $q->andWhere('p.numberOfPersons IS NULL');
+        } else {
+            $q->andWhere('p.numberOfPersons = :nop')->setParameter('nop', $price->getNumberOfPersons());
+        }
+
         return $q;
     }
 
@@ -185,9 +199,10 @@ class PriceRepository extends ServiceEntityRepository
      *
      * A price matches the exact number of persons. A per-room price with a surcharge for every further
      * person serves any party: up to its number of persons for the base price, beyond it plus the
-     * surcharge. Within the same season and minimum stay, the exact price comes first, then a
-     * surcharge price whose base lies below the party, then one whose base lies above it, each
-     * the closest first.
+     * surcharge. So does a flat or per-room price without a number of persons (ANY_PARTY). Within
+     * the same season and minimum stay, the exact price comes first, then a surcharge price whose
+     * base lies below the party, then one whose base lies above it, each the closest first, and
+     * last a price for every party.
      *
      * @return Price[]
      */
@@ -196,13 +211,13 @@ class PriceRepository extends ServiceEntityRepository
         $q = $this->getFindBaseQuery($reservation)
                 /* workaround to have prices with no period at the end of the result list */
             ->addSelect('CASE WHEN p.allPeriods = true THEN 1 ELSE 0 END as HIDDEN start_is_null')
-            ->addSelect('CASE WHEN p.numberOfPersons = :nop THEN 0 WHEN p.numberOfPersons < :nop THEN 1 ELSE 2 END as HIDDEN surcharge_match')
+            ->addSelect('CASE WHEN p.numberOfPersons IS NULL THEN 3 WHEN p.numberOfPersons = :nop THEN 0 WHEN p.numberOfPersons < :nop THEN 1 ELSE 2 END as HIDDEN surcharge_match')
             ->addSelect('ABS(p.numberOfPersons - :nop) as HIDDEN surcharge_distance')
                 /* select only room type */
             ->andWhere('p.type = 2')
                 /* make sure that all room specific fields match */
             ->andWhere(':rc MEMBER OF p.roomCategories AND p.minStay <= :ms')
-            ->andWhere('p.numberOfPersons = :nop OR (p.isPerRoom = true AND p.extraPersonSurcharge IS NOT NULL)')
+            ->andWhere('p.numberOfPersons = :nop OR (p.isPerRoom = true AND p.extraPersonSurcharge IS NOT NULL) OR ('.self::ANY_PARTY.')')
             ->addOrderBy('start_is_null', \SortDirection::Ascending)
             ->addOrderBy('p.minStay', \SortDirection::Descending)
             ->addOrderBy('surcharge_match', \SortDirection::Ascending)
@@ -468,7 +483,8 @@ class PriceRepository extends ServiceEntityRepository
      * The occupancies (numberOfPersons) a room category actually has active apartment
      * prices for. The rate calendar iterates these instead of guessing 1..bedsMax:
      * findApartmentPrices() matches numberOfPersons exactly, so without a surcharge price
-     * any other value yields no price at all.
+     * any other value yields no price at all. A price for every party (ANY_PARTY) does
+     * serve 1..bedsMax, the most beds of the category's active rooms.
      *
      * @return int[] ascending
      */
@@ -479,12 +495,33 @@ class PriceRepository extends ServiceEntityRepository
             ->where('p.active = true')
             ->andWhere('p.type = 2')
             ->andWhere(':rc MEMBER OF p.roomCategories')
-            ->andWhere('p.numberOfPersons IS NOT NULL')
-            ->orderBy('p.numberOfPersons', \SortDirection::Ascending)
+            ->andWhere('p.numberOfPersons IS NOT NULL OR ('.self::ANY_PARTY.')')
             ->setParameter('rc', $roomCategory)
             ->getQuery()
             ->getScalarResult();
 
-        return array_map(static fn (array $row): int => (int) $row['nop'], $rows);
+        $occupancies = [];
+        $anyParty = false;
+        foreach ($rows as $row) {
+            if (null === $row['nop']) {
+                $anyParty = true;
+            } else {
+                $occupancies[] = (int) $row['nop'];
+            }
+        }
+        if ($anyParty) {
+            $beds = (int) $this->getEntityManager()->createQueryBuilder()
+                ->select('MAX(a.beds_max)')
+                ->from(Appartment::class, 'a')
+                ->where('a.roomCategory = :rc AND a.active = true')
+                ->setParameter('rc', $roomCategory)
+                ->getQuery()
+                ->getSingleScalarResult();
+            $occupancies = [...$occupancies, ...($beds > 0 ? range(1, $beds) : [])];
+        }
+        $occupancies = array_values(array_unique($occupancies));
+        sort($occupancies);
+
+        return $occupancies;
     }
 }

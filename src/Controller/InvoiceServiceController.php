@@ -38,6 +38,7 @@ use App\Service\EInvoice\Validation\EInvoiceValidationException;
 use App\Service\InvoiceNumberGenerator;
 use App\Service\InvoiceService;
 use App\Service\PriceService;
+use App\Service\Invoice\InvoiceMailService;
 use App\Service\ReservationService;
 use App\Service\TemplatesService;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -128,7 +129,7 @@ class InvoiceServiceController extends AbstractController
      * @return Response
      */
     #[Route('/get/{id}/', name: 'invoices.get.invoice', methods: ['GET'], defaults: ['id' => '0'])]
-    public function getInvoiceAction(ManagerRegistry $doctrine, CSRFProtectionService $csrf, RequestStack $requestStack, TemplatesService $ts, InvoiceService $is, EInvoiceReadinessService $readinessService, $id)
+    public function getInvoiceAction(ManagerRegistry $doctrine, CSRFProtectionService $csrf, RequestStack $requestStack, TemplatesService $ts, InvoiceService $is, EInvoiceReadinessService $readinessService, InvoiceMailService $invoiceMails, $id)
     {
         $em = $doctrine->getManager();
         $invoice = $em->getRepository(Invoice::class)->find($id);
@@ -171,6 +172,8 @@ class InvoiceServiceController extends AbstractController
                 'error' => true,
                 'readiness' => $readinessService->check($invoice),
                 'activeProfileKey' => $readinessService->getActiveProfileKey(),
+                // The mail editor belongs to the reservations
+                'invoiceMailEnabled' => $this->isGranted('ROLE_RESERVATIONS') && $invoiceMails->canSend($invoice),
             ]
         );
     }

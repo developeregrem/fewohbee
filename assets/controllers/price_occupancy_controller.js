@@ -6,11 +6,15 @@ import { Controller } from '@hotwired/stimulus';
  * The surcharge for every further person of a room price: it can only be set for a price per
  * night and room, and the form explains it with an example computed from the amounts entered.
  *
+ * The number of persons: matched exactly, "up to" with a surcharge, and optional where the
+ * amount does not depend on the party (flat price, per room without surcharge): left empty,
+ * the price applies to every party.
+ *
  * Event spaces are charged per day: as soon as an event-space category is selected, every text
  * naming the unit (unitText targets with data-night / data-day) switches to days.
  */
 export default class extends Controller {
-    static targets = ['calcType', 'category', 'price', 'persons', 'personsScope', 'personsHelp', 'surcharge', 'disabledHint', 'exactHint', 'example', 'unitText'];
+    static targets = ['calcType', 'category', 'price', 'persons', 'personsRequired', 'personsScope', 'personsHelp', 'surcharge', 'disabledHint', 'exactHint', 'example', 'unitText'];
 
     static values = {
         example: String,
@@ -32,7 +36,8 @@ export default class extends Controller {
             return;
         }
 
-        const perRoom = this.calcTypeTargets.some((radio) => radio.checked && 'per_room' === radio.value);
+        const calcType = this.calcTypeTargets.find((radio) => radio.checked)?.value;
+        const perRoom = 'per_room' === calcType;
         this.surchargeTarget.disabled = !perRoom;
         this.disabledHintTarget.classList.toggle('d-none', perRoom);
 
@@ -43,9 +48,7 @@ export default class extends Controller {
 
         // With a surcharge the price applies up to its number of persons, otherwise to exactly that number.
         const upTo = perRoom && null !== surcharge;
-        [...this.personsScopeTargets, ...this.personsHelpTargets].forEach((text) => {
-            text.textContent = upTo ? text.dataset.upTo : text.dataset.exact;
-        });
+        this.updatePersons(upTo, 'flat' === calcType || (perRoom && null === surcharge));
 
         this.exactHintTarget.classList.toggle('d-none', !perRoom || null !== surcharge);
         this.exampleTarget.classList.toggle('d-none', !showExample);
@@ -57,6 +60,24 @@ export default class extends Controller {
                 .replace('__SURCHARGE__', this.format(surcharge))
                 .replace('__TOTAL__', this.format(base + 2 * surcharge));
         }
+    }
+
+    /** Labels the number of persons for the calculation type; $optional allows it to stay empty. */
+    updatePersons(upTo, optional) {
+        if (!this.hasPersonsTarget) {
+            return;
+        }
+        const empty = '' === this.personsTarget.value.trim();
+        this.personsTarget.required = !optional;
+        this.personsTarget.placeholder = optional ? this.personsTarget.dataset.placeholderAny : '';
+        this.personsRequiredTargets.forEach((label) => label.classList.toggle('required', !optional));
+        this.personsScopeTargets.forEach((text) => {
+            text.textContent = upTo ? text.dataset.upTo : text.dataset.exact;
+            text.classList.toggle('d-none', optional && empty);
+        });
+        this.personsHelpTargets.forEach((text) => {
+            text.textContent = upTo ? text.dataset.upTo : (optional ? text.dataset.optional : text.dataset.exact);
+        });
     }
 
     /** Reads "1.234,50" as well as "1234.50"; null for an empty or unreadable field. */
