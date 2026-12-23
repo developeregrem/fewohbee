@@ -29,9 +29,11 @@ export default class extends Controller {
     /** Places a stay again: possible once no reservation or block has its room on its days */
     resolve(event) {
         event.preventDefault();
+        const trigger = event.currentTarget;
         request({
-            url: event.currentTarget.dataset.url,
+            url: trigger.dataset.url,
             method: 'POST',
+            data: { _token: trigger.dataset.token || '' },
             loader: false,
             onSuccess: (data) => {
                 if (!this.showFeedback(data)) {

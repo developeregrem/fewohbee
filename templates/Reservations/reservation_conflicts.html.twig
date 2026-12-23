@@ -13,7 +13,8 @@
         <ul class="list-group">
             {% for reservation in conflicts %}
                 {% set sourceName = reservation.calendarSyncImport ? reservation.calendarSyncImport.name : (reservation.reservationOrigin ? reservation.reservationOrigin.name : '-') %}
-                {% set id = reservation.id %}
+                {# The popover's token is 'delete' ~ id; the prefix keeps it apart from other delete tokens. #}
+                {% set id = 'conflict' ~ reservation.id %}
                 {% set targetUrl = path('reservations.conflicts.ignore', {'id': reservation.id}) %}
                 {% set deletePopoverHint = 'reservation.conflict.ignore.confirm'|trans %}
                 <li class="list-group-item d-flex align-items-center gap-2">
@@ -21,21 +22,25 @@
                         <div><span class="fw-semibold">{{ reservation.appartment.number }}</span> · {{ sourceName }}</div>
                         <div class="small text-body-secondary">{{ reservationMacros.dates(reservation) }}</div>
                     </div>
-                    <button type="button" class="btn btn-sm btn-secondary"
-                            data-popover="delete"
-                            data-bs-content='{{ block('deletePopoverContent') }}'
-                            data-title="{{ 'reservation.conflict.action.ignore.title'|trans }}"
-                            title="{{ 'reservation.conflict.action.ignore.title'|trans }}"
-                            aria-label="{{ 'reservation.conflict.action.ignore.title'|trans }}">
-                        <i class="fas fa-ban"></i>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-primary"
-                            data-action="click->reservation-conflicts#resolve"
-                            data-url="{{ path('reservations.conflicts.resolve', {'id': reservation.id}) }}"
-                            title="{{ 'reservation.conflict.action.resolve.title'|trans }}"
-                            aria-label="{{ 'reservation.conflict.action.resolve.title'|trans }}">
-                        <i class="fas fa-plus"></i>
-                    </button>
+                    {# Ignoring and resolving are writes - read-only staff see the conflicts but get no buttons. #}
+                    {% if is_granted('ROLE_RESERVATIONS') %}
+                        <button type="button" class="btn btn-sm btn-secondary"
+                                data-popover="delete"
+                                data-bs-content='{{ block('deletePopoverContent') }}'
+                                data-title="{{ 'reservation.conflict.action.ignore.title'|trans }}"
+                                title="{{ 'reservation.conflict.action.ignore.title'|trans }}"
+                                aria-label="{{ 'reservation.conflict.action.ignore.title'|trans }}">
+                            <i class="fas fa-ban"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-primary"
+                                data-action="click->reservation-conflicts#resolve"
+                                data-url="{{ path('reservations.conflicts.resolve', {'id': reservation.id}) }}"
+                                data-token="{{ csrf_token('resolveconflict' ~ reservation.id) }}"
+                                title="{{ 'reservation.conflict.action.resolve.title'|trans }}"
+                                aria-label="{{ 'reservation.conflict.action.resolve.title'|trans }}">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    {% endif %}
                 </li>
             {% endfor %}
         </ul>
