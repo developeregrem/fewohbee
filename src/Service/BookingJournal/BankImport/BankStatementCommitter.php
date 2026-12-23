@@ -16,6 +16,7 @@ use App\Repository\BookingEntryRepository;
 use App\Repository\InvoiceRepository;
 use App\Repository\TaxRateRepository;
 use App\Service\BookingJournal\BookingJournalService;
+use App\Service\BookingJournal\Receipt\ReceiptProposalService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -29,7 +30,13 @@ use Symfony\Component\Uid\Uuid;
  *      the matching invoice's status changed.
  *
  * Every committed line — including ignored ones — is recorded as a
- * {@see BankImportFingerprint} so a re-import recognises it as a duplicate.
+ * {@see BankImportFingerprint}. A fingerprint linked to a booking entry marks
+ * the line as booked (a re-import blocks it to avoid a double booking); a
+ * fingerprint without one marks it as ignored (a re-import only flags it). A
+ * line that was only ignored before reuses its fingerprint when booked now; a
+ * line whose fingerprint is already booked (e.g. a second still-open preview of
+ * the same statement) is skipped as a duplicate at commit unless the user forced
+ * it, so it is never booked twice.
  *
  * The whole flow runs in a single DB transaction, which also deletes the
  * draft; a {@see BankStatementImport} audit row remains.
@@ -45,11 +52,12 @@ final class BankStatementCommitter
         private readonly InvoiceRepository $invoiceRepo,
         private readonly TaxRateRepository $taxRateRepo,
         private readonly BankImportDraftStore $drafts,
+        private readonly ReceiptProposalService $receiptProposals,
     ) {
     }
 
     /**
-     * @return array{importId: int, committed: int, ignored: int, duplicates: int, redated: int}
+     * @return array{importId: int, committed: int, ignored: int, duplicates: int, redated: int, proposalConflicts: int}
      */
     public function commit(ImportState $state, AccountingAccount $bankAccount, ?User $user = null): array
     {
@@ -71,7 +79,10 @@ final class BankStatementCommitter
             $ignored = 0;
             $duplicates = 0;
             $redated = 0;
+            $proposalConflicts = 0;
             $statementEntryYears = [];
+            /** @var list<array{proposalId: int, entries: list<BookingEntry>}> $proposalConsumptions */
+            $proposalConsumptions = [];
 
             foreach ($state->lines as $line) {
                 $isForcedDuplicate = true === ($line['isDuplicate'] ?? false)
@@ -81,11 +92,41 @@ final class BankStatementCommitter
                     continue;
                 }
 
+                // A line the user matched to an AI receipt proposal may only be booked while that
+                // proposal is still open. If it was booked or discarded since the preview was
+                // prepared, booking the line would duplicate the receipt or act on a withdrawn one,
+                // so skip it (no entries, no fingerprint) and report it. The lock is held until
+                // this transaction commits, which also blocks a concurrent decision on the proposal.
+                // Checked before the fingerprint below so a skipped line leaves no trace.
+                $appliedProposalId = $line['appliedProposalId'] ?? null;
+                if (null !== $appliedProposalId
+                    && ImportState::LINE_STATUS_READY === ($line['status'] ?? '')
+                    && true !== ($line['isIgnored'] ?? false)
+                    && !$this->receiptProposals->lockOpenForImport((int) $appliedProposalId)) {
+                    ++$proposalConflicts;
+                    continue;
+                }
+
+                // Look up an existing fingerprint for this hash. The unique (account, hash) constraint
+                // allows only one, so a re-import upgrades it in place rather than inserting a second.
                 $hash = (string) ($line['fingerprint'] ?? '');
-                $fingerprint = $isForcedDuplicate
-                    ? $this->fingerprintRepo->findByHash($bankAccount, $hash)
-                    : null;
-                $fingerprint ??= new BankImportFingerprint($bankAccount, $hash);
+                $existingFingerprint = $this->fingerprintRepo->findByHash($bankAccount, $hash);
+
+                // Guard against a double booking from two open previews of the same statement: the
+                // second preview was annotated before the first was committed, so its shared lines are
+                // not flagged as duplicates. If such a line has meanwhile been booked (its fingerprint
+                // now carries a booking entry), booking it again would duplicate it - skip it as a
+                // duplicate, unless the user deliberately forced the import. A fingerprint left from an
+                // earlier ignore carries no booking entry and is reused and booked onto below.
+                if (true !== ($line['isIgnored'] ?? false)
+                    && null !== $existingFingerprint
+                    && null !== $existingFingerprint->getBookingEntry()
+                    && true !== ($line['forceImportDuplicate'] ?? false)) {
+                    ++$duplicates;
+                    continue;
+                }
+
+                $fingerprint = $existingFingerprint ?? new BankImportFingerprint($bankAccount, $hash);
                 $fingerprint->setStatementImport($audit);
 
                 if (true === ($line['isIgnored'] ?? false)) {
@@ -109,7 +150,8 @@ final class BankStatementCommitter
                     ? $this->entryRepo->findBy(['invoiceId' => (int) $line['matchedInvoiceId']])
                     : [];
 
-                if (!$hasExternalInvoiceNumber && null !== ($line['matchedInvoiceId'] ?? null) && [] === ($line['splits'] ?? [])) {
+                if (!$hasExternalInvoiceNumber && null !== ($line['matchedInvoiceId'] ?? null) && [] === ($line['splits'] ?? [])
+                    && null === ($line['appliedProposalId'] ?? null)) {
                     if ([] !== $existing && true === ($line['matchedInvoiceAmountMatches'] ?? false)) {
                         $this->updateExistingInvoiceEntries($existing, $line, $valueDate, $bankAccount);
                         $fingerprint->setBookingEntry($existing[0]);
@@ -150,6 +192,12 @@ final class BankStatementCommitter
                 // appears on the journal page anyway.
                 $fingerprint->setBookingEntry($newEntries[0]);
                 $this->em->persist($fingerprint);
+                // A receipt proposal the user accepted on this line is marked
+                // booked once the entries have ids (after the flush below). It
+                // was confirmed open under lock above, so it still is here.
+                if (null !== $appliedProposalId) {
+                    $proposalConsumptions[] = ['proposalId' => (int) $appliedProposalId, 'entries' => $newEntries];
+                }
                 ++$committed;
             }
 
@@ -161,6 +209,13 @@ final class BankStatementCommitter
             $this->em->flush();
             if ([] !== $statementEntryYears) {
                 $this->journal->recalculateDocumentNumbersForYears(...array_values(array_unique($statementEntryYears)));
+            }
+            // The entries now have ids; mark the accepted receipt proposals booked.
+            foreach ($proposalConsumptions as $consumption) {
+                $this->receiptProposals->markBookedFromImport($consumption['proposalId'], $consumption['entries'], $user);
+            }
+            if ([] !== $proposalConsumptions) {
+                $this->em->flush();
             }
             $this->drafts->discard($state->sessionImportId);
             $this->em->commit();
@@ -175,6 +230,7 @@ final class BankStatementCommitter
             'ignored' => $ignored,
             'duplicates' => $duplicates,
             'redated' => $redated,
+            'proposalConflicts' => $proposalConflicts,
         ];
     }
 

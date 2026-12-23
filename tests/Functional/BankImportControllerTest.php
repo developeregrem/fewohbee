@@ -9,9 +9,12 @@ use App\Entity\AccountingAccount;
 use App\Entity\BankCsvProfile;
 use App\Entity\BankImportDraft;
 use App\Entity\BankImportRule;
+use App\Entity\BookingEntry;
+use App\Entity\Enum\ReceiptProposalStatus;
 use App\Entity\Invoice;
 use App\Entity\InvoiceAppartment;
 use App\Entity\InvoicePosition;
+use App\Entity\ReceiptProposal;
 use App\Entity\Role;
 use App\Entity\User;
 use App\Repository\BankImportDraftRepository;
@@ -37,6 +40,23 @@ final class BankImportControllerTest extends WebTestCase
     {
         parent::setUp();
         self::ensureKernelShutdown();
+    }
+
+    protected function tearDown(): void
+    {
+        // These tests commit real imports and submit receipt proposals; without cleanup the rows leak
+        // into the shared test database and break other suites run after this one: a committed import
+        // blocks their blanket accounting-account cleanup on its foreign key, and a leftover proposal
+        // and its booking inflate the receipt-proposal suite's counts. The bank-import tables are
+        // populated only by these tests, so clearing them wholesale is safe.
+        $connection = static::getContainer()->get(ManagerRegistry::class)->getManager()->getConnection();
+        $connection->executeStatement('DELETE FROM bank_import_fingerprints');
+        $connection->executeStatement('DELETE FROM bank_statement_imports');
+        $connection->executeStatement('DELETE FROM bank_import_drafts');
+        $connection->executeStatement("DELETE FROM booking_entries WHERE remark = 'Musterhandel'");
+        $connection->executeStatement("DELETE FROM receipt_proposals WHERE supplier = 'Musterhandel'");
+
+        parent::tearDown();
     }
 
     /**
@@ -454,6 +474,74 @@ final class BankImportControllerTest extends WebTestCase
         self::assertSelectorTextContains(".invalid-feedback", "Bitte eine gültige Datei");
     }
 
+    public function testAcceptedProposalIsBookedOnceWhenTheImportIsCommitted(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createCashJournalUser());
+
+        $bankAccount = $this->createBankAccount('DE00DKBTESTKONTO0001');
+        $expense = $this->createExpenseAccount('Belegvorschlag Aufwand');
+        $profile = $this->createCsvProfile('dkb');
+
+        // The statement's first line is an outgoing -41.98; an open bank receipt matches it.
+        $proposalId = $this->persistBankProposal('Musterhandel', '2026-03-20', '41.98', 'RE-TEST-7', [
+            [(string) $expense->getAccountNumber(), '41.98', '19'],
+        ]);
+
+        $crawler = $client->request('GET', '/journal/bank-import');
+        $form = $crawler->filter('form')->form();
+        $this->getChoiceField($form, 'bank_statement_upload[bankAccount]')->select((string) $bankAccount->getId());
+        $this->getChoiceField($form, 'bank_statement_upload[format]')->select('csv:'.$profile->getId());
+        $this->uploadStatementFile($form, self::FIXTURE_DIR.'/dkb-girokonto-anonymized.csv');
+        $client->submit($form);
+
+        preg_match('#/journal/bank-import/([0-9a-f-]{36})$#', (string) $client->getResponse()->headers->get('Location'), $matches);
+        $sessionImportId = $matches[1];
+        $preview = $client->followRedirect();
+        $token = (string) $preview->filter('[data-bank-import-preview-csrf-value]')->attr('data-bank-import-preview-csrf-value');
+
+        // The matcher offered the proposal on the outgoing line.
+        $uploaded = $this->loadDraft($sessionImportId);
+        self::assertSame($proposalId, $uploaded->lines[0]['matchedProposalId']);
+
+        // The user accepts it on the line.
+        $client->request('POST', sprintf('/journal/bank-import/%s/line/0/apply-proposal', $sessionImportId), [
+            '_token' => $token,
+            'proposalId' => $proposalId,
+        ]);
+        self::assertResponseRedirects();
+
+        $applied = $this->loadDraft($sessionImportId);
+        self::assertSame($proposalId, $applied->lines[0]['appliedProposalId']);
+        self::assertSame(ImportState::LINE_STATUS_READY, $applied->lines[0]['status']);
+        self::assertSame($expense->getId(), $applied->lines[0]['userDebitAccountId'], 'outgoing: the expense is debited');
+        self::assertSame((int) $bankAccount->getId(), $applied->lines[0]['userCreditAccountId'], 'the bank is credited');
+        self::assertSame('RE-TEST-7', $applied->lines[0]['userInvoiceNumber']);
+
+        // Committing the import books the line and consumes the proposal.
+        $client->request('POST', sprintf('/journal/bank-import/%s/commit', $sessionImportId), ['_token' => $token]);
+        self::assertResponseRedirects();
+
+        $em = $this->getEntityManager();
+        $em->clear();
+        $proposal = $em->find(ReceiptProposal::class, $proposalId);
+        self::assertInstanceOf(ReceiptProposal::class, $proposal);
+        self::assertSame(ReceiptProposalStatus::BOOKED, $proposal->getStatus(), 'the proposal is no longer open, so it cannot be booked a second time');
+        self::assertCount(1, $proposal->getBookedEntryIds());
+
+        $entry = $em->find(BookingEntry::class, $proposal->getBookedEntryIds()[0]);
+        self::assertInstanceOf(BookingEntry::class, $entry);
+        self::assertSame($expense->getId(), $entry->getDebitAccount()?->getId());
+        self::assertSame((int) $bankAccount->getId(), $entry->getCreditAccount()?->getId());
+        self::assertSame('41.98', $entry->getAmount());
+        self::assertSame('Musterhandel', $entry->getRemark());
+
+        // The payment became that single booking; it is not also booked a second time.
+        $booked = (int) $em->getConnection()->fetchOne(
+            "SELECT COUNT(*) FROM booking_entries WHERE remark = 'Musterhandel'",
+        );
+        self::assertSame(1, $booked);
+    }
 
     /**
      * @return iterable<string, array{profileType: string, fixtureName: string, expected: array<string, mixed>}>
@@ -536,6 +624,30 @@ final class BankImportControllerTest extends WebTestCase
         $em->flush();
 
         return $account;
+    }
+
+    /**
+     * @param list<array{0: string, 1: string, 2: string}> $lines account number, gross amount, VAT rate
+     */
+    private function persistBankProposal(string $supplier, string $date, string $total, string $receiptNumber, array $lines): int
+    {
+        $proposal = new ReceiptProposal(
+            $supplier,
+            new \DateTimeImmutable($date),
+            $receiptNumber,
+            $total,
+            ReceiptProposal::PAYMENT_BANK,
+            array_map(static fn (array $line): array => ['text' => null, 'amount' => $line[1], 'taxRate' => $line[2], 'accountNumber' => $line[0]], $lines),
+            null,
+            null,
+            null,
+        );
+
+        $em = $this->getEntityManager();
+        $em->persist($proposal);
+        $em->flush();
+
+        return (int) $proposal->getId();
     }
 
     private function createCsvProfile(string $profileType): BankCsvProfile

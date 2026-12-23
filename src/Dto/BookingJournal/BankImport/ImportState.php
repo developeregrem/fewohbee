@@ -24,8 +24,8 @@ final class ImportState
     /**
      * Re-derives a single line's status from its current flags. Lines flagged
      * as duplicate or ignored short-circuit; otherwise a line is "ready" once
-     * a user can post it (splits set, an auto-matched invoice on an incoming
-     * line, or both account sides assigned).
+     * a user can post it (complete splits, an auto-matched invoice on an
+     * incoming line, or both account sides assigned).
      *
      * @param array<string, mixed> $line
      */
@@ -39,7 +39,7 @@ final class ImportState
             return self::LINE_STATUS_IGNORED;
         }
 
-        $hasSplits = !empty($line['splits']);
+        $hasSplits = self::splitsAreComplete($line['splits'] ?? []);
         $hasManualInvoiceNumber = '' !== trim((string) ($line['userInvoiceNumber'] ?? ''));
         $hasInvoiceAutoMatch = null !== ($line['matchedInvoiceId'] ?? null)
             && true === ($line['matchedInvoiceAmountMatches'] ?? false)
@@ -50,6 +50,114 @@ final class ImportState
                     && null !== ($line['userCreditAccountId'] ?? null);
 
         return ($hasSplits || $hasInvoiceAutoMatch || $hasAccounts) ? self::LINE_STATUS_READY : self::LINE_STATUS_PENDING;
+    }
+
+    /**
+     * Whether a line the user filled from a receipt proposal still needs manual input before it is
+     * complete. For a split line: an account side missing on one of its splits (the per-split remark is
+     * optional, like for the ready/pending status). For a single-position line: a missing account side
+     * or an empty booking remark. Only meaningful once a proposal has been applied; returns false for
+     * any other line. Drives the "details missing" markers in the preview and is deliberately
+     * independent of the ready/pending status - a single-position line can be bookable yet miss a remark.
+     *
+     * @param array<string, mixed> $line
+     */
+    public static function appliedProposalNeedsInput(array $line): bool
+    {
+        if (null === ($line['appliedProposalId'] ?? null)) {
+            return false;
+        }
+
+        if (self::appliedProposalSplitsIncomplete($line)) {
+            return true;
+        }
+
+        $splits = $line['splits'] ?? [];
+        if (is_array($splits) && [] !== $splits) {
+            return false;
+        }
+
+        return self::appliedProposalRemarkMissing($line)
+            || null === ($line['userDebitAccountId'] ?? null)
+            || null === ($line['userCreditAccountId'] ?? null);
+    }
+
+    /**
+     * Whether an applied proposal left the line's own booking remark empty, so the remark field needs
+     * filling. Only for a single-position line: a split line keeps its remark per split, not on the
+     * line, so its empty line remark is expected and not flagged here.
+     *
+     * @param array<string, mixed> $line
+     */
+    public static function appliedProposalRemarkMissing(array $line): bool
+    {
+        if (null === ($line['appliedProposalId'] ?? null)) {
+            return false;
+        }
+
+        $splits = $line['splits'] ?? [];
+        if (is_array($splits) && [] !== $splits) {
+            return false;
+        }
+
+        return '' === trim((string) ($line['userRemark'] ?? ''));
+    }
+
+    /**
+     * Whether an applied multi-position proposal has a split that still needs input: a missing account
+     * side on any split. Points the user at the "split booking" control. This mirrors the account pair
+     * {@see splitsAreComplete()} requires to post the line; the per-split remark is optional, so an
+     * empty one is not flagged (it would wrongly flag an otherwise bookable line).
+     *
+     * @param array<string, mixed> $line
+     */
+    public static function appliedProposalSplitsIncomplete(array $line): bool
+    {
+        if (null === ($line['appliedProposalId'] ?? null)) {
+            return false;
+        }
+
+        $splits = $line['splits'] ?? [];
+        if (!is_array($splits) || [] === $splits) {
+            return false;
+        }
+
+        foreach ($splits as $split) {
+            if (!is_array($split)
+                || null === ($split['debitAccountId'] ?? null)
+                || null === ($split['creditAccountId'] ?? null)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a line's splits exist and every one of them can be posted: each split must have both an
+     * account to debit and an account to credit. A single split position without a recognised account
+     * (e.g. one line of a multi-position AI receipt whose account could not be resolved) makes the
+     * whole line incomplete, so it must not count as ready.
+     *
+     * @param mixed $splits
+     */
+    private static function splitsAreComplete(mixed $splits): bool
+    {
+        if (!is_array($splits) || [] === $splits) {
+            return false;
+        }
+
+        foreach ($splits as $split) {
+            if (!is_array($split)
+                || null === ($split['debitAccountId'] ?? null)
+                || null === ($split['creditAccountId'] ?? null)
+            ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -180,6 +288,7 @@ final class ImportState
                 'status'           => self::LINE_STATUS_PENDING,
                 'isIgnored'        => false,
                 'isDuplicate'      => false,
+                'wasIgnoredBefore' => false,
                 'forceImportDuplicate' => false,
                 'userDebitAccountId'  => null,
                 'userCreditAccountId' => null,
@@ -190,6 +299,11 @@ final class ImportState
                 'matchedInvoiceId' => null,
                 'matchedInvoiceNumber' => null,
                 'matchedInvoiceAmountMatches' => false,
+                'matchedProposalId' => null,
+                'matchedProposalSupplier' => null,
+                'matchedProposalLineCount' => 0,
+                'appliedProposalId' => null,
+                'appliedProposalAuto' => false,
                 'splits'           => [],
             ];
         }
