@@ -232,6 +232,37 @@
     --bs-table-bg-state: color-mix(in srgb, var(--feb-success) 12%, transparent);
 }
 
+/* A line filled from a receipt proposal that still needs an account or a remark: mark the whole
+   row so the open task stands out in the list, and frame the exact control that needs filling - the
+   remark field or the "split booking" icon. bank_import_preview_controller.js keeps the row marker
+   and the remark frame in step on inline edits; the server sets all of them on every reload path. */
+.bi-table > tbody > tr.bi-needs-input {
+    --bs-table-bg-state: color-mix(in srgb, var(--feb-danger) 12%, transparent);
+}
+
+.bi-table > tbody > tr.bi-needs-input > td:first-child {
+    box-shadow: inset 3px 0 0 0 var(--feb-danger);
+}
+
+.bi-table .bi-field-missing,
+.bi-table .bi-field-missing:hover,
+.split-row .bi-field-missing,
+.split-row .bi-field-missing:hover {
+    border-color: var(--feb-danger);
+}
+
+.bi-table .bi-field-missing:focus,
+.split-row .bi-field-missing:focus {
+    border-color: var(--feb-danger);
+    box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--feb-danger) 25%, transparent);
+}
+
+.bi-table .btn-icon.bi-icon-missing {
+    color: var(--feb-danger);
+    border: 1px solid var(--feb-danger);
+    border-radius: var(--bs-border-radius-sm);
+}
+
 /* Progress and the commit action stay in view at the bottom while scrolling through the lines */
 .bi-commit-bar {
     position: sticky;

@@ -20,26 +20,54 @@ class BankImportFingerprintRepository extends ServiceEntityRepository
     }
 
     /**
-     * Returns the subset of the given hashes that already exist for this bank account.
+     * Returns the subset of the given hashes whose fingerprint is linked to a
+     * booking entry, i.e. the line was actually posted in an earlier import.
+     * These must block a re-import to prevent a double booking.
      *
      * @param string[] $hashes
      *
      * @return string[]
      */
-    public function findExistingHashes(AccountingAccount $bankAccount, array $hashes): array
+    public function findBookedHashes(AccountingAccount $bankAccount, array $hashes): array
+    {
+        return $this->findHashesByBookingState($bankAccount, $hashes, true);
+    }
+
+    /**
+     * Returns the subset of the given hashes whose fingerprint has no booking
+     * entry, i.e. the line was deliberately ignored in an earlier import. These
+     * carry no double-booking risk and are re-offered, only marked as such.
+     *
+     * @param string[] $hashes
+     *
+     * @return string[]
+     */
+    public function findIgnoredHashes(AccountingAccount $bankAccount, array $hashes): array
+    {
+        return $this->findHashesByBookingState($bankAccount, $hashes, false);
+    }
+
+    /**
+     * @param string[] $hashes
+     *
+     * @return string[]
+     */
+    private function findHashesByBookingState(AccountingAccount $bankAccount, array $hashes, bool $booked): array
     {
         if ([] === $hashes) {
             return [];
         }
 
-        $rows = $this->createQueryBuilder('f')
+        $qb = $this->createQueryBuilder('f')
             ->select('f.rawHash')
             ->andWhere('f.bankAccount = :account')
             ->andWhere('f.rawHash IN (:hashes)')
             ->setParameter('account', $bankAccount)
-            ->setParameter('hashes', $hashes)
-            ->getQuery()
-            ->getScalarResult();
+            ->setParameter('hashes', $hashes);
+
+        $qb->andWhere($booked ? 'f.bookingEntry IS NOT NULL' : 'f.bookingEntry IS NULL');
+
+        $rows = $qb->getQuery()->getScalarResult();
 
         return array_column($rows, 'rawHash');
     }

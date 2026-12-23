@@ -117,11 +117,14 @@ accounting:
         remark: Bemerkung
       invoice_number_placeholder: Rechnungs-Nr.
       duplicate:
-        help: Bereits in einem früheren Import übernommen.
+        help: Bereits in einem früheren Import gebucht.
       duplicate_forced:
         help: Diese Duplikat-Zeile wurde bewusst zur erneuten Übernahme markiert.
       ignored:
         help: Vom Import ausgeschlossen.
+      previously_ignored:
+        badge: Zuletzt ignoriert
+        help: Diese Zeile hast du bei einem früheren Import ignoriert, deshalb kommt sie wieder ignoriert zurück. Hebe das Ignorieren auf, um sie zu buchen.
       ready:
         help: Bereit zur Buchung.
       pending:
@@ -148,6 +151,18 @@ accounting:
         confirm: Regelzuordnungen in dieser Vorschau werden zurückgesetzt und mit den aktuell aktiven Regeln neu bewertet. Duplikate, ignorierte Zeilen und manuell bearbeitete Zeilen ohne Regel bleiben unverändert. Fortfahren?
         flash:
           done: '%count% regelbefüllte Zeilen wurden neu bewertet.'
+      proposal:
+        match_badge: 'Belegvorschlag: %supplier%'
+        match_help: 'Ein per KI übergebener Beleg passt zu dieser Zeile (Positionen: %count%). Zum Übernehmen auf das Beleg-Symbol klicken.'
+        applied_badge: 'Beleg: %supplier%'
+        applied_help: Dieser Beleg wird beim Buchen dieser Zeile übernommen und als gebucht markiert.
+        applied_help_auto: 'Automatisch zugeordnet - bitte prüfen. Dieser Beleg wird beim Buchen dieser Zeile übernommen und als gebucht markiert.'
+        auto_status_help: 'Automatisch aus einem Beleg befüllt - bitte prüfen.'
+        apply: Belegvorschlag übernehmen
+        detach: Belegvorschlag lösen
+        applied: Belegvorschlag übernommen.
+        detached: Belegvorschlag wieder gelöst.
+        gone: Der Belegvorschlag ist nicht mehr offen.
 
     commit:
       button: Jetzt buchen
@@ -160,6 +175,7 @@ accounting:
       flash:
         done: 'Übernommen: %committed% gebucht, %redated% Datum aktualisiert, %ignored% ignoriert, %duplicates% Duplikate.'
         failed: 'Fehler beim Buchen: %message%'
+        proposal_conflicts: '{1}Eine Zeile wurde übersprungen, weil der zugeordnete Belegvorschlag inzwischen gebucht oder verworfen wurde. Sie wird beim nächsten Import wieder angeboten.|]1,Inf[%count% Zeilen wurden übersprungen, weil der zugeordnete Belegvorschlag inzwischen gebucht oder verworfen wurde. Sie werden beim nächsten Import wieder angeboten.'
 
     split:
       title: Buchung aufteilen

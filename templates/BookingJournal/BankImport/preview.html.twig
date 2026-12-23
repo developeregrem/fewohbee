@@ -251,13 +251,16 @@
                     {% set forceDuplicate = line.forceImportDuplicate|default(false) %}
                     {% set readonly = line.isDuplicate and not forceDuplicate %}
                     {% set invoiceManaged = line.matchedInvoiceId and line.matchedInvoiceAmountMatches and line.splits is empty and not (line.userInvoiceNumber|default(null)) %}
+                    {# A split line is booked from its splits; the per-line account, tax and remark are
+                       ignored then, so they are shown read-only instead of as dead inputs. #}
+                    {% set isSplit = line.splits is not empty %}
                     <tr data-bank-import-preview-target="row"
                         data-idx="{{ line.idx }}"
                         data-status="{{ line.status }}"
                         data-duplicate="{{ line.isDuplicate ? '1' : '' }}"
                         data-rule="{{ line.appliedRuleId ? '1' : '0' }}"
                         data-invoice="{{ line.matchedInvoiceId or (line.userInvoiceNumber|default(null)) ? '1' : '0' }}"
-                        class="{% if readonly or line.isIgnored %}table-secondary text-muted{% endif %}">
+                        class="{% if readonly or line.isIgnored %}table-secondary text-muted{% endif %}{% if proposalFlags[line.idx].row ?? false %} bi-needs-input{% endif %}">
                         <td>
                             <input type="checkbox" class="form-check-input"
                                    data-action="change->bank-import-preview#rowSelectChange"
@@ -275,11 +278,25 @@
                                     <i class="fas fa-bolt"></i>
                                 </span>
                             {% endif %}
+                            {% if line.appliedProposalAuto|default(false) %}
+                                <span class="badge text-success-emphasis bg-success-subtle ms-1"
+                                      data-bs-toggle="tooltip"
+                                      title="{{ 'accounting.bank_import.preview.proposal.auto_status_help'|trans }}">
+                                    <i class="fas fa-receipt"></i>
+                                </span>
+                            {% endif %}
                             {% if line.splits is not empty %}
                                 <span class="badge text-warning-emphasis bg-warning-subtle ms-1"
                                       data-bs-toggle="tooltip"
                                       title="{{ 'accounting.bank_import.rule.split.help'|trans }}">
                                     <i class="fas fa-code-branch"></i> {{ line.splits|length }}
+                                </span>
+                            {% endif %}
+                            {% if line.wasIgnoredBefore|default(false) %}
+                                <span class="badge text-secondary-emphasis bg-secondary-subtle ms-1"
+                                      data-bs-toggle="tooltip"
+                                      title="{{ 'accounting.bank_import.preview.previously_ignored.help'|trans }}">
+                                    <i class="fas fa-eye-slash"></i> {{ 'accounting.bank_import.preview.previously_ignored.badge'|trans }}
                                 </span>
                             {% endif %}
                         </td>
@@ -302,15 +319,31 @@
                                     <i class="fas fa-link"></i> {{ line.matchedInvoiceNumber }}
                                 </span>
                             {% endif %}
+                            {% if line.appliedProposalId|default(null) %}
+                                <span class="badge text-success-emphasis bg-success-subtle mt-1"
+                                      data-bs-toggle="tooltip"
+                                      title="{{ (line.appliedProposalAuto|default(false) ? 'accounting.bank_import.preview.proposal.applied_help_auto' : 'accounting.bank_import.preview.proposal.applied_help')|trans }}">
+                                    <i class="fas fa-receipt"></i> {{ 'accounting.bank_import.preview.proposal.applied_badge'|trans({'%supplier%': line.matchedProposalSupplier|default('')}) }}
+                                </span>
+                            {% elseif line.matchedProposalId|default(null) %}
+                                <span class="badge text-info-emphasis bg-info-subtle mt-1"
+                                      data-bs-toggle="tooltip"
+                                      title="{{ 'accounting.bank_import.preview.proposal.match_help'|trans({'%count%': line.matchedProposalLineCount|default(0)}) }}">
+                                    <i class="fas fa-receipt"></i>
+                                    {{ 'accounting.bank_import.preview.proposal.match_badge'|trans({'%supplier%': line.matchedProposalSupplier|default(''), '%count%': line.matchedProposalLineCount|default(0)}) }}
+                                </span>
+                            {% endif %}
                             <div class="mt-1">
-                                {% if invoiceManaged %}
+                                {% if isSplit %}
+                                    {# booked from its split positions: the per-line remark is unused #}
+                                {% elseif invoiceManaged %}
                                     <div class="small text-body-secondary"
                                          data-bs-toggle="tooltip"
                                          title="{{ 'accounting.bank_import.preview.invoice_remark.help'|trans }}">
                                         <i class="fas fa-receipt me-1"></i>{{ 'accounting.bank_import.preview.invoice_remark.label'|trans }}
                                     </div>
                                 {% else %}
-                                    <input type="text" class="form-control form-control-sm"
+                                    <input type="text" class="form-control form-control-sm{% if proposalFlags[line.idx].remark ?? false %} bi-field-missing{% endif %}"
                                            value="{{ line.userRemark ?? '' }}"
                                            placeholder="{{ 'accounting.bank_import.preview.remark_placeholder'|trans }}"
                                            aria-label="{{ 'accounting.bank_import.preview.col.remark'|trans }}"
@@ -338,25 +371,28 @@
                                    {% if readonly %}disabled{% endif %}>
                         </td>
 
-                        {# Debit account #}
+                        {# Debit account - a split line is booked from its splits, so the cell stays empty #}
                         <td data-col="debit">
-                            <select class="form-select form-select-sm"
-                                    data-action="change->bank-import-preview#fieldChange"
-                                    data-field="debitAccountId"
-                                    {% if readonly %}disabled{% endif %}>
-                                <option value="">—</option>
-                                {% for account in accounts %}
-                                    <option value="{{ account.id }}"
-                                        {% if line.userDebitAccountId == account.id %}selected{% endif %}>
-                                        {{ account.label }}
-                                    </option>
-                                {% endfor %}
-                            </select>
+                            {% if not isSplit %}
+                                <select class="form-select form-select-sm"
+                                        data-action="change->bank-import-preview#fieldChange"
+                                        data-field="debitAccountId"
+                                        {% if readonly %}disabled{% endif %}>
+                                    <option value="">—</option>
+                                    {% for account in accounts %}
+                                        <option value="{{ account.id }}"
+                                            {% if line.userDebitAccountId == account.id %}selected{% endif %}>
+                                            {{ account.label }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            {% endif %}
                         </td>
 
-                        {# Credit account #}
+                        {# Credit account - empty for a split line #}
                         <td data-col="credit">
-                            {% if invoiceManaged %}
+                            {% if isSplit %}
+                            {% elseif invoiceManaged %}
                                 <div class="small text-muted"
                                      data-bs-toggle="tooltip"
                                      title="{{ 'accounting.bank_import.preview.invoice_accounts.help'|trans }}">
@@ -378,9 +414,10 @@
                             {% endif %}
                         </td>
 
-                        {# Tax rate #}
+                        {# Tax rate - empty for a split line #}
                         <td data-col="tax">
-                            {% if invoiceManaged %}
+                            {% if isSplit %}
+                            {% elseif invoiceManaged %}
                                 <div class="small text-muted"
                                      data-bs-toggle="tooltip"
                                      title="{{ 'accounting.bank_import.preview.invoice_tax_rate.help'|trans }}">
@@ -422,7 +459,30 @@
                                         </button>
                                     </form>
                                 {% else %}
+                                    {% if line.appliedProposalId|default(null) %}
+                                        <form method="post" class="d-inline"
+                                              action="{{ path('bank_import.line.detach_proposal', {'sessionImportId': state.sessionImportId, 'idx': line.idx}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('bank_import_line_' ~ state.sessionImportId) }}">
+                                            <button type="submit" class="btn btn-icon text-body-secondary"
+                                                    title="{{ 'accounting.bank_import.preview.proposal.detach'|trans }}"
+                                                    aria-label="{{ 'accounting.bank_import.preview.proposal.detach'|trans }}">
+                                                <i class="fas fa-unlink" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    {% elseif line.matchedProposalId|default(null) %}
+                                        <form method="post" class="d-inline"
+                                              action="{{ path('bank_import.line.apply_proposal', {'sessionImportId': state.sessionImportId, 'idx': line.idx}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('bank_import_line_' ~ state.sessionImportId) }}">
+                                            <input type="hidden" name="proposalId" value="{{ line.matchedProposalId }}">
+                                            <button type="submit" class="btn btn-icon text-info-emphasis"
+                                                    title="{{ 'accounting.bank_import.preview.proposal.apply'|trans }}"
+                                                    aria-label="{{ 'accounting.bank_import.preview.proposal.apply'|trans }}">
+                                                <i class="fas fa-receipt" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    {% endif %}
                                     <twig:IconButton icon="code-branch" :label="'accounting.bank_import.split.title'|trans"
+                                                     class="{{ (proposalFlags[line.idx].split ?? false) ? 'bi-icon-missing' : '' }}"
                                                      data-action="click->bank-import-preview#openSplit"/>
                                     <twig:IconButton icon="bolt" :label="'accounting.bank_import.rule.title'|trans"
                                                      data-action="click->bank-import-preview#openRule"/>

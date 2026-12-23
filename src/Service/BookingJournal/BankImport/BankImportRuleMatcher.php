@@ -36,7 +36,7 @@ final class BankImportRuleMatcher
         }
 
         foreach ($state->lines as &$line) {
-            if ($this->isProtectedDuplicate($line) || true === ($line['isIgnored'] ?? false)) {
+            if ($this->isRuleExempt($line)) {
                 continue;
             }
 
@@ -52,7 +52,7 @@ final class BankImportRuleMatcher
         }
 
         $line = &$state->lines[$idx];
-        if ($this->isProtectedDuplicate($line) || true === ($line['isIgnored'] ?? false)) {
+        if ($this->isRuleExempt($line)) {
             unset($line);
 
             return false;
@@ -65,6 +65,32 @@ final class BankImportRuleMatcher
         return $matched;
     }
 
+    /**
+     * Reset one line to the rule baseline - the bank account on the side its sign dictates, every other
+     * rule-managed field cleared - and apply the first matching import rule to it. Used after a receipt
+     * proposal is detached from the line, so the values an import rule would set are restored instead of
+     * left blank. Values the user typed by hand before the proposal are not recoverable - no rule knows
+     * them. A line no rule may fill (duplicate, ignored, still driven by a receipt) is left untouched.
+     */
+    public function reapplyLine(ImportState $state, int $idx, AccountingAccount $bankAccount): void
+    {
+        if (!isset($state->lines[$idx])) {
+            return;
+        }
+
+        $line = &$state->lines[$idx];
+        if ($this->isRuleExempt($line)) {
+            unset($line);
+
+            return;
+        }
+
+        $this->resetRuleManagedFields($line, $bankAccount);
+        $this->applyFirstMatchingRule($line, $this->ruleRepo->findActiveForAccount($bankAccount), $state);
+        $line['status'] = ImportState::deriveLineStatus($line);
+        unset($line);
+    }
+
     public function reapplyPreviouslyAppliedRules(ImportState $state, AccountingAccount $bankAccount): int
     {
         $rules = $this->ruleRepo->findActiveForAccount($bankAccount);
@@ -75,7 +101,7 @@ final class BankImportRuleMatcher
             if (null === ($line['appliedRuleId'] ?? null)) {
                 continue;
             }
-            if ($this->isProtectedDuplicate($line) || true === ($line['isIgnored'] ?? false)) {
+            if ($this->isRuleExempt($line)) {
                 continue;
             }
 
@@ -131,6 +157,21 @@ final class BankImportRuleMatcher
     {
         return true === ($line['isDuplicate'] ?? false)
             && true !== ($line['forceImportDuplicate'] ?? false);
+    }
+
+    /**
+     * A line no import rule may fill: a protected duplicate, an ignored line, or a line a receipt
+     * proposal already drives. A receipt-driven line carries the receipt's accounts and splits, so a
+     * rule re-run (after saving a rule, or "reapply rules") must leave it alone - otherwise the rule
+     * would overwrite the receipt's values while the proposal stays linked and counted as booked.
+     *
+     * @param array<string, mixed> $line
+     */
+    private function isRuleExempt(array $line): bool
+    {
+        return $this->isProtectedDuplicate($line)
+            || true === ($line['isIgnored'] ?? false)
+            || null !== ($line['appliedProposalId'] ?? null);
     }
 
     /**

@@ -73,7 +73,8 @@
             </div>
         </div>
         <div class="col-md-2">
-            <select class="form-select form-select-sm split-debit">
+            <select class="form-select form-select-sm split-debit"
+                    data-action="change->bank-import-preview#splitRecalc">
                 <option value="">— {{ 'accounting.bank_import.preview.col.debit'|trans }} —</option>
                 {% for account in accounts %}
                     <option value="{{ account.id }}">{{ account.label }}</option>
@@ -81,7 +82,8 @@
             </select>
         </div>
         <div class="col-md-2">
-            <select class="form-select form-select-sm split-credit">
+            <select class="form-select form-select-sm split-credit"
+                    data-action="change->bank-import-preview#splitRecalc">
                 <option value="">— {{ 'accounting.bank_import.preview.col.credit'|trans }} —</option>
                 {% for account in accounts %}
                     <option value="{{ account.id }}">{{ account.label }}</option>

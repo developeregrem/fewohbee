@@ -23,6 +23,8 @@ use App\Service\BookingJournal\BankImport\BankImportRuleMatcher;
 use App\Service\BookingJournal\BankImport\BankStatementCommitter;
 use App\Service\BookingJournal\BankImport\BankStatementDeduplicator;
 use App\Service\BookingJournal\BankImport\InvoiceMatcher;
+use App\Service\BookingJournal\BankImport\ReceiptProposalMatcher;
+use App\Repository\ReceiptProposalRepository;
 use App\Service\BookingJournal\BankImport\Parser\BankStatementParserRegistry;
 use App\Service\BookingJournal\BankImport\Parser\ParserInterface;
 use App\Service\InvoiceNumberGenerator;
@@ -60,6 +62,7 @@ class BankImportController extends AbstractController
         BankStatementDeduplicator $deduplicator,
         InvoiceMatcher $invoiceMatcher,
         BankImportRuleMatcher $ruleMatcher,
+        ReceiptProposalMatcher $proposalMatcher,
         BankStatementImportRepository $statementImportRepo,
         AccountingAccountRepository $accountRepo,
         TranslatorInterface $translator,
@@ -128,6 +131,8 @@ class BankImportController extends AbstractController
         $deduplicator->annotate($state, $bankAccount);
         $invoiceMatcher->annotate($state);
         $ruleMatcher->annotate($state, $bankAccount);
+        $proposalMatcher->annotate($state, $bankAccount);
+        $proposalMatcher->autoAssignUnambiguous($state, $bankAccount);
         $state->normalizeLineStatuses();
 
         $sessionImportId = $drafts->create($state);
@@ -217,6 +222,7 @@ class BankImportController extends AbstractController
         AccountingAccountRepository $accountRepo,
         TaxRateRepository $taxRateRepo,
         InvoiceNumberGenerator $numberGenerator,
+        ReceiptProposalMatcher $proposalMatcher,
     ): Response {
         $state = $drafts->load($sessionImportId);
         if (null === $state) {
@@ -233,9 +239,24 @@ class BankImportController extends AbstractController
             return $this->redirectToRoute('bank_import.index');
         }
 
+        // Re-offer receipt proposals: ones handed in after the upload, and drop matches that were
+        // decided elsewhere. Accepted lines keep what they are; only the hints are refreshed.
+        $state = $drafts->update($sessionImportId, static function (ImportState $state) use ($proposalMatcher, $bankAccount): void {
+            $proposalMatcher->annotate($state, $bankAccount);
+        }) ?? $state;
+
         $activePreset = $bankAccount->getChartPreset();
         $accounts = $accountRepo->findAllOrdered($activePreset);
         $taxRates = $taxRateRepo->findValidAt(new \DateTimeImmutable(), $activePreset);
+
+        $proposalFlags = [];
+        foreach ($state->lines as $line) {
+            $proposalFlags[(int) ($line['idx'] ?? 0)] = [
+                'row' => ImportState::appliedProposalNeedsInput($line),
+                'remark' => ImportState::appliedProposalRemarkMissing($line),
+                'split' => ImportState::appliedProposalSplitsIncomplete($line),
+            ];
+        }
 
         return $this->render('BookingJournal/BankImport/preview.html.twig', [
             'state' => $state,
@@ -244,6 +265,7 @@ class BankImportController extends AbstractController
             'accounts' => $accounts,
             'taxRates' => $taxRates,
             'invoiceMatchingDisabled' => !$numberGenerator->hasConfiguredPattern(),
+            'proposalFlags' => $proposalFlags,
         ]);
     }
 
@@ -335,6 +357,93 @@ class BankImportController extends AbstractController
             'splitCount' => $splitCount,
             'counts' => $state->countByStatus(),
         ]);
+    }
+
+    #[Route('/{sessionImportId}/line/{idx}/apply-proposal', name: 'bank_import.line.apply_proposal', methods: ['POST'], requirements: ['sessionImportId' => '[0-9a-f-]{36}', 'idx' => '\d+'])]
+    public function applyProposal(
+        string $sessionImportId,
+        int $idx,
+        Request $request,
+        BankImportDraftStore $drafts,
+        AccountingAccountRepository $accountRepo,
+        ReceiptProposalRepository $proposalRepo,
+        ReceiptProposalMatcher $proposalMatcher,
+    ): Response {
+        if (!$this->isCsrfTokenValid('bank_import_line_'.$sessionImportId, (string) $request->request->get('_token'))) {
+            $this->addFlash('danger', 'flash.invalidtoken');
+
+            return $this->redirectToRoute('bank_import.preview', ['sessionImportId' => $sessionImportId]);
+        }
+
+        $state = $drafts->load($sessionImportId);
+        if (null === $state) {
+            $this->addFlash('warning', 'accounting.bank_import.draft.not_found');
+
+            return $this->redirectToRoute('bank_import.index');
+        }
+        $bankAccount = $accountRepo->find($state->bankAccountId);
+        if (null === $bankAccount) {
+            $drafts->discard($sessionImportId);
+            $this->addFlash('danger', 'accounting.bank_import.draft.account_missing');
+
+            return $this->redirectToRoute('bank_import.index');
+        }
+
+        $proposalId = $request->request->getInt('proposalId');
+        $proposal = $proposalId > 0 ? $proposalRepo->find($proposalId) : null;
+
+        if (null === $proposal || !$proposal->isOpen()) {
+            $this->addFlash('warning', 'accounting.bank_import.preview.proposal.gone');
+
+            return $this->redirectToRoute('bank_import.preview', ['sessionImportId' => $sessionImportId]);
+        }
+
+        $drafts->update($sessionImportId, static function (ImportState $state) use ($idx, $proposal, $bankAccount, $proposalMatcher): void {
+            if (isset($state->lines[$idx]) && BankImportLineEditor::isEditable($state->lines[$idx])) {
+                $proposalMatcher->applyToLine($state->lines[$idx], $proposal, $bankAccount);
+            }
+        });
+
+        $this->addFlash('success', 'accounting.bank_import.preview.proposal.applied');
+
+        return $this->redirectToRoute('bank_import.preview', ['sessionImportId' => $sessionImportId]);
+    }
+
+    #[Route('/{sessionImportId}/line/{idx}/detach-proposal', name: 'bank_import.line.detach_proposal', methods: ['POST'], requirements: ['sessionImportId' => '[0-9a-f-]{36}', 'idx' => '\d+'])]
+    public function detachProposal(
+        string $sessionImportId,
+        int $idx,
+        Request $request,
+        #[ImportDraft]
+        ImportState $state,
+        BankImportDraftStore $drafts,
+        AccountingAccountRepository $accountRepo,
+        BankImportRuleMatcher $ruleMatcher,
+    ): Response {
+        if (!$this->isCsrfTokenValid('bank_import_line_'.$sessionImportId, (string) $request->request->get('_token'))) {
+            $this->addFlash('danger', 'flash.invalidtoken');
+
+            return $this->redirectToRoute('bank_import.preview', ['sessionImportId' => $sessionImportId]);
+        }
+
+        $bankAccount = $accountRepo->find($state->bankAccountId);
+
+        $drafts->update($sessionImportId, static function (ImportState $state) use ($idx, $ruleMatcher, $bankAccount): void {
+            if (!isset($state->lines[$idx])) {
+                return;
+            }
+
+            ReceiptProposalMatcher::detach($state->lines[$idx]);
+            // Detaching clears the whole line; re-run the import rules so the values a rule would have
+            // set are restored instead of left blank, like the global "reapply rules" action.
+            if (null !== $bankAccount) {
+                $ruleMatcher->reapplyLine($state, $idx, $bankAccount);
+            }
+        }) ?? throw BankImportEditException::draftNotFound();
+
+        $this->addFlash('success', 'accounting.bank_import.preview.proposal.detached');
+
+        return $this->redirectToRoute('bank_import.preview', ['sessionImportId' => $sessionImportId]);
     }
 
     #[Route('/{sessionImportId}/line/{idx}/rule', name: 'bank_import.line.save_rule', methods: ['POST'], requirements: ['sessionImportId' => '[0-9a-f-]{36}', 'idx' => '\d+'])]
@@ -569,6 +678,12 @@ class BankImportController extends AbstractController
             '%duplicates%' => $result['duplicates'],
             '%redated%' => $result['redated'],
         ]));
+
+        if ($result['proposalConflicts'] > 0) {
+            $this->addFlash('warning', new TranslatableMessage('accounting.bank_import.commit.flash.proposal_conflicts', [
+                '%count%' => $result['proposalConflicts'],
+            ]));
+        }
 
         return $this->redirectToRoute('journal.overview');
     }
