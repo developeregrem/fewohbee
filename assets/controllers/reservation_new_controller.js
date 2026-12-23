@@ -24,6 +24,8 @@ import { iniStartOrEndDate } from '../js/utils.js';
 export default class extends Controller {
     static values = { previewUrl: String };
 
+    static targets = ['statusToggle', 'createDot'];
+
     connect() {
         /** Picked rooms whose guests wait to be saved, with their timers */
         this.pendingRooms = new Map();
@@ -259,6 +261,32 @@ export default class extends Controller {
     }
 
     // ----- the preview -----
+
+    /**
+     * A status picked at the badge: the hidden field takes it, the badge and the tick move to it, and
+     * the dot of the create button takes its colour
+     */
+    pickStatus(event) {
+        event.preventDefault();
+        const option = event.currentTarget;
+        const field = this.element.querySelector('#reservation-status');
+        if (!field || !this.hasStatusToggleTarget) {
+            return;
+        }
+        field.value = event.params.status;
+        option.closest('.dropdown-menu').querySelectorAll('.reservation-status-option').forEach((item) => {
+            item.classList.toggle('active', item === option);
+            item.setAttribute('aria-current', item === option ? 'true' : 'false');
+        });
+        const badge = option.querySelector('template')?.content.firstElementChild?.cloneNode(true);
+        const shown = this.statusToggleTarget.querySelector('.status-badge');
+        if (badge && shown) {
+            shown.replaceWith(badge);
+        }
+        if (this.hasCreateDotTarget && /^#[0-9a-f]{3,8}$/i.test(option.dataset.color || '')) {
+            this.createDotTarget.style.setProperty('--dot-color', option.dataset.color);
+        }
+    }
 
     /**
      * Creates the reservation. The server answers with nothing once it is made, and the plan's

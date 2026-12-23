@@ -49,17 +49,7 @@
                     <i class="fas fa-chevron-down small" aria-hidden="true"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                    {% for option in reservationStatuses %}
-                        <li>
-                            <button type="button" class="dropdown-item reservation-status-option{{ option.id == status.id ? ' active' }}"
-                                    aria-current="{{ option.id == status.id ? 'true' : 'false' }}"
-                                    data-action="reservation-dialog#changeStatus" data-reservation-dialog-status-param="{{ option.id }}">
-                                <twig:ColorDot :color="option.color"/>
-                                <span>{{ option|display_name }}</span>
-                                <i class="fas fa-check reservation-status-option-check" aria-hidden="true"></i>
-                            </button>
-                        </li>
-                    {% endfor %}
+                    {% include 'Reservations/_status_options.html.twig' with {statuses: reservationStatuses, current: status, controller: 'reservation-dialog', action: 'changeStatus'} only %}
                 </ul>
             </div>
         {% else %}

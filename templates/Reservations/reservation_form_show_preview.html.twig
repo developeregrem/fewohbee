@@ -16,8 +16,15 @@
            data-action="click->reservation-new#toGuest"
            data-url="{{ path('reservations.select.customer') }}">&larr; {{ 'button.back'|trans }}</a>
         <button type="button" class="btn btn-secondary d-none d-lg-inline-block" data-bs-dismiss="modal">{{ 'button.cancel'|trans }}</button>
+        {# The dot shows the colour of the status picked above #}
+        {% set createStatus = (reservations|first).reservationStatus ?? reservationStatuses|first %}
         <button type="button" class="btn btn-primary"
                 data-action="click->reservation-new#create"
-                data-url="{{ path('reservations.create.reservations') }}">{{ 'reservation.new.create'|trans }}</button>
+                data-url="{{ path('reservations.create.reservations') }}">
+            {%- if createStatus -%}
+                <twig:ColorDot :color="createStatus.color" class="me-2" data-reservation-new-target="createDot"/>
+            {%- endif -%}
+            {{ 'reservation.new.create'|trans }}
+        </button>
     </div>
 </div>

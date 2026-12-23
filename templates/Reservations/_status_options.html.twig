@@ -1,0 +1,19 @@
+{# The statuses a reservation can get, as the items of a dropdown: colour, name and a tick at the
+   current one. Shared by the status of a saved booking (_reservation_summary.html.twig) and of a
+   new one (reservation_form_show_fields.html.twig), so both read alike.
+   Expects: statuses, current (the status picked), controller and action (the Stimulus action that
+   takes the pick, with the status id as its `status` param). With `badges`, each item carries its
+   status badge as a template, for the toggle to show once it is picked. #}
+{% for option in statuses %}
+    <li>
+        <button type="button" class="dropdown-item reservation-status-option{{ current and option.id == current.id ? ' active' }}"
+                aria-current="{{ current and option.id == current.id ? 'true' : 'false' }}"
+                data-action="{{ controller }}#{{ action }}" data-{{ controller }}-status-param="{{ option.id }}"
+                {%- if badges|default(false) %} data-color="{{ option.color }}"{% endif %}>
+            <twig:ColorDot :color="option.color"/>
+            <span>{{ option|display_name }}</span>
+            <i class="fas fa-check reservation-status-option-check" aria-hidden="true"></i>
+            {%- if badges|default(false) %}<template><twig:StatusBadge :status="option" pill/></template>{% endif %}
+        </button>
+    </li>
+{% endfor %}

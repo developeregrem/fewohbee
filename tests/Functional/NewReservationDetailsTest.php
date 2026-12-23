@@ -28,7 +28,7 @@ final class NewReservationDetailsTest extends WebTestCase
     {
         $client = $this->authenticatedClient();
         $preview = $this->startPreview($client);
-        $status = $this->other(ReservationStatus::class, $this->selected($preview, '#reservation-status'));
+        $status = $this->other(ReservationStatus::class, $this->pickedStatus($preview));
         $origin = $this->other(ReservationOrigin::class, $this->selected($preview, '#reservation-origin'));
 
         $client->request('POST', '/reservation/reservation/new/details', [
@@ -43,7 +43,9 @@ final class NewReservationDetailsTest extends WebTestCase
 
         $preview = $client->request('POST', '/reservation/reservation/new/preview', ['tab' => 'prices']);
         self::assertResponseIsSuccessful();
-        self::assertSame((string) $status, $this->selected($preview, '#reservation-status'));
+        self::assertSame((string) $status, $this->pickedStatus($preview));
+        // The menu at the top marks it as well
+        self::assertSame((string) $status, $preview->filter('.reservation-status-option.active')->attr('data-reservation-new-status-param'));
         self::assertSame((string) $origin, $this->selected($preview, '#reservation-origin'));
         self::assertSame('Late arrival', $preview->filter('#reservation-remark')->text());
         self::assertSame('17:30', $preview->filter('#reservation-arrivalTime')->attr('value'));
@@ -85,6 +87,12 @@ final class NewReservationDetailsTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         return $preview;
+    }
+
+    /** The status is picked from a menu into a hidden field */
+    private function pickedStatus(Crawler $preview): string
+    {
+        return (string) $preview->filter('input#reservation-status')->attr('value');
     }
 
     private function selected(Crawler $preview, string $select): string

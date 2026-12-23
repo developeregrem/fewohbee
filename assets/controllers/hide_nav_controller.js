@@ -8,8 +8,10 @@ import { Controller } from '@hotwired/stimulus';
  *
  * Hiding is taken from the finger rather than from the scroll position: at the end of a page the
  * browser bounces back or slides its address bar in and out, which moves the scroll position up
- * without the user scrolling up. On a page that does not scroll, a finger moving down brings the
- * bars back.
+ * without the user scrolling up. A page that fits the screen without the bars keeps them: there is
+ * nothing to gain, and nothing to scroll back up with - a finger pulling down at the top often goes
+ * to the browser (pull to refresh) instead of the page. Should a page get that short while the bars
+ * are away, the browser moves it to its top, and that brings them back.
  *
  * Sits on the main area of base.html.twig; the reservation overview hides the bars in steps of
  * its own (reservations_controller.js) and leaves it out by emptying the hide_nav block. Each page
@@ -64,21 +66,28 @@ export default class extends Controller {
         }
         this.start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
         if (dy < 0) {
-            this.setHidden(true);
+            this.setHidden(!this.fitsWithoutBars());
         } else if (window.scrollY <= 0) {
             this.setHidden(false);
         }
     }
 
-    /**
-     * Back at the top of the page the bars return. Not on a page that no longer scrolls: without
-     * the bottom bar it got shorter, and the browser moving it back to its top is no scrolling up.
-     */
+    /** Back at the top of the page the bars return */
     onScroll() {
-        const scrollable = document.documentElement.scrollHeight > window.innerHeight;
-        if (window.scrollY <= 0 && scrollable) {
+        if (window.scrollY <= 0) {
             this.setHidden(false);
         }
+    }
+
+    /**
+     * Whether the page fits the screen once the bars are away. The bottom bar's room is the main
+     * area's padding at the bottom (0 while hidden); the top bar slides by its sticky offset and
+     * takes no height off the page.
+     */
+    fitsWithoutBars() {
+        const room = parseFloat(getComputedStyle(this.element).paddingBottom) || 0;
+
+        return document.documentElement.scrollHeight - room <= window.innerHeight;
     }
 
     /**

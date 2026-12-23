@@ -59,9 +59,25 @@
                 {% set booker = null %}
             {% endif %}
             {# One column at every width: sections read top to bottom, wide screens use the width inside them #}
+            {% set newStatus = first.reservationStatus ?? reservationStatuses|first %}
             <section>
                 <div class="d-flex align-items-center mb-2">
                     <h2 class="small text-uppercase fw-semibold text-body-secondary me-auto mb-0">{{ 'reservation.preview.booker'|trans }}</h2>
+                    {# The status of the booking, picked at its badge at the top right like the status of a
+                       saved booking (_reservation_summary.html.twig); its hidden field is among the details
+                       of the stay below, which go to the session with it #}
+                    <div class="dropdown flex-shrink-0">
+                        <button type="button" id="reservation-status-toggle" class="reservation-status-toggle"
+                                data-bs-toggle="dropdown" aria-expanded="false" title="{{ 'reservation.status'|trans }}"
+                                data-reservation-new-target="statusToggle">
+                            <span class="visually-hidden">{{ 'reservation.status'|trans }}:</span>
+                            {% if newStatus %}<twig:StatusBadge :status="newStatus" pill/>{% endif %}
+                            <i class="fas fa-chevron-down small" aria-hidden="true"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            {% include 'Reservations/_status_options.html.twig' with {statuses: reservationStatuses, current: newStatus, controller: 'reservation-new', action: 'pickStatus', badges: true} only %}
+                        </ul>
+                    </div>
                 </div>
                 {% if booker %}
                     <div class="fs-5 fw-bold lh-sm text-break">{{ company ?: booker.firstname ~ ' ' ~ booker.lastname }}</div>
@@ -98,26 +114,19 @@
                     <h2 class="small text-uppercase fw-semibold text-body-secondary me-auto mb-0">{{ 'reservation.details.stay'|trans }}</h2>
                 </div>
                 <div class="row g-3">
-                    <div class="col-6 col-lg-3">
+                    <div class="col-6 col-lg-4">
                         <label for="reservation-arrivalTime" class="form-label">{{ 'reservation.arrivalTime'|trans }}</label>
                         <input type="time" id="reservation-arrivalTime" name="arrivalTime" class="form-control"
                                value="{{ first.arrivalTime ? first.arrivalTime|date('H:i') }}">
                     </div>
-                    <div class="col-6 col-lg-3">
+                    <div class="col-6 col-lg-4">
                         <label for="reservation-departureTime" class="form-label">{{ 'reservation.departureTime'|trans }}</label>
                         <input type="time" id="reservation-departureTime" name="departureTime" class="form-control"
                                value="{{ first.departureTime ? first.departureTime|date('H:i') }}">
                     </div>
-                    {# Status and origin hold for every room of the booking #}
-                    <div class="col-6 col-lg-3">
-                        <label for="reservation-status" class="form-label">{{ 'reservation.status'|trans }}</label>
-                        <select id="reservation-status" name="reservation-status" class="form-select">
-                            {% for status in reservationStatuses %}
-                                <option value="{{ status.id }}"{% if first.reservationStatus and status.id == first.reservationStatus.id %} selected{% endif %}>{{ status|display_name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-6 col-lg-3">
+                    {# Origin and status (picked at the top) hold for every room of the booking #}
+                    <input type="hidden" id="reservation-status" name="reservation-status" value="{{ newStatus ? newStatus.id }}">
+                    <div class="col-12 col-lg-4">
                         <label for="reservation-origin" class="form-label">{{ 'reservation.origin'|trans }}</label>
                         <select id="reservation-origin" name="reservation-origin" class="form-select"
                                 data-action="change->reservation-dialog#changeOrigin">
