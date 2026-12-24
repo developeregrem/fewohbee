@@ -9,7 +9,14 @@
             <dt class="col-4 col-sm-3 fw-normal text-body-secondary">{{ 'templates.subject'|trans }}</dt>
             <dd class="col-8 col-sm-9 mb-1 text-break">{{ correspondence.subject }}</dd>
         </dl>
-        <div class="border rounded p-3 text-break">{{ correspondence.text|raw }}</div>
+        {# The text is HTML that others wrote: staff in the editor, guests through templates. It is
+           shown as its own document in a sandbox, which runs no script and does not share the
+           app's origin, so nothing in it reaches the app; links open in a new tab outside it.
+           Never add allow-scripts or allow-same-origin. srcdoc is escaped like any attribute. #}
+        {% set mailHead = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank"><style>body{overflow-wrap:anywhere}</style></head><body>' %}
+        <iframe class="correspondence-mail-frame border rounded" sandbox="allow-popups allow-popups-to-escape-sandbox"
+                srcdoc="{{ mailHead ~ correspondence.text ~ '</body></html>' }}"
+                title="{{ correspondence.subject }}"></iframe>
         {% if correspondence.children|length > 0 %}
             <h2 class="small text-uppercase fw-semibold text-body-secondary mt-4 mb-2">{{ 'templates.attachment'|trans }}</h2>
             <ul class="list-group">

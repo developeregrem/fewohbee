@@ -957,3 +957,10 @@ div .reservation-yearly-day {
 .room-options-toggle[aria-expanded="true"] > .fa-chevron-down {
     transform: rotate(180deg);
 }
+
+/* A sent e-mail, shown as its own document (show_mail.html.twig); its text scrolls in the frame */
+.correspondence-mail-frame {
+    display: block;
+    width: 100%;
+    height: clamp(16rem, 55vh, 40rem);
+}

@@ -185,6 +185,9 @@ part of the implementation, not follow-up work.
 - Bind query parameters; never concatenate user input into SQL or DQL.
 - Keep Twig auto-escaping enabled. `|raw` requires server-side sanitization and a comment explaining
   why raw output is necessary.
+- HTML that others wrote and that is shown as written (the text of sent e-mails) goes into a
+  sandboxed `<iframe srcdoc>` without `allow-scripts` and `allow-same-origin`, never into the page;
+  see `templates/Reservations/Correspondence/show_mail.html.twig`.
 - Bind input through Symfony forms or explicit DTOs/field mappings; never hydrate an entity from
   `$request->request->all()`.
 - Forms use stateless CSRF protection (`config/packages/csrf.yaml`, token ID `submit`). Normal and

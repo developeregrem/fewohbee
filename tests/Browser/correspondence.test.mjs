@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
 import { baseUrl, byText, closeDialog, confirmDeletePopover, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
+import { runSql } from './support/database.mjs';
 import { openPlan } from './support/plan.mjs';
 import { newDocument, pickTemplate } from './support/correspondence.mjs';
 import { openReservation, withReservation } from './support/reservation.mjs';
@@ -57,13 +58,29 @@ uiTest('an e-mail is written from a template, sent, read and deleted again', pag
         await page.click(submit);
         await documentsShowing(page, subject);
 
-        // Read: recipient, subject and the template's text; back on the documents
+        // Read: recipient, subject and the template's text, in a sandbox in which a script that
+        // got into the text does not run; back on the documents
         const item = await byText(page, '#correspondence .list-group-item', subject);
-        await page.click(`${item} [data-url*="/correspondence/show/"]`);
-        await page.waitFor(() => !document.querySelector('#correspondence') && document.querySelector('#modal-content-ajax .border.rounded'));
+        const showLink = `${item} [data-url*="/correspondence/show/"]`;
+        const mailId = Number(await page.evaluate((selector) => document.querySelector(selector).dataset.url.match(/\/show\/(\d+)/)[1], showLink));
+        runSql(`UPDATE correspondence SET text = CONCAT(text, '<img src="x" onerror="parent.postMessage(''mail-script'', ''*'')">') WHERE id = ${mailId}`);
+        await page.evaluate(() => {
+            window.browserTestMailScript = false;
+            window.browserTestMailLoaded = false;
+            window.addEventListener('message', (event) => { window.browserTestMailScript ||= event.data === 'mail-script'; });
+            document.addEventListener('load', (event) => { window.browserTestMailLoaded ||= event.target.matches?.('.correspondence-mail-frame'); }, true);
+        });
+        await page.click(showLink);
+        await page.waitFor(() => !document.querySelector('#correspondence') && window.browserTestMailLoaded, { message: 'the mail did not load' });
         const mail = await page.text('#modal-content-ajax');
         assert.ok(mail.includes(recipient) && mail.includes(subject), 'the mail shows neither recipient nor subject');
-        assert.ok((await page.text('#modal-content-ajax .border.rounded')).trim().length > 0, 'the mail has no text');
+        const frame = await page.evaluate(() => {
+            const element = document.querySelector('#modal-content-ajax iframe.correspondence-mail-frame');
+            return { sandbox: element.getAttribute('sandbox'), text: new DOMParser().parseFromString(element.srcdoc, 'text/html').body.textContent };
+        });
+        assert.equal(frame.sandbox, 'allow-popups allow-popups-to-escape-sandbox', 'the mail is not shown in the sandbox');
+        assert.ok(frame.text.trim().length > 0, 'the mail has no text');
+        assert.equal(await page.evaluate(() => window.browserTestMailScript), false, 'a script in the text of the mail ran');
         await page.click('#modal-content-ajax .modal-footer a');
         await documentsShowing(page, subject);
 
