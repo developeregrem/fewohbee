@@ -85,7 +85,8 @@ Ideas, bug reports, translations and code are all welcome:
 - 🔀 For pull requests, please read [AGENTS.md](AGENTS.md) first: it describes the architecture,
   security rules and tests the project expects
 
-Found a security issue? Please don't open a public issue, write to **info (at) fewohbee.app** instead.
+Found a security issue? Please don't open a public issue: [SECURITY.md](SECURITY.md) explains how to
+report it privately and what a report needs.
 
 ## License & support
 

@@ -87,8 +87,8 @@ Ideen, Fehlermeldungen, Übersetzungen und Code sind herzlich willkommen:
 - 🔀 Vor einem Pull Request bitte [AGENTS.md](AGENTS.md) lesen: Dort stehen Architektur,
   Sicherheitsregeln und die erwarteten Tests
 
-Du hast eine Sicherheitslücke gefunden? Dann bitte kein öffentliches Issue, sondern eine Mail an
-**info (at) fewohbee.app**.
+Du hast eine Sicherheitslücke gefunden? Dann bitte kein öffentliches Issue: Wie du sie vertraulich
+meldest und was die Meldung braucht, steht in [SECURITY.md](SECURITY.md) (englisch).
 
 ## Lizenz & Unterstützung
 
