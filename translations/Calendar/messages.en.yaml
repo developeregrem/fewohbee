@@ -45,6 +45,7 @@ calendar:
       redirect: "The calendar URL redirects too often. Enter the direct iCal address."
       unreachable: "The calendar URL is unreachable."
       too_large: "The calendar is larger than 2 MB."
+      too_complex: "The calendar holds too many events or recurrences to be read."
       invalid_ical: "The calendar is not a valid iCal feed."
       processing: "The calendar events could not be processed."
   cleanup:

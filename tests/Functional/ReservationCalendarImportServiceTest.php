@@ -52,6 +52,22 @@ final class ReservationCalendarImportServiceTest extends KernelTestCase
         self::assertSame([], $this->getReservationRepository()->findBy(['calendarSyncImport' => $import]));
     }
 
+    public function testCalendarTooComplexToReadRecordsAnErrorWithoutImportingReservations(): void
+    {
+        $import = $this->createImport('https://93.184.216.34/ical/huge', CalendarSyncImport::CONFLICT_MARK);
+        $service = $this->createServiceWithResponses([
+            $import->getUrl() => "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+                .str_repeat("X:1\r\n", \App\Service\Calendar\Sync\Ics\IcsOccurrenceReader::MAX_STRUCTURE_ELEMENTS)
+                ."END:VCALENDAR\r\n",
+        ]);
+
+        $service->syncImport($import);
+
+        $translator = static::getContainer()->get(TranslatorInterface::class);
+        self::assertSame($translator->trans('calendar.sync.import.error.too_complex'), $import->getLastSyncError());
+        self::assertSame([], $this->getReservationRepository()->findBy(['calendarSyncImport' => $import]));
+    }
+
     /** Ensure a valid iCal feed creates a reservation with import metadata. */
     public function testImportCreatesReservation(): void
     {

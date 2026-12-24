@@ -6,6 +6,7 @@ namespace App\Command;
 
 use App\Repository\CalendarRepository;
 use App\Service\Calendar\Sync\CalendarEntrySyncService;
+use App\Service\Calendar\Sync\SyncRunLock;
 use App\Exception\CalendarSyncException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -24,6 +25,7 @@ class CalendarEntrySyncCommand extends Command
         private readonly CalendarRepository $calendarRepository,
         private readonly CalendarEntrySyncService $syncService,
         private readonly TranslatorInterface $translator,
+        private readonly SyncRunLock $runLock,
     ) {
         parent::__construct();
     }
@@ -31,6 +33,19 @@ class CalendarEntrySyncCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
+        $exitCode = $this->runLock->runExclusively('calendars-sync', fn (): int => $this->synchronize($io));
+        if (null === $exitCode) {
+            $io->note('The previous calendar sync is still running; skipping this run.');
+
+            return Command::SUCCESS;
+        }
+
+        return $exitCode;
+    }
+
+    /** Synchronize every calendar with an ICS source. */
+    private function synchronize(SymfonyStyle $io): int
+    {
         $calendars = $this->calendarRepository->findWithIcsSource();
 
         if ([] === $calendars) {

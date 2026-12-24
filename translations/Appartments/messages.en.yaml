@@ -161,6 +161,7 @@ calendar:
         redirect: Remote calendar URL redirects too often. Enter the direct iCal address.
         unreachable: Remote calendar URL is not reachable.
         too_large: Remote calendar is larger than 2 MB.
+        too_complex: Remote calendar holds too many entries to be read.
         invalid_ical: Remote calendar is not a valid iCal feed.
         skipped:
           summary: >-

@@ -8,6 +8,8 @@ use App\Dto\CalendarSync\CalendarEntrySyncResult;
 use App\Entity\Calendar;
 use App\Entity\CalendarEntry;
 use App\Exception\CalendarSyncException;
+use App\Exception\IcsFeedException;
+use App\Exception\IcsFeedFailure;
 use App\Repository\CalendarEntryRepository;
 use App\Service\Calendar\Sync\Ics\IcsEventSpanResolver;
 use App\Service\Calendar\Sync\Ics\IcsFeedClient;
@@ -51,6 +53,13 @@ class CalendarEntrySyncService
      * with every sync, which is what keeps a series topped up.
      */
     private const EXPAND_YEARS_AHEAD = 2;
+
+    /**
+     * Upper bound on the days one feed may file. Every day of an event is a
+     * row, and a single occurrence may span a whole year, so the reader's
+     * bound on occurrences alone does not bound the rows.
+     */
+    public const MAX_DAYS_PER_FEED = 20000;
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -111,6 +120,7 @@ class CalendarEntrySyncService
             // VEVENTs sharing a UID (or a UID-less feed repeating a summary)
             // then merge instead of fighting over the same rows.
             $occurrences = [];
+            $days = 0;
             foreach ($read->occurrences as $occurrence) {
                 $summary = trim($occurrence->summary);
                 if ('' === $summary) {
@@ -134,6 +144,11 @@ class CalendarEntrySyncService
                     continue;
                 }
                 $lastIndex = array_key_last($span->dates);
+
+                $days += count($span->dates);
+                if ($days > self::MAX_DAYS_PER_FEED) {
+                    throw new IcsFeedException(IcsFeedFailure::TooComplex);
+                }
 
                 $sourceUid = $this->buildSourceUid($calendar, $occurrence->uid, $summary, $span->dates[0]);
                 $occurrences[$sourceUid] ??= ['dates' => [], 'summaries' => [], 'times' => [], 'endTimes' => []];
@@ -188,6 +203,9 @@ class CalendarEntrySyncService
             // longer covers are cleaned up, and confirmed entries not even
             // then. Stale entries can still be removed manually.
             $this->em->flush();
+        } catch (IcsFeedException $e) {
+            // A feed too large or too complex to read says so, not "could not be processed".
+            throw $e;
         } catch (\Throwable $e) {
             throw new CalendarSyncException('calendar.sync.error.processing', previous: $e);
         }

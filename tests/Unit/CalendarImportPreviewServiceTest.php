@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit;
 
+use App\Exception\CalendarSyncException;
 use App\Service\Calendar\Sync\CalendarImportPreviewService;
 use App\Service\Calendar\Sync\CalendarImportSummaryMatcher;
 use App\Service\Calendar\Sync\Ics\IcsFeedClient;
@@ -107,6 +108,20 @@ ICS);
         self::assertSame(0, $preview->eventCount);
         self::assertSame(0, $preview->skippedCount);
         self::assertSame([], $preview->groups);
+    }
+
+    public function testCalendarTooComplexToReadIsReportedAsSuch(): void
+    {
+        $service = $this->createService("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+            .str_repeat("X:1\r\n", IcsOccurrenceReader::MAX_STRUCTURE_ELEMENTS)
+            ."END:VCALENDAR\r\n");
+
+        try {
+            $service->preview('https://93.184.216.34/huge.ics', new \DateTimeZone('UTC'));
+            self::fail('Expected the preview to fail.');
+        } catch (CalendarSyncException $exception) {
+            self::assertSame('calendar.sync.import.error.too_complex', $exception->translationKey);
+        }
     }
 
     /** Public IP literals avoid DNS lookups; all HTTP responses stay in memory. */

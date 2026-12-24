@@ -46,13 +46,7 @@ class ReservationCalendarImportService
         try {
             $content = $this->feedClient->fetch($import->getUrl());
         } catch (IcsFeedException $exception) {
-            $key = match ($exception->failure) {
-                IcsFeedFailure::HttpStatus => 'calendar.sync.import.error.http_status',
-                IcsFeedFailure::Redirect => 'calendar.sync.import.error.redirect',
-                IcsFeedFailure::Unreachable => 'calendar.sync.import.error.unreachable',
-                IcsFeedFailure::TooLarge => 'calendar.sync.import.error.too_large',
-            };
-            $this->updateSyncError($import, $key);
+            $this->updateSyncError($import, $this->failureKey($exception->failure));
 
             return;
         }
@@ -68,6 +62,10 @@ class ReservationCalendarImportService
                 $content,
                 new \DateTimeZone(date_default_timezone_get()),
             );
+        } catch (IcsFeedException $exception) {
+            $this->updateSyncError($import, $this->failureKey($exception->failure));
+
+            return;
         } catch (\Throwable) {
             $this->updateSyncError($import, 'calendar.sync.import.error.invalid_ical');
 
@@ -110,6 +108,18 @@ class ReservationCalendarImportService
         foreach ($this->importRepository->findBy(['isActive' => true]) as $import) {
             $this->syncImport($import);
         }
+    }
+
+    /** Translation key for why a feed could not be downloaded or read. */
+    private function failureKey(IcsFeedFailure $failure): string
+    {
+        return match ($failure) {
+            IcsFeedFailure::HttpStatus => 'calendar.sync.import.error.http_status',
+            IcsFeedFailure::Redirect => 'calendar.sync.import.error.redirect',
+            IcsFeedFailure::Unreachable => 'calendar.sync.import.error.unreachable',
+            IcsFeedFailure::TooLarge => 'calendar.sync.import.error.too_large',
+            IcsFeedFailure::TooComplex => 'calendar.sync.import.error.too_complex',
+        };
     }
 
     /** Store a translated error consistently with translated skip summaries. */

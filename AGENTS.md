@@ -197,6 +197,8 @@ part of the implementation, not follow-up work.
 - Requests to web addresses that users enter or embed go through `UserUrlNetworkGuard`; operators
   approve internal hosts only via `ICS_FEED_ALLOWLIST`. Create PDFs only with `MpdfService`: its
   `PdfAssetFetcher` never reads local files, so embed server-side images as `data:` URIs instead.
+- Read ICS content only through `IcsOccurrenceReader`: it bounds a feed before and while
+  sabre/vobject reads it, and keeps rules from Sabre that it cannot evaluate in bounded time.
 
 ### 7.3 Credentials, privacy and errors
 

@@ -35,14 +35,7 @@ final class CalendarImportPreviewService
         try {
             $content = $this->feedClient->fetch($url);
         } catch (IcsFeedException $exception) {
-            $translationKey = match ($exception->failure) {
-                IcsFeedFailure::HttpStatus => 'calendar.sync.import.error.http_status',
-                IcsFeedFailure::Redirect => 'calendar.sync.import.error.redirect',
-                IcsFeedFailure::Unreachable => 'calendar.sync.import.error.unreachable',
-                IcsFeedFailure::TooLarge => 'calendar.sync.import.error.too_large',
-            };
-
-            throw new CalendarSyncException($translationKey, previous: $exception);
+            throw new CalendarSyncException($this->failureKey($exception->failure), previous: $exception);
         }
 
         if (!$this->occurrenceReader->isValidCalendar($content)) {
@@ -51,6 +44,8 @@ final class CalendarImportPreviewService
 
         try {
             $read = $this->occurrenceReader->readEvents($content, $zone);
+        } catch (IcsFeedException $exception) {
+            throw new CalendarSyncException($this->failureKey($exception->failure), previous: $exception);
         } catch (\Throwable $exception) {
             throw new CalendarSyncException('calendar.sync.import.error.invalid_ical', previous: $exception);
         }
@@ -96,6 +91,18 @@ final class CalendarImportPreviewService
         });
 
         return new CalendarImportPreview($previewGroups, $eventCount, $read->skipped);
+    }
+
+    /** Translation key for why a feed could not be downloaded or read. */
+    private function failureKey(IcsFeedFailure $failure): string
+    {
+        return match ($failure) {
+            IcsFeedFailure::HttpStatus => 'calendar.sync.import.error.http_status',
+            IcsFeedFailure::Redirect => 'calendar.sync.import.error.redirect',
+            IcsFeedFailure::Unreachable => 'calendar.sync.import.error.unreachable',
+            IcsFeedFailure::TooLarge => 'calendar.sync.import.error.too_large',
+            IcsFeedFailure::TooComplex => 'calendar.sync.import.error.too_complex',
+        };
     }
 
     /** Keep maliciously long labels out of the preview while preserving the actual filter value. */

@@ -150,6 +150,7 @@ calendar:
         redirect: 'Die Kalender-URL leitet zu oft weiter. Trage die direkte iCal-Adresse ein.'
         unreachable: 'Die Kalender-URL ist nicht erreichbar.'
         too_large: 'Der Kalender ist größer als 2 MB.'
+        too_complex: 'Der Kalender enthält zu viele Einträge, um ihn einzulesen.'
         invalid_ical: 'Der Kalender ist kein gültiges iCal-Format.'
         skipped:
           summary: 'Übersprungene Einträge: fehlende Pflichtfelder (%missing%), Konflikte (%conflict%).'

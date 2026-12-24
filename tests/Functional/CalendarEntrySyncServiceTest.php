@@ -241,6 +241,28 @@ final class CalendarEntrySyncServiceTest extends KernelTestCase
         self::assertSame(1, $result->skippedInvalid);
     }
 
+    public function testAFeedFilingTooManyDaysIsRejectedWithoutEntries(): void
+    {
+        $calendar = $this->createCalendar('Overfull feed '.uniqid());
+
+        // Each event spans the longest period still allowed; together they exceed the bound.
+        $events = [];
+        for ($i = 0; $i <= intdiv(CalendarEntrySyncService::MAX_DAYS_PER_FEED, 366); ++$i) {
+            $events[] = "BEGIN:VEVENT\r\nUID:year-$i\r\nDTSTART;VALUE=DATE:20260101\r\nDTEND;VALUE=DATE:20270102\r\nSUMMARY:Year $i\r\nEND:VEVENT";
+        }
+
+        try {
+            $this->service->importIcsString($calendar, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n".implode("\r\n", $events)."\r\nEND:VCALENDAR");
+            self::fail('Expected an IcsFeedException.');
+        } catch (IcsFeedException $exception) {
+            self::assertSame(IcsFeedFailure::TooComplex, $exception->failure);
+            self::assertSame('calendar.sync.error.too_complex', $exception->translationKey);
+        }
+
+        self::assertSame([], $this->entriesForCalendar($calendar));
+        self::assertNull($calendar->getLastSyncedAt());
+    }
+
     public function testOverlongSummaryIsTruncatedInsteadOfFailingTheFlush(): void
     {
         $calendar = $this->createCalendar('Long summary '.uniqid());
