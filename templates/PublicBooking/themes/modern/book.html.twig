@@ -31,6 +31,7 @@
 {% endif %}
 {% set currentStep = step|default(1) %}
 {% set isCalendarMode = calendarActive|default(false) and calendarRooms|default([])|length > 0 %}
+{% set cancellationTerms = config|localized('cancellationTerms') %}
 <div class="fhb-booking-root{{ embed ? ' fhb-embed' : '' }}">
     <div class="fhb-shell">
         <div class="fhb-booking-card">
@@ -146,11 +147,51 @@
                         <div class="fhb-actions">
                             {# The total the guest sees; booking stops if the price has moved since. #}
                             {% if grandTotal is not null %}<input type="hidden" name="quotedTotal" value="{{ (grandTotal * 100)|round }}">{% endif %}
-                            <button type="submit" name="intent" value="submit" class="btn btn-primary">
+                            <label for="fhb-terms-accepted">
+                                <input type="checkbox" id="fhb-terms-accepted" name="terms_accepted" value="1" required data-fhb-terms-checkbox>
+                                {% if cancellationTerms %}
+                                    {{ 'online_booking.public.accept_terms_prefix'|trans }}
+                                    <button type="button" class="btn btn-link p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#fhb-terms-modal">{{ 'online_booking.public.terms_link'|trans }}</button>
+                                    {{ 'online_booking.public.accept_terms_suffix'|trans }}
+                                {% else %}
+                                    {{ 'online_booking.public.accept_terms'|trans }}
+                                {% endif %}
+                            </label>
+                            <button type="submit" name="intent" value="submit" class="btn btn-primary" data-fhb-submit-button disabled>
                                 {{ config.bookingMode == 'BOOKING' ? ('online_booking.public.submit_booking'|trans) : ('online_booking.public.submit_inquiry'|trans) }}
                             </button>
                         </div>
                     </div>
+                    {% if cancellationTerms %}
+                        <div class="modal fade" id="fhb-terms-modal" tabindex="-1" aria-labelledby="fhb-terms-modal-title" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h2 class="modal-title fs-5" id="fhb-terms-modal-title">{{ 'online_booking.public.terms_modal_title'|trans }}</h2>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'online_booking.public.close'|trans }}"></button>
+                                    </div>
+                                    <div class="modal-body fhb-terms">{{ cancellationTerms|raw }}</div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'online_booking.public.close'|trans }}</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                    <script>
+                    (function() {
+                        var termsCheckbox = document.querySelector('[data-fhb-terms-checkbox]');
+                        var submitButton = document.querySelector('[data-fhb-submit-button]');
+                        if (!termsCheckbox || !submitButton) {
+                            return;
+                        }
+                        function updateSubmitButton() {
+                            submitButton.disabled = !termsCheckbox.checked;
+                        }
+                        updateSubmitButton();
+                        termsCheckbox.addEventListener('change', updateSubmitButton);
+                    })();
+                    </script>
                 {% endif %}
             </form>
             {% endif %}

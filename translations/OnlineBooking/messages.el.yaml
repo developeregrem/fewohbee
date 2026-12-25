@@ -17,6 +17,7 @@ online_booking:
     restrictions_saved: Οι περιορισμοί κατηγοριών αποθηκεύτηκαν.
     invalid_token: Μη έγκυρο διακριτικό ασφαλείας. Δοκιμάστε ξανά.
   error:
+    terms_not_accepted: Αποδεχτείτε τους όρους για να ολοκληρώσετε την κράτηση.
     disabled: Η online κράτηση είναι απενεργοποιημένη.
     invalid_status_config: Η διαμόρφωση καταστάσεων της online κράτησης δεν 
       είναι έγκυρη.
@@ -223,6 +224,11 @@ online_booking:
     form_invalid_hint: Κατά την ενεργοποίηση της online κράτησης πρέπει να 
       ορίσετε κατάσταση αιτήματος, κατάσταση κράτησης και προέλευση κράτησης.
   public:
+    accept_terms_prefix: Έχω διαβάσει και αποδέχομαι τους
+    terms_link: όρους / την πολιτική ακύρωσης
+    accept_terms_suffix: .
+    terms_modal_title: Όροι / πολιτική ακύρωσης
+    close: Κλείσιμο
     language: Γλώσσα
     room_fallback: Δωμάτιο
     page_title: Online κράτηση
