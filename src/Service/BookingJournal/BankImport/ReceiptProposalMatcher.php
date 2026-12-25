@@ -17,9 +17,9 @@ use App\Repository\TaxRateRepository;
  *
  * Why here and not only in the receipt-proposal screen: a receipt paid by card or transfer reaches
  * the bank account as a statement line. Booking it from the receipt screen as a *new* bank entry
- * would create a booking the import cannot recognise later (no import fingerprint), so the same
- * payment gets booked twice. The clean way is to let the import consume the proposal on the
- * statement line itself - that line keeps its fingerprint and becomes the (possibly split) booking.
+ * creates a booking without an import fingerprint; the import can then only ask whether it is the
+ * same payment ({@see BookedPaymentMatcher}). The clean way is to let the import consume the proposal
+ * on the statement line itself - that line keeps its fingerprint and becomes the (possibly split) booking.
  *
  * The matcher only annotates and fills the draft; nothing is booked until the import is committed,
  * and only then is the proposal marked booked ({@see \App\Service\BookingJournal\Receipt\ReceiptProposalService::markBookedFromImport()}).
@@ -34,9 +34,6 @@ final class ReceiptProposalMatcher
 
     /** The supplier found in the counterparty or purpose confirms a match but is not unique. */
     private const SCORE_SUPPLIER = 1;
-
-    /** Legal-form tokens that do not identify a supplier and must not drive a textual match. */
-    private const SUPPLIER_STOPWORDS = ['gmbh', 'mbh', 'gbr', 'ohg', 'kgaa', 'ltd', 'inc', 'plc'];
 
     public function __construct(
         private readonly ReceiptProposalRepository $proposalRepo,
@@ -57,6 +54,9 @@ final class ReceiptProposalMatcher
      * Matching is global, not line-by-line: every candidate line/proposal pair is scored and the best
      * pairs win first, so a proposal goes to the line it fits best across the whole statement rather
      * than to the first line of the right amount. Each line and each open proposal is used at most once.
+     *
+     * A line whose payment may be in the journal already ({@see BookedPaymentMatcher}, which runs
+     * first) gets no proposal until the user has decided about that: filling it would book it again.
      */
     public function annotate(ImportState $state, AccountingAccount $bankAccount): void
     {
@@ -93,7 +93,7 @@ final class ReceiptProposalMatcher
             }
             self::clearMatch($state->lines[$idx]);
 
-            if (!self::isMatchable($line)) {
+            if (!self::isMatchable($line) || BookedPaymentMatcher::hasBookedPayment($line)) {
                 continue;
             }
 
@@ -178,7 +178,10 @@ final class ReceiptProposalMatcher
         }
 
         foreach ($state->lines as &$line) {
-            if (null !== ($line['appliedProposalId'] ?? null) || !self::isMatchable($line)) {
+            if (null !== ($line['appliedProposalId'] ?? null)
+                || !self::isMatchable($line)
+                || BookedPaymentMatcher::hasBookedPayment($line)
+            ) {
                 continue;
             }
 
@@ -477,111 +480,13 @@ final class ReceiptProposalMatcher
     private static function textualScore(array $line, ReceiptProposal $proposal): int
     {
         $score = 0;
-
-        $number = $proposal->getReceiptNumber();
-        if (null !== $number) {
-            $needle = self::alnum($number);
-            if (\strlen($needle) >= 4) {
-                $references = self::alnum(
-                    ((string) ($line['purpose'] ?? '')).' '
-                    .((string) ($line['endToEndId'] ?? '')).' '
-                    .((string) ($line['mandateReference'] ?? ''))
-                );
-                if (self::referencesNumber($references, $needle)) {
-                    $score += self::SCORE_RECEIPT_NUMBER;
-                }
-            }
+        if (StatementText::mentionsNumber($line, $proposal->getReceiptNumber())) {
+            $score += self::SCORE_RECEIPT_NUMBER;
         }
-
-        if (self::supplierMatches($line, $proposal->getSupplier())) {
+        if (StatementText::mentionsName($line, $proposal->getSupplier())) {
             $score += self::SCORE_SUPPLIER;
         }
 
         return $score;
-    }
-
-    /**
-     * Whether the statement line names the supplier. A single shared name part is too weak (two firms
-     * can share a first name or a common word), so every significant token of the supplier must appear
-     * - the whole significant name, not just a part. Each token must match as a whole word, not as a
-     * fragment: "Metro" does not name "Metropol Gebäudereinigung". A single-word supplier therefore
-     * matches on that one word, while "Thomas Philipps" needs both "thomas" and "philipps". A supplier
-     * with no significant token (only short words or legal forms) never matches on its name.
-     *
-     * @param array<string, mixed> $line
-     */
-    private static function supplierMatches(array $line, string $supplier): bool
-    {
-        $tokens = self::significantTokens($supplier);
-        if ([] === $tokens) {
-            return false;
-        }
-
-        // words() collapses every separator to a single space; padding both ends lets a plain space
-        // delimit words, so " token " matches a whole word only, never a longer word it is part of.
-        $haystack = ' '.self::words((string) ($line['counterpartyName'] ?? '')).' '.self::words((string) ($line['purpose'] ?? '')).' ';
-        foreach ($tokens as $token) {
-            if (!str_contains($haystack, ' '.$token.' ')) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * @return list<string> lower-case supplier tokens of at least four characters, legal forms dropped
-     */
-    private static function significantTokens(string $supplier): array
-    {
-        $tokens = [];
-        foreach (preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($supplier), -1, \PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
-            if (\strlen($token) >= 4 && !\in_array($token, self::SUPPLIER_STOPWORDS, true)) {
-                $tokens[] = $token;
-            }
-        }
-
-        return $tokens;
-    }
-
-    /** Lower-cases and reduces to letters and digits, so references survive the bank's spacing. */
-    private static function alnum(string $value): string
-    {
-        return (string) preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($value));
-    }
-
-    /**
-     * Whether the alnum reference text contains the alnum receipt number as a whole number, not as a
-     * numeric fragment of a longer one. Both sides have lost their separators, so "re20265" (RE-2026-5)
-     * is a plain substring of "re202650" (RE-2026-50); an occurrence flanked by a digit on either side
-     * is therefore part of a different, longer number and does not count. Adjacent letters are allowed,
-     * so a number running straight into surrounding words still matches.
-     */
-    private static function referencesNumber(string $references, string $needle): bool
-    {
-        $length = \strlen($needle);
-        $offset = 0;
-        while (false !== ($pos = strpos($references, $needle, $offset))) {
-            $before = $pos > 0 ? $references[$pos - 1] : '';
-            $after = $references[$pos + $length] ?? '';
-            if (!self::isAsciiDigit($before) && !self::isAsciiDigit($after)) {
-                return true;
-            }
-            $offset = $pos + 1;
-        }
-
-        return false;
-    }
-
-    /** True only for a single ASCII digit byte; safe on the multibyte bytes alnum() may leave. */
-    private static function isAsciiDigit(string $char): bool
-    {
-        return '' !== $char && $char >= '0' && $char <= '9';
-    }
-
-    /** Lower-cases and collapses punctuation to single spaces for whole-token matching. */
-    private static function words(string $value): string
-    {
-        return trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($value)));
     }
 }

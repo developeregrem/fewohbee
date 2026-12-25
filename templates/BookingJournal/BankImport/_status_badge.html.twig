@@ -16,6 +16,11 @@
           title="{{ 'accounting.bank_import.preview.ignored.help'|trans }}">
         <i class="fas fa-eye-slash"></i>
     </span>
+{% elseif line.linkedEntryIds|default([]) is not empty %}
+    <span class="badge text-success-emphasis bg-success-subtle" data-bs-toggle="tooltip"
+          title="{{ 'accounting.bank_import.preview.booked.linked_help'|trans }}">
+        <i class="fas fa-link"></i>
+    </span>
 {% elseif line.status == 'ready' %}
     <span class="badge text-success-emphasis bg-success-subtle" data-bs-toggle="tooltip"
           title="{{ 'accounting.bank_import.preview.ready.help'|trans }}">

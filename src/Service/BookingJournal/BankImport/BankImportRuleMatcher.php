@@ -160,8 +160,8 @@ final class BankImportRuleMatcher
     }
 
     /**
-     * A line no import rule may fill: a protected duplicate, an ignored line, or a line a receipt
-     * proposal already drives. A receipt-driven line carries the receipt's accounts and splits, so a
+     * A line no import rule may fill: a protected duplicate, an ignored line, a line linked to the
+     * entries that booked it already, or a line a receipt proposal already drives. A receipt-driven line carries the receipt's accounts and splits, so a
      * rule re-run (after saving a rule, or "reapply rules") must leave it alone - otherwise the rule
      * would overwrite the receipt's values while the proposal stays linked and counted as booked.
      *
@@ -171,6 +171,7 @@ final class BankImportRuleMatcher
     {
         return $this->isProtectedDuplicate($line)
             || true === ($line['isIgnored'] ?? false)
+            || [] !== ($line['linkedEntryIds'] ?? [])
             || null !== ($line['appliedProposalId'] ?? null);
     }
 
@@ -186,6 +187,10 @@ final class BankImportRuleMatcher
             }
 
             $this->applicator->apply($rule, $line);
+            // The rule makes the line ready; while it may be booked already, it stays pending.
+            if ([] !== ($line['matchedEntryIds'] ?? [])) {
+                $line['status'] = ImportState::deriveLineStatus($line);
+            }
             if ($this->hasRuleWarning($line['ruleWarning'] ?? null)) {
                 $warning = $this->translator->trans('accounting.bank_import.rule.warning.line', [
                     '%line%' => ((int) ($line['idx'] ?? 0)) + 1,

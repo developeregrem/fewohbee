@@ -51,6 +51,19 @@ final class ImportStateTest extends TestCase
         self::assertSame(ImportState::LINE_STATUS_PENDING, ImportState::deriveLineStatus($line));
     }
 
+    public function testALineThatMayBeBookedAlreadyWaitsForTheUser(): void
+    {
+        $line = ['amount' => '-50.00', 'userDebitAccountId' => 10, 'userCreditAccountId' => 5];
+
+        self::assertSame(ImportState::LINE_STATUS_PENDING, ImportState::deriveLineStatus($line + ['matchedEntryIds' => [1]]));
+        self::assertSame(ImportState::LINE_STATUS_IGNORED, ImportState::deriveLineStatus($line + ['matchedEntryIds' => [1], 'isIgnored' => true]));
+    }
+
+    public function testALinkedLineIsReadyWithoutAccounts(): void
+    {
+        self::assertSame(ImportState::LINE_STATUS_READY, ImportState::deriveLineStatus(['amount' => '-50.00', 'linkedEntryIds' => [1]]));
+    }
+
     public function testALineWithoutAnAppliedProposalNeverNeedsInput(): void
     {
         $line = ['appliedProposalId' => null, 'userDebitAccountId' => null, 'userCreditAccountId' => null, 'userRemark' => null];

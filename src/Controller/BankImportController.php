@@ -16,12 +16,14 @@ use App\Exception\BankImportEditException;
 use App\Form\BankStatementUploadType;
 use App\Repository\AccountingAccountRepository;
 use App\Repository\BankStatementImportRepository;
+use App\Repository\BookingEntryRepository;
 use App\Repository\TaxRateRepository;
 use App\Service\BookingJournal\BankImport\BankImportDraftStore;
 use App\Service\BookingJournal\BankImport\BankImportLineEditor;
 use App\Service\BookingJournal\BankImport\BankImportRuleMatcher;
 use App\Service\BookingJournal\BankImport\BankStatementCommitter;
 use App\Service\BookingJournal\BankImport\BankStatementDeduplicator;
+use App\Service\BookingJournal\BankImport\BookedPaymentMatcher;
 use App\Service\BookingJournal\BankImport\InvoiceMatcher;
 use App\Service\BookingJournal\BankImport\ReceiptProposalMatcher;
 use App\Repository\ReceiptProposalRepository;
@@ -62,6 +64,7 @@ class BankImportController extends AbstractController
         BankStatementDeduplicator $deduplicator,
         InvoiceMatcher $invoiceMatcher,
         BankImportRuleMatcher $ruleMatcher,
+        BookedPaymentMatcher $bookedPaymentMatcher,
         ReceiptProposalMatcher $proposalMatcher,
         BankStatementImportRepository $statementImportRepo,
         AccountingAccountRepository $accountRepo,
@@ -131,6 +134,8 @@ class BankImportController extends AbstractController
         $deduplicator->annotate($state, $bankAccount);
         $invoiceMatcher->annotate($state);
         $ruleMatcher->annotate($state, $bankAccount);
+        // Before the receipts: a payment that is booked already must not be filled from one.
+        $bookedPaymentMatcher->annotate($state, $bankAccount);
         $proposalMatcher->annotate($state, $bankAccount);
         $proposalMatcher->autoAssignUnambiguous($state, $bankAccount);
         $state->normalizeLineStatuses();
@@ -222,7 +227,9 @@ class BankImportController extends AbstractController
         AccountingAccountRepository $accountRepo,
         TaxRateRepository $taxRateRepo,
         InvoiceNumberGenerator $numberGenerator,
+        BookedPaymentMatcher $bookedPaymentMatcher,
         ReceiptProposalMatcher $proposalMatcher,
+        BookingEntryRepository $entryRepo,
     ): Response {
         $state = $drafts->load($sessionImportId);
         if (null === $state) {
@@ -239,11 +246,21 @@ class BankImportController extends AbstractController
             return $this->redirectToRoute('bank_import.index');
         }
 
-        // Re-offer receipt proposals: ones handed in after the upload, and drop matches that were
-        // decided elsewhere. Accepted lines keep what they are; only the hints are refreshed.
-        $state = $drafts->update($sessionImportId, static function (ImportState $state) use ($proposalMatcher, $bankAccount): void {
+        // Look again for payments booked and receipts handed in after the upload, and drop matches
+        // that were decided elsewhere. Accepted lines keep what they are; only the hints are refreshed.
+        $state = $drafts->update($sessionImportId, static function (ImportState $state) use ($bookedPaymentMatcher, $proposalMatcher, $bankAccount): void {
+            $bookedPaymentMatcher->annotate($state, $bankAccount);
             $proposalMatcher->annotate($state, $bankAccount);
         }) ?? $state;
+
+        $bookedEntries = [];
+        $entryIds = array_merge(...array_map(
+            static fn (array $line): array => [...($line['matchedEntryIds'] ?? []), ...($line['linkedEntryIds'] ?? [])],
+            $state->lines,
+        ));
+        foreach ([] !== $entryIds ? $entryRepo->findBy(['id' => $entryIds]) : [] as $entry) {
+            $bookedEntries[(int) $entry->getId()] = $entry;
+        }
 
         $activePreset = $bankAccount->getChartPreset();
         $accounts = $accountRepo->findAllOrdered($activePreset);
@@ -266,6 +283,7 @@ class BankImportController extends AbstractController
             'taxRates' => $taxRates,
             'invoiceMatchingDisabled' => !$numberGenerator->hasConfiguredPattern(),
             'proposalFlags' => $proposalFlags,
+            'bookedEntries' => $bookedEntries,
         ]);
     }
 
@@ -288,7 +306,7 @@ class BankImportController extends AbstractController
         $value = $request->request->get('value');
 
         $state = $drafts->update($state->sessionImportId, static function (ImportState $state) use ($idx, $field, $value): void {
-            // Duplicates are read-only — silently ignore the change.
+            // Duplicates and linked lines are read-only — silently ignore the change.
             if (isset($state->lines[$idx]) && BankImportLineEditor::isEditable($state->lines[$idx])) {
                 BankImportLineEditor::setField($state->lines[$idx], $field, $value);
             }
@@ -442,6 +460,57 @@ class BankImportController extends AbstractController
         }) ?? throw BankImportEditException::draftNotFound();
 
         $this->addFlash('success', 'accounting.bank_import.preview.proposal.detached');
+
+        return $this->redirectToRoute('bank_import.preview', ['sessionImportId' => $sessionImportId]);
+    }
+
+    /**
+     * The user's answer to "is this payment booked already?": link the line to the entries, take the
+     * link back, or book the line because it is a different payment.
+     */
+    #[Route('/{sessionImportId}/line/{idx}/booked-payment/{decision}', name: 'bank_import.line.booked_payment', methods: ['POST'], requirements: ['sessionImportId' => '[0-9a-f-]{36}', 'idx' => '\d+', 'decision' => 'link|unlink|dismiss'])]
+    public function decideBookedPayment(
+        string $sessionImportId,
+        int $idx,
+        string $decision,
+        Request $request,
+        #[ImportDraft]
+        ImportState $state,
+        BankImportDraftStore $drafts,
+        AccountingAccountRepository $accountRepo,
+        BankImportRuleMatcher $ruleMatcher,
+    ): Response {
+        $bankAccount = $accountRepo->find($state->bankAccountId);
+        // The entry the page showed: the question may have changed since, e.g. in another tab.
+        $entryId = $request->request->getInt('entryId');
+
+        $decided = false;
+        $drafts->update($sessionImportId, static function (ImportState $state) use ($idx, $decision, $entryId, $ruleMatcher, $bankAccount, &$decided): void {
+            if (!isset($state->lines[$idx])) {
+                return;
+            }
+            $line = &$state->lines[$idx];
+            $field = 'unlink' === $decision ? 'linkedEntryIds' : 'matchedEntryIds';
+            if (!\in_array($entryId, $line[$field] ?? [], true)) {
+                return;
+            }
+
+            // A receipt applied before the payment was booked elsewhere is released: it stays open.
+            if ('link' === $decision && null !== ($line['appliedProposalId'] ?? null) && null !== $bankAccount) {
+                ReceiptProposalMatcher::detach($line);
+                $ruleMatcher->reapplyLine($state, $idx, $bankAccount);
+            }
+            match ($decision) {
+                'link' => BookedPaymentMatcher::link($line),
+                'unlink' => BookedPaymentMatcher::unlink($line),
+                default => BookedPaymentMatcher::dismiss($line),
+            };
+            $decided = true;
+        }) ?? throw BankImportEditException::draftNotFound();
+
+        if (!$decided) {
+            $this->addFlash('warning', 'accounting.bank_import.preview.booked.changed');
+        }
 
         return $this->redirectToRoute('bank_import.preview', ['sessionImportId' => $sessionImportId]);
     }
@@ -679,6 +748,16 @@ class BankImportController extends AbstractController
             '%redated%' => $result['redated'],
         ]));
 
+        if ($result['linked'] > 0) {
+            $this->addFlash('success', new TranslatableMessage('accounting.bank_import.commit.flash.linked', [
+                '%count%' => $result['linked'],
+            ]));
+        }
+        if ($result['linkConflicts'] > 0) {
+            $this->addFlash('warning', new TranslatableMessage('accounting.bank_import.commit.flash.link_conflicts', [
+                '%count%' => $result['linkConflicts'],
+            ]));
+        }
         if ($result['proposalConflicts'] > 0) {
             $this->addFlash('warning', new TranslatableMessage('accounting.bank_import.commit.flash.proposal_conflicts', [
                 '%count%' => $result['proposalConflicts'],

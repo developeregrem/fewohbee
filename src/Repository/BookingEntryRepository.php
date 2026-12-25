@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\AccountingAccount;
+use App\Entity\BankImportFingerprint;
 use App\Entity\BookingBatch;
 use App\Entity\BookingEntry;
 use App\Entity\TaxRate;
@@ -371,6 +372,97 @@ class BookingEntryRepository extends ServiceEntityRepository
         }
 
         return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * What the bank statement import needs to recognise payments on a bank account that are in the
+     * journal already: entries dated within the range that debit or credit the account, without
+     * opening balances. Plain rows, because the import preview reads them on every request.
+     *
+     * @return list<array{id: int, date: \DateTimeImmutable, amount: string, debitAccountId: ?int, creditAccountId: ?int, invoiceNumber: ?string, invoiceId: ?int, remark: ?string, splitGroupUuid: ?string, imported: bool}>
+     *               "imported" tells whether a statement line of this account belongs to the entry
+     */
+    public function findBankPaymentRows(AccountingAccount $bankAccount, \DateTimeInterface $from, \DateTimeInterface $to): array
+    {
+        return $this->fetchBankPaymentRows($this->bankPaymentRowsQuery($bankAccount)
+            ->andWhere('e.date BETWEEN :from AND :to')
+            ->setParameter('from', $from->format('Y-m-d'))
+            ->setParameter('to', $to->format('Y-m-d')));
+    }
+
+    /**
+     * The same rows for known entries; an entry that is gone or no longer touches the account is missing.
+     *
+     * @param list<int> $ids
+     *
+     * @return list<array{id: int, date: \DateTimeImmutable, amount: string, debitAccountId: ?int, creditAccountId: ?int, invoiceNumber: ?string, invoiceId: ?int, remark: ?string, splitGroupUuid: ?string, imported: bool}>
+     */
+    public function findBankPaymentRowsByIds(AccountingAccount $bankAccount, array $ids): array
+    {
+        return $this->fetchBankPaymentRows($this->bankPaymentRowsQuery($bankAccount)
+            ->andWhere('e.id IN (:ids)')
+            ->setParameter('ids', $ids));
+    }
+
+    private function bankPaymentRowsQuery(AccountingAccount $bankAccount): QueryBuilder
+    {
+        $imported = $this->getEntityManager()->createQueryBuilder()
+            ->select('COUNT(f.id)')
+            ->from(BankImportFingerprint::class, 'f')
+            ->where('f.bookingEntry = e')
+            ->andWhere('f.bankAccount = :bankAccount')
+            ->getDQL();
+
+        return $this->createQueryBuilder('e')
+            ->select('e.id, e.date, e.amount, e.invoiceNumber, e.invoiceId, e.remark, e.splitGroupUuid')
+            ->addSelect('IDENTITY(e.debitAccount) AS debitAccountId', 'IDENTITY(e.creditAccount) AS creditAccountId')
+            ->addSelect('('.$imported.') AS importedLines')
+            ->where('e.debitAccount = :bankAccount OR e.creditAccount = :bankAccount')
+            ->andWhere('e.sourceType IS NULL OR e.sourceType != :opening')
+            ->setParameter('bankAccount', $bankAccount)
+            ->setParameter('opening', BookingEntry::SOURCE_OPENING_BALANCE)
+            ->orderBy('e.date', \SortDirection::Ascending)
+            ->addOrderBy('e.id', \SortDirection::Ascending);
+    }
+
+    /**
+     * @return list<array{id: int, date: \DateTimeImmutable, amount: string, debitAccountId: ?int, creditAccountId: ?int, invoiceNumber: ?string, invoiceId: ?int, remark: ?string, splitGroupUuid: ?string, imported: bool}>
+     */
+    private function fetchBankPaymentRows(QueryBuilder $query): array
+    {
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'date' => $row['date'],
+            'amount' => (string) $row['amount'],
+            'debitAccountId' => null !== $row['debitAccountId'] ? (int) $row['debitAccountId'] : null,
+            'creditAccountId' => null !== $row['creditAccountId'] ? (int) $row['creditAccountId'] : null,
+            'invoiceNumber' => $row['invoiceNumber'],
+            'invoiceId' => null !== $row['invoiceId'] ? (int) $row['invoiceId'] : null,
+            'remark' => $row['remark'],
+            'splitGroupUuid' => $row['splitGroupUuid'],
+            'imported' => (int) $row['importedLines'] > 0,
+        ], array_values($query->getQuery()->getArrayResult()));
+    }
+
+    /**
+     * The invoices among the given ones that have journal entries.
+     *
+     * @param list<int> $invoiceIds
+     *
+     * @return list<int>
+     */
+    public function findBookedInvoiceIds(array $invoiceIds): array
+    {
+        if ([] === $invoiceIds) {
+            return [];
+        }
+
+        return array_map(intval(...), $this->createQueryBuilder('e')
+            ->select('DISTINCT e.invoiceId')
+            ->where('e.invoiceId IN (:ids)')
+            ->setParameter('ids', $invoiceIds)
+            ->getQuery()
+            ->getSingleColumnResult());
     }
 
     /**

@@ -10,8 +10,8 @@ use App\Repository\BankImportFingerprintRepository;
 
 /**
  * Flags lines seen in a previous import, by what happened to them then:
- *  - a line that was actually booked becomes a hard duplicate (readonly) so it
- *    cannot be posted twice;
+ *  - a line that was actually booked, or linked to an existing entry, becomes a
+ *    hard duplicate (readonly) so it cannot be posted twice;
  *  - a line that was only ignored comes back already ignored, and marked
  *    "previously ignored": a line is usually ignored because its payment is
  *    already booked (from a receipt, by hand, as an internal transfer), so

@@ -25,9 +25,11 @@ use Symfony\Component\Uid\Uuid;
  *
  * For each non-duplicate, non-ignored line the committer either
  *  (a) creates one or more new {@see BookingEntry}s (one per split, sharing a
- *      splitGroupUuid; or one entry if the line is not split), or
+ *      splitGroupUuid; or one entry if the line is not split),
  *  (b) re-dates existing entries that were already posted by a workflow when
- *      the matching invoice's status changed.
+ *      the matching invoice's status changed, or
+ *  (c) leaves the journal alone because the user linked the line to the entries
+ *      that booked its payment already ({@see BookedPaymentMatcher}).
  *
  * Every committed line — including ignored ones — is recorded as a
  * {@see BankImportFingerprint}. A fingerprint linked to a booking entry marks
@@ -53,11 +55,12 @@ final class BankStatementCommitter
         private readonly TaxRateRepository $taxRateRepo,
         private readonly BankImportDraftStore $drafts,
         private readonly ReceiptProposalService $receiptProposals,
+        private readonly BookedPaymentMatcher $bookedPayments,
     ) {
     }
 
     /**
-     * @return array{importId: int, committed: int, ignored: int, duplicates: int, redated: int, proposalConflicts: int}
+     * @return array{importId: int, committed: int, ignored: int, duplicates: int, redated: int, linked: int, proposalConflicts: int, linkConflicts: int}
      */
     public function commit(ImportState $state, AccountingAccount $bankAccount, ?User $user = null): array
     {
@@ -79,7 +82,9 @@ final class BankStatementCommitter
             $ignored = 0;
             $duplicates = 0;
             $redated = 0;
+            $linked = 0;
             $proposalConflicts = 0;
+            $linkConflicts = 0;
             $statementEntryYears = [];
             /** @var list<array{proposalId: int, entries: list<BookingEntry>}> $proposalConsumptions */
             $proposalConsumptions = [];
@@ -126,6 +131,17 @@ final class BankStatementCommitter
                     continue;
                 }
 
+                // The entry the user linked the line to has to be there still, unchanged and without
+                // another statement line. Otherwise the line is left for the next import, like above.
+                $linkedEntry = null;
+                if ([] !== ($line['linkedEntryIds'] ?? []) && true !== ($line['isIgnored'] ?? false)) {
+                    $linkedEntry = $this->bookedPayments->findLinkedEntry($line, $bankAccount);
+                    if (null === $linkedEntry) {
+                        ++$linkConflicts;
+                        continue;
+                    }
+                }
+
                 $fingerprint = $existingFingerprint ?? new BankImportFingerprint($bankAccount, $hash);
                 $fingerprint->setStatementImport($audit);
 
@@ -141,18 +157,22 @@ final class BankStatementCommitter
                     continue;
                 }
 
+                // The payment is booked already: only remember which entry it is. The entry keeps its
+                // date, so it may sit in a closed month.
+                if (null !== $linkedEntry) {
+                    $fingerprint->setBookingEntry($linkedEntry);
+                    $this->em->persist($fingerprint);
+                    ++$linked;
+                    continue;
+                }
+
                 $valueDate = new \DateTimeImmutable((string) ($line['valueDate'] ?? $line['bookDate']));
 
                 // Re-date existing workflow entries when this line maps to a
                 // known invoice that has already been booked.
-                $hasExternalInvoiceNumber = null !== $this->manualInvoiceNumber($line);
-                $existing = !$hasExternalInvoiceNumber && null !== ($line['matchedInvoiceId'] ?? null)
-                    ? $this->entryRepo->findBy(['invoiceId' => (int) $line['matchedInvoiceId']])
-                    : [];
-
-                if (!$hasExternalInvoiceNumber && null !== ($line['matchedInvoiceId'] ?? null) && [] === ($line['splits'] ?? [])
-                    && null === ($line['appliedProposalId'] ?? null)) {
-                    if ([] !== $existing && true === ($line['matchedInvoiceAmountMatches'] ?? false)) {
+                if (ImportState::isPaymentOfMatchedInvoice($line)) {
+                    $existing = $this->entryRepo->findBy(['invoiceId' => (int) $line['matchedInvoiceId']]);
+                    if ([] !== $existing) {
                         $this->updateExistingInvoiceEntries($existing, $line, $valueDate, $bankAccount);
                         $fingerprint->setBookingEntry($existing[0]);
                         $this->em->persist($fingerprint);
@@ -162,7 +182,7 @@ final class BankStatementCommitter
                     }
 
                     $invoice = $this->invoiceRepo->find((int) $line['matchedInvoiceId']);
-                    if (null !== $invoice && true === ($line['matchedInvoiceAmountMatches'] ?? false)) {
+                    if (null !== $invoice) {
                         $newEntries = $this->journal->createEntriesFromInvoice(
                             $invoice,
                             $bankAccount,
@@ -202,7 +222,7 @@ final class BankStatementCommitter
             }
 
             $audit->setLineCountTotal(count($state->lines));
-            $audit->setLineCountCommitted($committed);
+            $audit->setLineCountCommitted($committed + $linked);
             $audit->setLineCountIgnored($ignored);
             $audit->setLineCountDuplicate($duplicates);
 
@@ -230,7 +250,9 @@ final class BankStatementCommitter
             'ignored' => $ignored,
             'duplicates' => $duplicates,
             'redated' => $redated,
+            'linked' => $linked,
             'proposalConflicts' => $proposalConflicts,
+            'linkConflicts' => $linkConflicts,
         ];
     }
 

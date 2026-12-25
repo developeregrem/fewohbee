@@ -339,7 +339,7 @@ accounting.receipt_proposal.split_entry: "Split the entry of %date% over %amount
 accounting.receipt_proposal.booked_already.title: Possibly booked already
 accounting.receipt_proposal.booked_already.text: "Around the receipt date there are entries that fit this receipt: they name the supplier or add up to the receipt total."
 accounting.receipt_proposal.booked_already.hint: "If they belong to this receipt, discard the proposal. Booked anew, the purchase would be in the journal twice."
-accounting.receipt_proposal.no_candidates: "No matching payment is in the journal. If it still comes with a bank statement, book the receipt after the import, otherwise the payment ends up in the journal twice."
+accounting.receipt_proposal.no_candidates: "No matching payment is in the journal. If it still comes with a bank statement, it is easiest to apply the receipt there. If you book it now, look out for the hint “Already booked?” in the import."
 accounting.receipt_proposal.book_new: "Book anew against %account% on %date%"
 accounting.receipt_proposal.book_new_hint: "Book anew only if none of the entries above is the payment, otherwise it ends up in the journal twice."
 accounting.receipt_proposal.parts: Parts

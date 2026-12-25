@@ -23,7 +23,10 @@ final class ImportState
 
     /**
      * Re-derives a single line's status from its current flags. Lines flagged
-     * as duplicate or ignored short-circuit; otherwise a line is "ready" once
+     * as duplicate or ignored short-circuit; a line linked to the entries that
+     * booked its payment is "ready" (committing it only records the link), and
+     * one that may be booked already stays pending until the user has decided,
+     * whatever a rule or the user filled in. Otherwise a line is "ready" once
      * a user can post it (complete splits, an auto-matched invoice on an
      * incoming line, or both account sides assigned).
      *
@@ -39,6 +42,14 @@ final class ImportState
             return self::LINE_STATUS_IGNORED;
         }
 
+        if ([] !== ($line['linkedEntryIds'] ?? [])) {
+            return self::LINE_STATUS_READY;
+        }
+
+        if ([] !== ($line['matchedEntryIds'] ?? [])) {
+            return self::LINE_STATUS_PENDING;
+        }
+
         $hasSplits = self::splitsAreComplete($line['splits'] ?? []);
         $hasManualInvoiceNumber = '' !== trim((string) ($line['userInvoiceNumber'] ?? ''));
         $hasInvoiceAutoMatch = null !== ($line['matchedInvoiceId'] ?? null)
@@ -50,6 +61,21 @@ final class ImportState
                     && null !== ($line['userCreditAccountId'] ?? null);
 
         return ($hasSplits || $hasInvoiceAutoMatch || $hasAccounts) ? self::LINE_STATUS_READY : self::LINE_STATUS_PENDING;
+    }
+
+    /**
+     * Whether the commit handles the line as the payment of a recognised invoice of ours: it re-dates
+     * the invoice's entries or books them from the invoice, instead of using the line's own accounts.
+     *
+     * @param array<string, mixed> $line
+     */
+    public static function isPaymentOfMatchedInvoice(array $line): bool
+    {
+        return null !== ($line['matchedInvoiceId'] ?? null)
+            && true === ($line['matchedInvoiceAmountMatches'] ?? false)
+            && '' === trim((string) ($line['userInvoiceNumber'] ?? ''))
+            && [] === ($line['splits'] ?? [])
+            && null === ($line['appliedProposalId'] ?? null);
     }
 
     /**
@@ -174,6 +200,7 @@ final class ImportState
                 && empty($line['splits'])
                 && true !== ($line['isDuplicate'] ?? false)
                 && true !== ($line['isIgnored'] ?? false)
+                && empty($line['linkedEntryIds'])
             ) {
                 $line['status'] = self::LINE_STATUS_PENDING;
                 continue;
@@ -304,6 +331,9 @@ final class ImportState
                 'matchedProposalLineCount' => 0,
                 'appliedProposalId' => null,
                 'appliedProposalAuto' => false,
+                'matchedEntryIds'  => [],
+                'linkedEntryIds'   => [],
+                'dismissedEntryIds' => [],
                 'splits'           => [],
             ];
         }

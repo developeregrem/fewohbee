@@ -52,4 +52,12 @@ final class BankImportLineEditorTest extends TestCase
         self::assertFalse(BankImportLineEditor::isEditable(['isDuplicate' => true]));
         self::assertTrue(BankImportLineEditor::isEditable(['isDuplicate' => true, 'forceImportDuplicate' => true]));
     }
+
+    /** A linked line books nothing, so there is nothing to fill in until it is unlinked. */
+    public function testALineLinkedToABookedPaymentIsNotEditable(): void
+    {
+        self::assertFalse(BankImportLineEditor::isEditable(['linkedEntryIds' => [7]]));
+        self::assertTrue(BankImportLineEditor::isEditable(['matchedEntryIds' => [[7]]]));
+        self::assertTrue(BankImportLineEditor::isEditable(['linkedEntryIds' => []]));
+    }
 }

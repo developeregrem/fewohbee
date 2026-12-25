@@ -5,6 +5,12 @@
 
 {% block page_title %}{{ 'accounting.bank_import.title'|trans }}{% endblock %}
 
+{% block javascripts %}
+    {{ parent() }}
+    {# Deciding about a line reloads the page: stay where the user is in the list #}
+    <meta name="turbo-refresh-scroll" content="preserve">
+{% endblock %}
+
 {% block flashMessage %}
     {% include 'BookingJournal/_flash_messages.html.twig' %}
 {% endblock %}
@@ -76,6 +82,7 @@
 
     {# ── Filter chips: the count in the colour of the status badges ── #}
     <div class="d-flex flex-wrap gap-1 mb-2 align-items-center">
+        {% set openQuestions = state.lines|filter(line => line.status == 'pending' and line.matchedEntryIds|default([]) is not empty)|length %}
         {% set filters = [
             {'key': 'all',       'label': 'accounting.bank_import.preview.filter.all',       'count': counts.total,     'variant': null},
             {'key': 'pending',   'label': 'accounting.bank_import.preview.filter.pending',   'count': counts.pending,   'variant': 'warning'},
@@ -85,6 +92,9 @@
             {'key': 'rule',      'label': 'accounting.bank_import.preview.filter.rule',      'count': null,             'variant': null},
             {'key': 'invoice',   'label': 'accounting.bank_import.preview.filter.invoice',   'count': null,             'variant': null},
         ] %}
+        {% if openQuestions > 0 %}
+            {% set filters = filters|merge([{'key': 'booked', 'label': 'accounting.bank_import.preview.filter.booked', 'count': openQuestions, 'variant': 'warning'}]) %}
+        {% endif %}
         {% for f in filters %}
             <button type="button"
                     class="btn btn-sm btn-secondary filter-chip{% if f.key == 'all' %} active{% endif %}"
@@ -254,18 +264,25 @@
                     {# A split line is booked from its splits; the per-line account, tax and remark are
                        ignored then, so they are shown read-only instead of as dead inputs. #}
                     {% set isSplit = line.splits is not empty %}
+                    {# The payment is in the journal already (App\Service\BookingJournal\BankImport\BookedPaymentMatcher):
+                       confirmed by the user, or still a question. Either way there is nothing to fill in, so
+                       the box takes the place of the fields; they come back when it is a different payment. #}
+                    {% set isLinked = line.linkedEntryIds|default([]) is not empty %}
+                    {% set bookedIds = isLinked ? line.linkedEntryIds : line.matchedEntryIds|default([]) %}
+                    {% set usesOwnFields = not isSplit and bookedIds is empty %}
                     <tr data-bank-import-preview-target="row"
                         data-idx="{{ line.idx }}"
                         data-status="{{ line.status }}"
                         data-duplicate="{{ line.isDuplicate ? '1' : '' }}"
                         data-rule="{{ line.appliedRuleId ? '1' : '0' }}"
+                        data-booked="{{ line.matchedEntryIds|default([]) is not empty ? '1' : '0' }}"
                         data-invoice="{{ line.matchedInvoiceId or (line.userInvoiceNumber|default(null)) ? '1' : '0' }}"
                         class="{% if readonly or line.isIgnored %}table-secondary text-muted{% endif %}{% if proposalFlags[line.idx].row ?? false %} bi-needs-input{% endif %}">
                         <td>
                             <input type="checkbox" class="form-check-input"
                                    data-action="change->bank-import-preview#rowSelectChange"
                                    data-bank-import-preview-target="rowCheckbox"
-                                   {% if readonly %}disabled{% endif %}>
+                                   {% if readonly or isLinked %}disabled{% endif %}>
                         </td>
 
                         {# Status badges (re-rendered by JS when status changes) #}
@@ -285,7 +302,7 @@
                                     <i class="fas fa-receipt"></i>
                                 </span>
                             {% endif %}
-                            {% if line.splits is not empty %}
+                            {% if isSplit and bookedIds is empty %}
                                 <span class="badge text-warning-emphasis bg-warning-subtle ms-1"
                                       data-bs-toggle="tooltip"
                                       title="{{ 'accounting.bank_import.rule.split.help'|trans }}">
@@ -334,8 +351,8 @@
                                 </span>
                             {% endif %}
                             <div class="mt-1">
-                                {% if isSplit %}
-                                    {# booked from its split positions: the per-line remark is unused #}
+                                {% if not usesOwnFields %}
+                                    {# booked from its split positions, or (perhaps) not at all: the per-line remark is unused #}
                                 {% elseif invoiceManaged %}
                                     <div class="small text-body-secondary"
                                          data-bs-toggle="tooltip"
@@ -359,6 +376,45 @@
                             {{ line.amount|number_format(2, ',', '.') }} {{ currency_symbol }}
                         </td>
 
+                        {% if bookedIds is not empty %}
+                            {% set tone = isLinked ? 'success' : (line.isIgnored ? 'secondary' : 'warning') %}
+                            <td colspan="4">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded small text-{{ tone }}-emphasis bg-{{ tone }}-subtle">
+                                    <div>
+                                        <div class="fw-semibold">
+                                            <i class="fas {{ isLinked ? 'fa-link' : 'fa-question-circle' }}" aria-hidden="true"></i>
+                                            {{ (isLinked ? 'accounting.bank_import.preview.booked.linked' : 'accounting.bank_import.preview.booked.question')|trans }}
+                                        </div>
+                                        {% for entryId in bookedIds %}
+                                            {% set entry = bookedEntries[entryId] ?? null %}
+                                            {% if entry %}
+                                                {% set counterAccount = (entry.debitAccount and entry.debitAccount.id == bankAccount.id) ? entry.creditAccount : entry.debitAccount %}
+                                                <div>
+                                                    {{ 'accounting.bank_import.preview.booked.entry'|trans({'%number%': entry.documentNumberF, '%date%': entry.date|date('d.m.Y')}) }}
+                                                    {%- if bookedIds|length > 1 %} · {{ entry.amount|number_format(2, ',', '.') }} {{ currency_symbol }}{% endif %}
+                                                    {%- if entry.remark or counterAccount %} · {{ entry.remark ?: counterAccount.label }}{% endif %}
+                                                </div>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                    {% if not isLinked %}
+                                        <div class="d-flex flex-wrap gap-1">
+                                            {% for decision, icon in {'link': 'fa-check', 'dismiss': 'fa-times'} %}
+                                                <form method="post"
+                                                      action="{{ path('bank_import.line.booked_payment', {'sessionImportId': state.sessionImportId, 'idx': line.idx, 'decision': decision}) }}">
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('bank_import_line_' ~ state.sessionImportId) }}">
+                                                    <input type="hidden" name="entryId" value="{{ bookedIds|first }}">
+                                                    <button type="submit" class="btn btn-sm btn-secondary" data-bs-toggle="tooltip"
+                                                            title="{{ ('accounting.bank_import.preview.booked.' ~ decision ~ '_help')|trans }}">
+                                                        <i class="fas {{ icon }}" aria-hidden="true"></i> {{ ('accounting.bank_import.preview.booked.' ~ decision)|trans }}
+                                                    </button>
+                                                </form>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        {% else %}
                         <td>
                             {% set displayedInvoiceNumber = line.userInvoiceNumber ?? line.matchedInvoiceNumber ?? '' %}
                             <input type="text" class="form-control form-control-sm"
@@ -438,6 +494,7 @@
                                 </select>
                             {% endif %}
                         </td>
+                        {% endif %}
 
                         {# Actions on the line #}
                         <td class="text-end">
@@ -457,6 +514,13 @@
                                                 aria-label="{{ 'accounting.bank_import.preview.force_duplicate_help'|trans }}">
                                             <i class="fas fa-redo" aria-hidden="true"></i>
                                         </button>
+                                    </form>
+                                {% elseif isLinked %}
+                                    <form method="post" class="d-inline"
+                                          action="{{ path('bank_import.line.booked_payment', {'sessionImportId': state.sessionImportId, 'idx': line.idx, 'decision': 'unlink'}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('bank_import_line_' ~ state.sessionImportId) }}">
+                                        <input type="hidden" name="entryId" value="{{ bookedIds|first }}">
+                                        <twig:IconButton type="submit" icon="unlink" :label="'accounting.bank_import.preview.booked.unlink'|trans"/>
                                     </form>
                                 {% else %}
                                     {% if line.appliedProposalId|default(null) %}
@@ -481,11 +545,13 @@
                                             </button>
                                         </form>
                                     {% endif %}
+                                    {% if bookedIds is empty %}
                                     <twig:IconButton icon="code-branch" :label="'accounting.bank_import.split.title'|trans"
                                                      class="{{ (proposalFlags[line.idx].split ?? false) ? 'bi-icon-missing' : '' }}"
                                                      data-action="click->bank-import-preview#openSplit"/>
                                     <twig:IconButton icon="bolt" :label="'accounting.bank_import.rule.title'|trans"
                                                      data-action="click->bank-import-preview#openRule"/>
+                                    {% endif %}
                                     <button type="button"
                                             class="btn btn-icon{% if line.isIgnored %} active{% endif %}"
                                             aria-pressed="{{ line.isIgnored ? 'true' : 'false' }}"

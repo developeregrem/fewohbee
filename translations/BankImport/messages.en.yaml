@@ -97,6 +97,7 @@ accounting:
         ignored: Ignored
         rule: With rule
         invoice: With invoice
+        booked: Already booked?
       bulk:
         ignore: Ignore selected
         unignore: Re-include selected
@@ -163,6 +164,17 @@ accounting:
         applied: Receipt proposal applied.
         detached: Receipt proposal released again.
         gone: The receipt proposal is no longer open.
+      booked:
+        question: Already booked?
+        linked: Already booked
+        linked_help: This payment is in the journal already and will not be booked again.
+        entry: 'No. %number% of %date%'
+        link: Yes, already booked
+        link_help: This entry is the payment. The line will not be booked again, and later imports recognise it.
+        dismiss: No, a different payment
+        dismiss_help: This entry is a different payment. The line is booked as usual.
+        unlink: Not the same payment after all
+        changed: The suggested entry has changed in the meantime. Please look at the line again.
 
     commit:
       button: Commit now
@@ -175,6 +187,8 @@ accounting:
       flash:
         done: 'Done: %committed% booked, %redated% re-dated, %ignored% ignored, %duplicates% duplicates.'
         failed: 'Booking failed: %message%'
+        linked: '{1}One payment was in the journal already and was not booked again.|]1,Inf[%count% payments were in the journal already and were not booked again.'
+        link_conflicts: '{1}One line was skipped because its linked entry had been changed or deleted in the meantime. It will be offered again on the next import.|]1,Inf[%count% lines were skipped because their linked entries had been changed or deleted in the meantime. They will be offered again on the next import.'
         proposal_conflicts: '{1}One line was skipped because its matched receipt proposal had been booked or discarded in the meantime. It will be offered again on the next import.|]1,Inf[%count% lines were skipped because their matched receipt proposals had been booked or discarded in the meantime. They will be offered again on the next import.'
 
     split:

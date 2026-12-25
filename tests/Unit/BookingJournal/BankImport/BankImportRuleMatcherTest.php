@@ -134,6 +134,21 @@ final class BankImportRuleMatcherTest extends TestCase
         self::assertSame(4930, $state->lines[0]['userDebitAccountId'], 'the receipt accounts stay');
     }
 
+    public function testARuleDoesNotMakeALineReadyThatMayBeBookedAlready(): void
+    {
+        $rule = $this->createRule(1, 50, [], ['mode' => BankImportRule::ACTION_MODE_ASSIGN, 'debitAccountId' => 500, 'creditAccountId' => 5]);
+        $state = $this->createStateWithLines([
+            ['amount' => '-19.99', 'matchedEntryIds' => [7]],
+            ['amount' => '-19.99', 'linkedEntryIds' => [8], 'status' => ImportState::LINE_STATUS_READY],
+        ]);
+
+        $this->createMatcher([$rule])->annotate($state, $this->createBankAccount());
+
+        self::assertSame(500, $state->lines[0]['userDebitAccountId'], 'the rule prepares the line for the case that it is a different payment');
+        self::assertSame(ImportState::LINE_STATUS_PENDING, $state->lines[0]['status']);
+        self::assertNull($state->lines[1]['appliedRuleId'], 'a linked line is not booked, so there is nothing to fill');
+    }
+
     public function testAnnotateLineAppliesRuleOnlyToRequestedLine(): void
     {
         $rule = $this->createRule(1, 50, [

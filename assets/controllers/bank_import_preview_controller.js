@@ -107,7 +107,7 @@ export default class extends Controller {
                 window.location.href = this.discardRedirectUrlValue;
             },
         });
-        this.activeFilter = 'all';
+        this.activeFilter = this._rememberedFilter();
         this.activeIdx = null;
         this.activeSortKey = null;
         this.activeSortDirection = 'asc';
@@ -117,6 +117,21 @@ export default class extends Controller {
         );
         this._lines = this._loadLineSnapshot();
         this._refreshBulkBar();
+        this._refreshFilterChips();
+        this._applyFilter();
+    }
+
+    /**
+     * Many actions on a line load the page again; whoever works through the open lines keeps that
+     * filter for this import. "all" when its chip is gone, e.g. after the last open question.
+     */
+    _rememberedFilter() {
+        const filter = sessionStorage.getItem(this._filterKey());
+        return this.filterChipTargets.some((chip) => chip.dataset.filter === filter) ? filter : 'all';
+    }
+
+    _filterKey() {
+        return `bank-import-filter:${this.bulkUrlValue}`;
     }
 
     _loadLineSnapshot() {
@@ -165,12 +180,15 @@ export default class extends Controller {
     setFilter(event) {
         const filter = event.currentTarget.dataset.filter || 'all';
         this.activeFilter = filter;
-
-        this.filterChipTargets.forEach((chip) => {
-            chip.classList.toggle('active', chip.dataset.filter === filter);
-        });
-
+        sessionStorage.setItem(this._filterKey(), filter);
+        this._refreshFilterChips();
         this._applyFilter();
+    }
+
+    _refreshFilterChips() {
+        this.filterChipTargets.forEach((chip) => {
+            chip.classList.toggle('active', chip.dataset.filter === this.activeFilter);
+        });
     }
 
     _applyFilter() {
@@ -188,6 +206,7 @@ export default class extends Controller {
                 case 'ignored':   visible = status === 'ignored'; break;
                 case 'rule':      visible = hasRule; break;
                 case 'invoice':   visible = hasInvoice; break;
+                case 'booked':    visible = row.dataset.booked === '1' && status === 'pending'; break;
                 case 'all':
                 default:          visible = true;
             }

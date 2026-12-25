@@ -80,7 +80,7 @@ final class BankImportTools
     #[McpTool(
         name: 'get_bank_import_lines',
         title: 'Get bank import lines',
-        description: 'Returns the lines of a bank import draft (at most 100 per call) with date, amount (negative = outgoing), counterparty, purpose, the accounts, tax rate and remark assigned so far, a matched invoice and the applied import rule. A line is "ready" once debit and credit account are set (or an invoice was matched); "duplicate" lines were imported before and cannot be changed.',
+        description: 'Returns the lines of a bank import draft (at most 100 per call) with date, amount (negative = outgoing), counterparty, purpose, the accounts, tax rate and remark assigned so far, a matched invoice and the applied import rule. A line is "ready" once debit and credit account are set (or an invoice was matched); "duplicate" lines were imported before and cannot be changed. bookedPayment "possible" means the journal already has an entry that may be this payment: the line stays pending until the user has decided that in FewohBee, so point it out. "linked" means the user confirmed it; the line will not be booked again.',
         annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false),
     )]
     #[McpRequiresScope(ApiScope::BANK_IMPORT_WRITE)]
@@ -205,6 +205,9 @@ final class BankImportTools
             if (!isset($state->lines[$idx])) {
                 throw McpToolException::invalid(\sprintf('Unknown line idx %s.', var_export($change['idx'] ?? null, true)));
             }
+            if ([] !== ($state->lines[$idx]['linkedEntryIds'] ?? [])) {
+                throw McpToolException::invalid(\sprintf('Line %d is linked to an existing journal entry and will not be booked again, so there is nothing to change.', $idx));
+            }
             if (!BankImportLineEditor::isEditable($state->lines[$idx])) {
                 throw McpToolException::invalid(\sprintf('Line %d was imported before (duplicate) and cannot be changed.', $idx));
             }
@@ -304,6 +307,11 @@ final class BankImportTools
                 'amountMatches' => (bool) ($line['matchedInvoiceAmountMatches'] ?? false),
             ] : null,
             'appliedRuleId' => $line['appliedRuleId'] ?? null,
+            'bookedPayment' => match (true) {
+                [] !== ($line['linkedEntryIds'] ?? []) => 'linked',
+                [] !== ($line['matchedEntryIds'] ?? []) => 'possible',
+                default => null,
+            },
             'splitCount' => \count($line['splits'] ?? []),
         ];
     }

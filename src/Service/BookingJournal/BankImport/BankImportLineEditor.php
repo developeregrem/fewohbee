@@ -15,13 +15,15 @@ final class BankImportLineEditor
     public const FIELDS = ['debitAccountId', 'creditAccountId', 'taxRateId', 'remark', 'invoiceNumber', 'isIgnored'];
 
     /**
-     * Duplicates of already imported lines are read-only unless the user forced their import.
+     * Duplicates of already imported lines are read-only unless the user forced their import, lines
+     * linked to an existing journal entry until the link is taken back.
      *
      * @param array<string, mixed> $line
      */
     public static function isEditable(array $line): bool
     {
-        return true !== ($line['isDuplicate'] ?? false) || true === ($line['forceImportDuplicate'] ?? false);
+        return (true !== ($line['isDuplicate'] ?? false) || true === ($line['forceImportDuplicate'] ?? false))
+            && [] === ($line['linkedEntryIds'] ?? []);
     }
 
     /**

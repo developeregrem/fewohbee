@@ -18,6 +18,7 @@ use App\Repository\TaxRateRepository;
 use App\Repository\BankImportDraftRepository;
 use App\Service\BookingJournal\BankImport\BankImportDraftStore;
 use App\Service\BookingJournal\BankImport\BankStatementCommitter;
+use App\Service\BookingJournal\BankImport\BookedPaymentMatcher;
 use App\Service\BookingJournal\Receipt\ReceiptProposalService;
 use App\Service\BookingJournal\BookingJournalService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -547,6 +548,66 @@ final class BankStatementCommitterTest extends TestCase
         self::assertSame($manualEntry, $ignoredFingerprint->getBookingEntry());
     }
 
+    public function testALinkedLineOnlyRecordsItsFingerprint(): void
+    {
+        $bankAccount = $this->makeAccount(1200, '1200', 'Bank');
+        $expense = $this->makeAccount(6000, '6000', 'Aufwand');
+        $booked = new BookingEntry()->setDate(new \DateTimeImmutable('2026-04-20'));
+        // Ignored in an earlier import, as a workaround for the missing link.
+        $fingerprint = new BankImportFingerprint($bankAccount, str_repeat('a', 64));
+
+        $result = $this->commitLinkedLine($bankAccount, $expense, $booked, [['id' => 77, 'debitAccountId' => 6000, 'creditAccountId' => 1200, 'amount' => '50.00', 'imported' => false]], $fingerprint);
+
+        self::assertSame(1, $result['linked']);
+        self::assertSame(0, $result['committed']);
+        self::assertSame($booked, $fingerprint->getBookingEntry(), 'the next import recognises the line as booked');
+        self::assertSame('2026-04-20', $booked->getDate()->format('Y-m-d'), 'the entry itself stays as it is');
+    }
+
+    public function testALineWhoseLinkedEntryIsGoneIsLeftForTheNextImport(): void
+    {
+        $bankAccount = $this->makeAccount(1200, '1200', 'Bank');
+        $expense = $this->makeAccount(6000, '6000', 'Aufwand');
+        $fingerprint = new BankImportFingerprint($bankAccount, str_repeat('a', 64));
+
+        $result = $this->commitLinkedLine($bankAccount, $expense, new BookingEntry(), [], $fingerprint);
+
+        self::assertSame(0, $result['linked']);
+        self::assertSame(1, $result['linkConflicts']);
+        self::assertNull($fingerprint->getBookingEntry());
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     *
+     * @return array<string, int>
+     */
+    private function commitLinkedLine(AccountingAccount $bankAccount, AccountingAccount $expense, BookingEntry $booked, array $rows, BankImportFingerprint $fingerprint): array
+    {
+        $entryRepo = $this->createStub(BookingEntryRepository::class);
+        $entryRepo->method('findBankPaymentRowsByIds')->willReturn($rows);
+        $entryRepo->method('find')->willReturn($booked);
+
+        $journal = $this->createMock(BookingJournalService::class);
+        $journal->expects(self::never())->method('createEntryFromStatement');
+        $journal->expects(self::never())->method('updateEntryDate');
+
+        // A rule had filled the accounts before the user linked the line; they must not be booked.
+        return $this->createCommitter(
+            journal: $journal,
+            entryRepo: $entryRepo,
+            invoiceRepo: $this->invoiceRepo(null),
+            accountRepo: $this->accountRepo([$bankAccount, $expense]),
+            fingerprintRepo: $this->fingerprintRepo($fingerprint),
+        )->commit($this->createState([
+            'amount' => '-50.00',
+            'status' => ImportState::LINE_STATUS_READY,
+            'linkedEntryIds' => [77],
+            'userDebitAccountId' => 6000,
+            'userCreditAccountId' => 1200,
+        ]), $bankAccount);
+    }
+
     public function testLineWithAppliedProposalThatIsNoLongerOpenIsSkippedNotBooked(): void
     {
         $bankAccount = $this->makeAccount(1200, '1200', 'Bank');
@@ -675,6 +736,7 @@ final class BankStatementCommitterTest extends TestCase
             new BankImportDraftStore($em, $this->createStub(BankImportDraftRepository::class), $this->createStub(Security::class)),
             // Unless a test injects one, no line carries an accepted proposal.
             $receiptProposals ?? $this->createStub(ReceiptProposalService::class),
+            new BookedPaymentMatcher($entryRepo),
         );
     }
 

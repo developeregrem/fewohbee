@@ -19,9 +19,11 @@ use App\Entity\Role;
 use App\Entity\User;
 use App\Repository\BankImportDraftRepository;
 use App\Service\AppSettingsService;
+use App\Service\BookingJournal\BookingJournalService;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Symfony\Component\DomCrawler\Field\FileFormField;
@@ -53,7 +55,7 @@ final class BankImportControllerTest extends WebTestCase
         $connection->executeStatement('DELETE FROM bank_import_fingerprints');
         $connection->executeStatement('DELETE FROM bank_statement_imports');
         $connection->executeStatement('DELETE FROM bank_import_drafts');
-        $connection->executeStatement("DELETE FROM booking_entries WHERE remark = 'Musterhandel'");
+        $connection->executeStatement("DELETE FROM booking_entries WHERE remark IN ('Musterhandel', 'Von Hand gebucht')");
         $connection->executeStatement("DELETE FROM receipt_proposals WHERE supplier = 'Musterhandel'");
 
         parent::tearDown();
@@ -543,6 +545,72 @@ final class BankImportControllerTest extends WebTestCase
         self::assertSame(1, $booked);
     }
 
+    public function testAPaymentBookedByHandIsLinkedInsteadOfBookedAgain(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createCashJournalUser());
+        $bankAccount = $this->createBankAccount('DE00DKBTESTKONTO0001');
+        $expense = $this->createExpenseAccount('Von Hand gebucht Aufwand');
+        $profile = $this->createCsvProfile('dkb');
+
+        // The statement's first line is an outgoing -41.98. It is in the journal already, and an open
+        // receipt fits it as well: applying that would book the payment a second time.
+        $entryId = $this->bookByHand($expense, $bankAccount, '41.98', '2026-03-18');
+        $this->persistBankProposal('Musterhandel', '2026-03-20', '41.98', 'RE-TEST-7', [
+            [(string) $expense->getAccountNumber(), '41.98', '19'],
+        ]);
+
+        $draftId = $this->uploadDkbStatement($client, $bankAccount, $profile);
+        $preview = $client->request('GET', '/journal/bank-import/'.$draftId);
+        $line = $this->loadDraft($draftId)->lines[0];
+        self::assertSame([$entryId], $line['matchedEntryIds']);
+        self::assertSame(ImportState::LINE_STATUS_PENDING, $line['status']);
+        self::assertNull($line['matchedProposalId']);
+
+        $client->submit($preview->filter('form[action$="/line/0/booked-payment/link"]')->form());
+        self::assertResponseRedirects('/journal/bank-import/'.$draftId);
+        $preview = $client->followRedirect();
+        self::assertSame([$entryId], $this->loadDraft($draftId)->lines[0]['linkedEntryIds']);
+        self::assertCount(0, $preview->filter('tr[data-idx="0"] select'), 'a linked line has nothing to fill in');
+
+        $token = (string) $preview->filter('[data-bank-import-preview-csrf-value]')->attr('data-bank-import-preview-csrf-value');
+        $client->request('POST', sprintf('/journal/bank-import/%s/commit', $draftId), ['_token' => $token]);
+        self::assertResponseRedirects();
+
+        $connection = $this->getEntityManager()->getConnection();
+        self::assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM booking_entries WHERE amount = 41.98 AND credit_account_id = ?', [$bankAccount->getId()]));
+        self::assertSame('2026-03-18', $connection->fetchOne('SELECT date FROM booking_entries WHERE id = ?', [$entryId]));
+
+        // The next overlapping statement recognises the line, and the entry is not offered to another one.
+        $again = $this->loadDraft($this->uploadDkbStatement($client, $bankAccount, $profile));
+        self::assertSame(ImportState::LINE_STATUS_DUPLICATE, $again->lines[0]['status']);
+        self::assertSame([], array_merge(...array_column($again->lines, 'matchedEntryIds')));
+    }
+
+    public function testADifferentPaymentOfTheSameAmountIsBookedAsUsual(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createCashJournalUser());
+        $bankAccount = $this->createBankAccount('DE00DKBTESTKONTO0001');
+        $expense = $this->createExpenseAccount('Von Hand gebucht Aufwand');
+        $entryId = $this->bookByHand($expense, $bankAccount, '41.98', '2026-03-18');
+
+        $draftId = $this->uploadDkbStatement($client, $bankAccount, $this->createCsvProfile('dkb'));
+        $preview = $client->request('GET', '/journal/bank-import/'.$draftId);
+
+        $client->request('POST', sprintf('/journal/bank-import/%s/line/0/booked-payment/dismiss', $draftId), ['entryId' => $entryId]);
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, 'the token is required');
+        self::assertSame([$entryId], $this->loadDraft($draftId)->lines[0]['matchedEntryIds']);
+
+        $client->submit($preview->filter('form[action$="/line/0/booked-payment/dismiss"]')->form());
+        $client->followRedirect();
+
+        // Showing the preview looks for booked payments again; the answer has to hold.
+        $line = $this->loadDraft($draftId)->lines[0];
+        self::assertSame([], $line['matchedEntryIds']);
+        self::assertSame([$entryId], $line['dismissedEntryIds']);
+    }
+
     /**
      * @return iterable<string, array{profileType: string, fixtureName: string, expected: array<string, mixed>}>
      */
@@ -624,6 +692,33 @@ final class BankImportControllerTest extends WebTestCase
         $em->flush();
 
         return $account;
+    }
+
+    private function bookByHand(AccountingAccount $debit, AccountingAccount $credit, string $amount, string $date): int
+    {
+        $entry = static::getContainer()->get(BookingJournalService::class)->createEntryFromStatement(
+            new \DateTimeImmutable($date),
+            $amount,
+            $debit,
+            $credit,
+            'Von Hand gebucht',
+        );
+        $this->getEntityManager()->flush();
+
+        return (int) $entry->getId();
+    }
+
+    private function uploadDkbStatement(KernelBrowser $client, AccountingAccount $bankAccount, BankCsvProfile $profile): string
+    {
+        $form = $client->request('GET', '/journal/bank-import')->filter('form')->form();
+        $this->getChoiceField($form, 'bank_statement_upload[bankAccount]')->select((string) $bankAccount->getId());
+        $this->getChoiceField($form, 'bank_statement_upload[format]')->select('csv:'.$profile->getId());
+        $this->uploadStatementFile($form, self::FIXTURE_DIR.'/dkb-girokonto-anonymized.csv');
+        $client->submit($form);
+
+        self::assertSame(1, preg_match('#/journal/bank-import/([0-9a-f-]{36})$#', (string) $client->getResponse()->headers->get('Location'), $matches));
+
+        return $matches[1];
     }
 
     /**

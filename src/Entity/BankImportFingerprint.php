@@ -30,7 +30,7 @@ class BankImportFingerprint
     private string $rawHash;
 
     /**
-     * The journal entry created for this line, if any.
+     * The journal entry created for this line, or the existing one the user linked it to.
      * Null when the line was deliberately ignored at commit time.
      */
     #[ORM\ManyToOne(targetEntity: BookingEntry::class)]
