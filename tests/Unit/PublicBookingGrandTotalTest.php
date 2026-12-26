@@ -338,6 +338,7 @@ final class PublicBookingGrandTotalTest extends TestCase
         $availabilityService = $this->createStub(PublicAvailabilityService::class);
         $availabilityService->method('getAvailability')->willReturn($availability);
         $availabilityService->method('getAvailabilityForRoom')->willReturn($availability);
+        $availabilityService->method('isRoomFreeForGuests')->willReturn(true);
 
         return new PublicBookingService(
             $em,

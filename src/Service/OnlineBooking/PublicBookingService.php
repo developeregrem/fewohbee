@@ -24,6 +24,7 @@ use App\Service\Localization\ContentTranslator;
 use App\Service\Localization\GuestSalutations;
 use App\Service\Pricing\PricePromiseService;
 use App\Service\TouristTaxService;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Translation\LocaleSwitcher;
@@ -209,16 +210,14 @@ class PublicBookingService
             throw new PublicBookingException('online_booking.error.reservation_origin_missing');
         }
 
-        $customer = $this->findOrCreateBookerCustomer(
-            $booker
-        );
+        // Only checked here: the guest is stored with the reservations, once nothing can refuse them.
+        $this->assertBookerComplete($booker);
         $publicComment = self::sanitize($booker['comment'] ?? '', 2000);
 
         $bookingGroupUuid = Uuid::v4();
         foreach ($reservations as $reservation) {
             $reservation->setReservationOrigin($origin);
             $reservation->setReservationStatus($status);
-            $reservation->setBooker($customer);
             $reservation->setUuid(Uuid::v4());
             $reservation->setBookingGroupUuid($bookingGroupUuid);
             if ('' !== $publicComment) {
@@ -245,10 +244,7 @@ class PublicBookingService
             throw new PublicBookingException('online_booking.error.price_changed');
         }
 
-        foreach ($reservations as $reservation) {
-            $this->em->persist($reservation);
-        }
-        $this->em->flush();
+        $customer = $this->saveIfRoomsAreStillFree($reservations, $booker, $dateFrom, $dateTo);
 
         // Workflows answer in the installation language (notification to the host, logs); a guest
         // mail switches to the guest's language itself. The page goes on in the guest's language.
@@ -274,6 +270,58 @@ class PublicBookingService
             'grandTotal' => $grandTotal,
             'grandTotalFormatted' => $this->money($grandTotal),
         ];
+    }
+
+    /**
+     * Saves the reservations and their booker, unless one of the rooms was taken since the
+     * availability check that assigned them; a refused booking leaves no guest data behind.
+     * The rooms stay locked from the second check to the commit, so of two guests booking the
+     * same room at the same moment only one gets it. ReservationBookingService::create() takes
+     * the same lock.
+     *
+     * @param Reservation[]         $reservations
+     * @param array<string, string> $booker       complete, see assertBookerComplete()
+     *
+     * @throws PublicBookingException when a room is no longer free
+     */
+    private function saveIfRoomsAreStillFree(array $reservations, array $booker, \DateTimeImmutable $dateFrom, \DateTimeImmutable $dateTo): Customer
+    {
+        $rooms = [];
+        foreach ($reservations as $reservation) {
+            $rooms[(int) $reservation->getAppartment()->getId()] = $reservation->getAppartment();
+        }
+        // The same order for everyone, or two bookings of several rooms could wait for each other.
+        ksort($rooms);
+
+        $connection = $this->em->getConnection();
+        $connection->beginTransaction();
+        try {
+            // All locks come first: the transaction sees the database as of its first ordinary
+            // query, which must not be older than the booking it may have waited for.
+            foreach ($rooms as $room) {
+                $this->em->lock($room, LockMode::PESSIMISTIC_WRITE);
+            }
+            foreach ($reservations as $reservation) {
+                if (!$this->availabilityService->isRoomFreeForGuests($reservation->getAppartment(), $dateFrom, $dateTo, $reservation->getPersons())) {
+                    throw new PublicBookingException('online_booking.error.room_type_no_longer_available');
+                }
+            }
+            $customer = $this->findOrCreateBookerCustomer($booker);
+            foreach ($reservations as $reservation) {
+                $reservation->setBooker($customer);
+                $this->em->persist($reservation);
+            }
+            $this->em->flush();
+            $connection->commit();
+
+            return $customer;
+        } catch (\Throwable $e) {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+
+            throw $e;
+        }
     }
 
     /** Check whether the current online booking config is enabled and structurally valid for runtime use. */
@@ -884,24 +932,23 @@ class PublicBookingService
     }
 
     /**
-     * Reuse a customer by email when possible or create a public-booking customer with contact details.
-     *
      * @param array<string, string> $booker
+     *
+     * @throws PublicBookingException when required details are missing or the e-mail address is invalid
      */
-    private function findOrCreateBookerCustomer(array $booker): Customer
+    private function assertBookerComplete(array $booker): void
     {
-        $salutation = self::sanitize($booker['salutation'] ?? '', 100);
-        // Stored in the installation's wording, whichever language the guest booked in.
-        $salutation = $this->salutations?->normalize($salutation) ?? $salutation;
-        $firstname = self::sanitize($booker['firstname'] ?? '', 100);
-        $lastname = self::sanitize($booker['lastname'] ?? '', 100);
         $email = self::sanitize($booker['email'] ?? '', 180);
-        $normalizedEmail = mb_strtolower($email);
-        if ('' === $salutation || '' === $firstname || '' === $lastname || '' === $normalizedEmail) {
+        if (
+            '' === self::sanitize($booker['salutation'] ?? '', 100)
+            || '' === self::sanitize($booker['firstname'] ?? '', 100)
+            || '' === self::sanitize($booker['lastname'] ?? '', 100)
+            || '' === $email
+        ) {
             throw new PublicBookingException('online_booking.error.booker_required');
         }
 
-        if (!filter_var($normalizedEmail, \FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var(mb_strtolower($email), \FILTER_VALIDATE_EMAIL)) {
             throw new PublicBookingException('online_booking.error.invalid_email');
         }
 
@@ -913,6 +960,21 @@ class PublicBookingService
         ) {
             throw new PublicBookingException('online_booking.error.booker_required');
         }
+    }
+
+    /**
+     * Reuse a customer by email when possible or create a public-booking customer with contact details.
+     *
+     * @param array<string, string> $booker complete, see assertBookerComplete()
+     */
+    private function findOrCreateBookerCustomer(array $booker): Customer
+    {
+        $salutation = self::sanitize($booker['salutation'] ?? '', 100);
+        // Stored in the installation's wording, whichever language the guest booked in.
+        $salutation = $this->salutations?->normalize($salutation) ?? $salutation;
+        $firstname = self::sanitize($booker['firstname'] ?? '', 100);
+        $lastname = self::sanitize($booker['lastname'] ?? '', 100);
+        $normalizedEmail = mb_strtolower(self::sanitize($booker['email'] ?? '', 180));
 
         /** @var CustomerRepository $customerRepository */
         $customerRepository = $this->em->getRepository(Customer::class);

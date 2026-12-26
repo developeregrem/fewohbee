@@ -231,8 +231,7 @@ class PublicAvailabilityService
         }
 
         // The guest may submit a stale range, so re-check rather than trust the calendar.
-        if (!$this->availabilityService->isRoomAvailable($room, $dateFrom, $dateTo)
-            || $this->availabilityService->violatesBufferNights($room, $dateFrom, $dateTo)) {
+        if (!$this->isRoomFreeForGuests($room, $dateFrom, $dateTo)) {
             return [];
         }
 
@@ -285,6 +284,13 @@ class PublicAvailabilityService
             'primaryImage' => $category instanceof RoomCategory ? $this->buildPrimaryImageData($category) : null,
             'images' => $category instanceof RoomCategory ? $this->buildImageData($category) : [],
         ]];
+    }
+
+    /** Whether guests can have this room for the stay: it is free and its buffer nights are kept. */
+    public function isRoomFreeForGuests(Appartment $room, \DateTimeImmutable $dateFrom, \DateTimeImmutable $dateTo, int $persons = 0): bool
+    {
+        return $this->availabilityService->isRoomAvailable($room, $dateFrom, $dateTo, $persons)
+            && !$this->availabilityService->violatesBufferNights($room, $dateFrom, $dateTo);
     }
 
     /**
