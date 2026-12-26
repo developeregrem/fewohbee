@@ -611,6 +611,39 @@ final class BankImportControllerTest extends WebTestCase
         self::assertSame([$entryId], $line['dismissedEntryIds']);
     }
 
+    public function testAPaymentBookedWhileThePreviewWasOpenIsNotBookedAgain(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createCashJournalUser());
+        $bankAccount = $this->createBankAccount('DE00DKBTESTKONTO0001');
+        $expense = $this->createExpenseAccount('Von Hand gebucht Aufwand');
+        $draftId = $this->uploadDkbStatement($client, $bankAccount, $this->createCsvProfile('dkb'));
+
+        // The line is filled in and ready, then the payment is booked elsewhere.
+        $token = (string) $client->request('GET', '/journal/bank-import/'.$draftId)->filter('[data-bank-import-preview-csrf-value]')->attr('data-bank-import-preview-csrf-value');
+        $client->request('POST', sprintf('/journal/bank-import/%s/line/0', $draftId), ['_token' => $token, 'field' => 'debitAccountId', 'value' => $expense->getId()]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(ImportState::LINE_STATUS_READY, $this->loadDraft($draftId)->lines[0]['status']);
+        $entryId = $this->bookByHand($expense, $bankAccount, '41.98', '2026-03-18');
+
+        $commitUrl = sprintf('/journal/bank-import/%s/commit', $draftId);
+        $client->request('POST', $commitUrl, ['_token' => $token]);
+        self::assertResponseRedirects('/journal/bank-import/'.$draftId);
+        $preview = $client->followRedirect();
+        self::assertSelectorTextContains('.alert-warning', 'Schon gebucht?');
+        self::assertCount(0, $preview->filter('meta[name="turbo-refresh-scroll"]'), 'the page scrolls up to the warning');
+
+        $line = $this->loadDraft($draftId)->lines[0];
+        self::assertSame([$entryId], $line['matchedEntryIds']);
+        self::assertSame(ImportState::LINE_STATUS_PENDING, $line['status']);
+
+        // Once answered, the import goes through and the payment stays in the journal once.
+        $client->submit($preview->filter('form[action$="/line/0/booked-payment/link"]')->form());
+        $client->request('POST', $commitUrl, ['_token' => $token]);
+        self::assertResponseRedirects('/journal');
+        self::assertSame(1, (int) $this->getEntityManager()->getConnection()->fetchOne('SELECT COUNT(*) FROM booking_entries WHERE amount = 41.98 AND credit_account_id = ?', [$bankAccount->getId()]));
+    }
+
     /**
      * @return iterable<string, array{profileType: string, fixtureName: string, expected: array<string, mixed>}>
      */
@@ -696,16 +729,20 @@ final class BankImportControllerTest extends WebTestCase
 
     private function bookByHand(AccountingAccount $debit, AccountingAccount $credit, string $amount, string $date): int
     {
+        // The kernel restarts between requests: take the entity manager the journal service uses now,
+        // not the one this test started with, and the accounts from it.
+        $em = static::getContainer()->get(ManagerRegistry::class)->getManager();
         $entry = static::getContainer()->get(BookingJournalService::class)->createEntryFromStatement(
             new \DateTimeImmutable($date),
             $amount,
-            $debit,
-            $credit,
+            $em->getReference(AccountingAccount::class, $debit->getId()),
+            $em->getReference(AccountingAccount::class, $credit->getId()),
             'Von Hand gebucht',
         );
-        $this->getEntityManager()->flush();
+        $em->flush();
+        self::assertNotNull($entry->getId());
 
-        return (int) $entry->getId();
+        return $entry->getId();
     }
 
     private function uploadDkbStatement(KernelBrowser $client, AccountingAccount $bankAccount, BankCsvProfile $profile): string

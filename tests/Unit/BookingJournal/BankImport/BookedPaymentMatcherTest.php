@@ -92,6 +92,59 @@ final class BookedPaymentMatcherTest extends TestCase
         self::assertSame([[1, 2], [3, 4], [5, 6], []], array_column($state->lines, 'matchedEntryIds'));
     }
 
+    public function testOneDocumentNumberOnOneDayCanBeTwoPayments(): void
+    {
+        $number = ['invoiceNumber' => '2026-001'];
+        $rows = [
+            $this->outgoing(1, '41.98', '2026-12-05', $number),
+            $this->outgoing(2, '5.39', '2026-12-05', $number),
+        ];
+
+        // Two suppliers that happen to use the same number ...
+        $state = $this->state([['amount' => '-41.98'], ['amount' => '-5.39']]);
+        $this->annotate($state, $rows);
+        self::assertSame([[1], [2]], array_column($state->lines, 'matchedEntryIds'));
+
+        // ... of which one was imported already, ...
+        $state = $this->state([['amount' => '-41.98'], ['amount' => '-5.39']]);
+        $this->annotate($state, [['imported' => true] + $rows[0], $rows[1]]);
+        self::assertSame([[], [2]], array_column($state->lines, 'matchedEntryIds'));
+
+        // ... or one receipt with two VAT rates. An entry is never offered twice: the line that names
+        // the number gets both, and nothing is left for the other one.
+        $state = $this->state([['amount' => '-5.39'], ['amount' => '-47.37', 'purpose' => 'Rechnung 2026-001']]);
+        $this->annotate($state, $rows);
+        self::assertSame([[], [1, 2]], array_column($state->lines, 'matchedEntryIds'));
+
+        // The same holds once the user has confirmed it.
+        BookedPaymentMatcher::link($state->lines[1]);
+        $this->annotate($state, $rows);
+        self::assertSame([[], [1, 2]], array_column($state->lines, 'linkedEntryIds'));
+        self::assertSame([[], []], array_column($state->lines, 'matchedEntryIds'));
+    }
+
+    public function testTheRecheckBeforeTheCommitReportsOnlyLinesAboutToBeBooked(): void
+    {
+        $filled = ['amount' => '-59.90', 'userDebitAccountId' => self::EXPENSE_ID, 'userCreditAccountId' => self::BANK_ID, 'status' => ImportState::LINE_STATUS_READY];
+        $rows = [$this->outgoing(1, '59.90', '2026-12-05')];
+
+        $state = $this->state([$filled]);
+        self::assertFalse($this->recheck($state, []), 'nothing was booked meanwhile');
+        self::assertTrue($this->recheck($state, $rows), 'the payment was booked meanwhile');
+        self::assertSame([1], $state->lines[0]['matchedEntryIds']);
+
+        // The question is on the page now: the line is not booked, so the other lines may be.
+        self::assertFalse($this->recheck($state, $rows));
+
+        BookedPaymentMatcher::link($state->lines[0]);
+        self::assertFalse($this->recheck($state, $rows));
+        self::assertTrue($this->recheck($state, []), 'the linked entry was deleted: the line would be booked after all');
+
+        // A line that is not going to be booked does not hold up the others.
+        $state = $this->state([['amount' => '-59.90', 'status' => ImportState::LINE_STATUS_PENDING]]);
+        self::assertFalse($this->recheck($state, $rows));
+    }
+
     public function testNothingOfAPaymentIsOfferedWhenOneOfItsEntriesCameFromAnImport(): void
     {
         // The fingerprint of an import points to the first entry of a split only.
@@ -264,6 +317,18 @@ final class BookedPaymentMatcherTest extends TestCase
         $repo->method('findBookedInvoiceIds')->willReturn($bookedInvoiceIds);
 
         new BookedPaymentMatcher($repo)->annotate($state, $this->bankAccount());
+    }
+
+    /**
+     * @param list<PaymentRow> $rows
+     */
+    private function recheck(ImportState $state, array $rows): bool
+    {
+        $repo = $this->createStub(BookingEntryRepository::class);
+        $repo->method('findBankPaymentRows')->willReturn($rows);
+        $repo->method('findBookedInvoiceIds')->willReturn([]);
+
+        return new BookedPaymentMatcher($repo)->recheckBeforeCommit($state, $this->bankAccount());
     }
 
     private function bankAccount(): AccountingAccount

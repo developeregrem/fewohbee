@@ -187,6 +187,7 @@ accounting:
       flash:
         done: 'Übernommen: %committed% gebucht, %redated% Datum aktualisiert, %ignored% ignoriert, %duplicates% Duplikate.'
         failed: 'Fehler beim Buchen: %message%'
+        journal_changed: 'Es wurde noch nichts gebucht: Seit du die Vorschau geöffnet hast, hat sich das Journal geändert. Bitte sieh dir die Zeilen noch einmal an, neue Treffer findest du unter „Schon gebucht?“.'
         linked: '{1}Eine Zahlung stand schon im Journal und wurde nicht noch einmal gebucht.|]1,Inf[%count% Zahlungen standen schon im Journal und wurden nicht noch einmal gebucht.'
         link_conflicts: '{1}Eine Zeile wurde übersprungen, weil die zugeordnete Buchung inzwischen geändert oder gelöscht wurde. Sie wird beim nächsten Import wieder angeboten.|]1,Inf[%count% Zeilen wurden übersprungen, weil die zugeordneten Buchungen inzwischen geändert oder gelöscht wurden. Sie werden beim nächsten Import wieder angeboten.'
         proposal_conflicts: '{1}Eine Zeile wurde übersprungen, weil der zugeordnete Belegvorschlag inzwischen gebucht oder verworfen wurde. Sie wird beim nächsten Import wieder angeboten.|]1,Inf[%count% Zeilen wurden übersprungen, weil der zugeordnete Belegvorschlag inzwischen gebucht oder verworfen wurde. Sie werden beim nächsten Import wieder angeboten.'

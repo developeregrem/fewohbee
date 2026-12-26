@@ -20,8 +20,9 @@ use App\Repository\BookingEntryRepository;
  * entry itself stays as it is), or say that it is a different payment. Until then the line stays
  * pending ({@see ImportState::deriveLineStatus()}), even when a rule has filled it.
  *
- * What counts is the payment, not the single entry: entries split from one payment, booked from one
- * invoice (one per VAT rate) or carrying one document number on the same day are compared by their sum.
+ * What counts is the payment, not the single entry: entries split from one payment or booked from one
+ * invoice (one per VAT rate) are compared by their sum. Entries that only share a document number and
+ * the day are compared both ways, see {@see loadPayments()}.
  *
  * Line fields: matchedEntryIds (open question), linkedEntryIds (confirmed), dismissedEntryIds
  * (different payment); each holds all entries of the payment.
@@ -72,11 +73,12 @@ final class BookedPaymentMatcher
         $payments = $this->loadPayments($state, $bankAccount);
         $bookedInvoiceIds = $this->bookedInvoiceIds($state);
 
+        // The entries that belong to a line already. By entry, as one can be part of two payments.
         // Payments the commit re-dates because their invoice was recognised belong to that line.
         $taken = [];
-        foreach ($payments as $key => $payment) {
+        foreach ($payments as $payment) {
             if (null !== $payment['invoiceId'] && \in_array($payment['invoiceId'], $bookedInvoiceIds, true)) {
-                $taken[$key] = true;
+                $taken += array_fill_keys($payment['ids'], true);
             }
         }
 
@@ -87,7 +89,7 @@ final class BookedPaymentMatcher
             }
             $key = array_find_key($payments, static fn (array $payment): bool => $payment['ids'] === $linked && $payment['cents'] === self::cents($line['amount'] ?? '0'));
             if (null !== $key) {
-                $taken[$key] = true;
+                $taken += array_fill_keys($linked, true);
             } else {
                 // Deleted, changed or linked elsewhere since: the confirmation no longer holds.
                 self::unlink($line);
@@ -101,7 +103,7 @@ final class BookedPaymentMatcher
                 continue;
             }
             foreach ($payments as $key => $payment) {
-                if (isset($taken[$key]) || null === $score = self::score($line, $payment)) {
+                if (self::isTaken($payment, $taken) || null === $score = self::score($line, $payment)) {
                     continue;
                 }
                 $pairs[] = ['idx' => $idx, 'key' => $key, 'score' => $score, 'days' => self::dayDiff($line, $payment)];
@@ -112,9 +114,10 @@ final class BookedPaymentMatcher
 
         $matches = [];
         foreach ($pairs as $pair) {
-            if (!isset($matches[$pair['idx']]) && !isset($taken[$pair['key']])) {
-                $matches[$pair['idx']] = $payments[$pair['key']]['ids'];
-                $taken[$pair['key']] = true;
+            $payment = $payments[$pair['key']];
+            if (!isset($matches[$pair['idx']]) && !self::isTaken($payment, $taken)) {
+                $matches[$pair['idx']] = $payment['ids'];
+                $taken += array_fill_keys($payment['ids'], true);
             }
         }
 
@@ -126,6 +129,21 @@ final class BookedPaymentMatcher
             }
         }
         unset($line);
+    }
+
+    /**
+     * Looks once more right before the commit, for payments booked while the preview was open: by an
+     * automation, by a colleague or in another tab. Returns whether that concerns a line about to be
+     * booked, because it got a question or lost its link. The user then has to look at it first.
+     */
+    public function recheckBeforeCommit(ImportState $state, AccountingAccount $bankAccount): bool
+    {
+        $before = $state->lines;
+        $this->annotate($state, $bankAccount);
+
+        return array_any($state->lines, static fn (array $line, int|string $idx): bool => ImportState::LINE_STATUS_READY === ($before[$idx]['status'] ?? null)
+            && (($line['matchedEntryIds'] ?? []) !== ($before[$idx]['matchedEntryIds'] ?? [])
+                || ($line['linkedEntryIds'] ?? []) !== ($before[$idx]['linkedEntryIds'] ?? [])));
     }
 
     /**
@@ -188,6 +206,11 @@ final class BookedPaymentMatcher
     /**
      * The payments around the lines' dates that no statement line of this account belongs to yet.
      *
+     * Entries that share only a document number and the day are usually one receipt booked by hand,
+     * one entry per VAT rate. But numbers like 2026-001 are not unique: they can be two payments to
+     * different suppliers. Nothing in the entries tells the two apart, so their sum is offered as well
+     * as each of them, and the amount of the statement line decides.
+     *
      * @return array<string, Payment>
      */
     private function loadPayments(ImportState $state, AccountingAccount $bankAccount): array
@@ -210,7 +233,11 @@ final class BookedPaymentMatcher
 
         $groups = [];
         foreach ($rows as $row) {
-            $groups[self::paymentKey($row)][] = $row;
+            $key = self::paymentKey($row);
+            $groups[$key][] = $row;
+            if (str_starts_with($key, 'number|')) {
+                $groups['entry|'.$row['id']] = [$row];
+            }
         }
 
         $payments = [];
@@ -232,6 +259,17 @@ final class BookedPaymentMatcher
         }
 
         return $payments;
+    }
+
+    /**
+     * Whether one of the payment's entries belongs to a line already.
+     *
+     * @param Payment          $payment
+     * @param array<int, true> $taken   by entry id
+     */
+    private static function isTaken(array $payment, array $taken): bool
+    {
+        return array_any($payment['ids'], static fn (int $id): bool => isset($taken[$id]));
     }
 
     /**

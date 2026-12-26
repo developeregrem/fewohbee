@@ -187,6 +187,7 @@ accounting:
       flash:
         done: 'Done: %committed% booked, %redated% re-dated, %ignored% ignored, %duplicates% duplicates.'
         failed: 'Booking failed: %message%'
+        journal_changed: 'Nothing has been booked yet: the journal has changed since you opened the preview. Please look at the lines again, new matches are listed under “Already booked?”.'
         linked: '{1}One payment was in the journal already and was not booked again.|]1,Inf[%count% payments were in the journal already and were not booked again.'
         link_conflicts: '{1}One line was skipped because its linked entry had been changed or deleted in the meantime. It will be offered again on the next import.|]1,Inf[%count% lines were skipped because their linked entries had been changed or deleted in the meantime. They will be offered again on the next import.'
         proposal_conflicts: '{1}One line was skipped because its matched receipt proposal had been booked or discarded in the meantime. It will be offered again on the next import.|]1,Inf[%count% lines were skipped because their matched receipt proposals had been booked or discarded in the meantime. They will be offered again on the next import.'

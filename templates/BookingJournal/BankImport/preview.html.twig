@@ -7,8 +7,11 @@
 
 {% block javascripts %}
     {{ parent() }}
-    {# Deciding about a line reloads the page: stay where the user is in the list #}
-    <meta name="turbo-refresh-scroll" content="preserve">
+    {# Deciding about a line reloads the page: stay where the user is in the list, unless there is a
+       warning to read at the top #}
+    {% if app.session.flashBag.peek('warning') is empty and app.session.flashBag.peek('danger') is empty %}
+        <meta name="turbo-refresh-scroll" content="preserve">
+    {% endif %}
 {% endblock %}
 
 {% block flashMessage %}

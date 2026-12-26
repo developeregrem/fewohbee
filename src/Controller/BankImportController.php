@@ -708,6 +708,7 @@ class BankImportController extends AbstractController
         BankImportDraftStore $drafts,
         AccountingAccountRepository $accountRepo,
         BankStatementCommitter $committer,
+        BookedPaymentMatcher $bookedPaymentMatcher,
     ): Response {
         if (!$this->isCsrfTokenValid('bank_import_line_'.$sessionImportId, (string) $request->request->get('_token'))) {
             $this->addFlash('danger', 'flash.invalidtoken');
@@ -728,6 +729,17 @@ class BankImportController extends AbstractController
             $this->addFlash('danger', 'accounting.bank_import.draft.account_missing');
 
             return $this->redirectToRoute('bank_import.index');
+        }
+
+        // The page may be older than the journal. Nothing is booked until the user has seen what changed.
+        $changed = false;
+        $state = $drafts->update($sessionImportId, static function (ImportState $state) use ($bookedPaymentMatcher, $bankAccount, &$changed): void {
+            $changed = $bookedPaymentMatcher->recheckBeforeCommit($state, $bankAccount);
+        }) ?? $state;
+        if ($changed) {
+            $this->addFlash('warning', 'accounting.bank_import.commit.flash.journal_changed');
+
+            return $this->redirectToRoute('bank_import.preview', ['sessionImportId' => $sessionImportId]);
         }
 
         $user = $this->getUser();
