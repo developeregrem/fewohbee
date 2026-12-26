@@ -143,6 +143,14 @@ final class BookedPaymentMatcherTest extends TestCase
         // A line that is not going to be booked does not hold up the others.
         $state = $this->state([['amount' => '-59.90', 'status' => ImportState::LINE_STATUS_PENDING]]);
         self::assertFalse($this->recheck($state, $rows));
+
+        // A question that is gone lets a filled line be booked, which the user has not seen yet.
+        $state = $this->state([$filled]);
+        $this->annotate($state, $rows);
+        self::assertSame(ImportState::LINE_STATUS_PENDING, $state->lines[0]['status']);
+        self::assertTrue($this->recheck($state, []), 'the entry in question was deleted');
+        self::assertSame(ImportState::LINE_STATUS_READY, $state->lines[0]['status']);
+        self::assertFalse($this->recheck($state, []));
     }
 
     public function testNothingOfAPaymentIsOfferedWhenOneOfItsEntriesCameFromAnImport(): void
@@ -282,28 +290,30 @@ final class BookedPaymentMatcherTest extends TestCase
         self::assertSame(ImportState::LINE_STATUS_PENDING, $state->lines[0]['status']);
     }
 
-    public function testFindLinkedEntryRefusesAnEntryThatIsGoneChangedOrImportedMeanwhile(): void
+    public function testFindLinkedEntriesRefusesAnEntryThatIsGoneChangedOrImportedMeanwhile(): void
     {
         $entry = new BookingEntry();
         $line = ['amount' => '-59.90', 'linkedEntryIds' => [1]];
 
-        self::assertSame($entry, $this->findLinkedEntry($line, [$this->outgoing(1, '59.90', '2026-12-05')], $entry));
-        self::assertNull($this->findLinkedEntry($line, [], $entry));
-        self::assertNull($this->findLinkedEntry($line, [$this->outgoing(1, '58.90', '2026-12-05')], $entry));
-        self::assertNull($this->findLinkedEntry($line, [$this->outgoing(1, '59.90', '2026-12-05', ['imported' => true])], $entry));
+        self::assertSame([$entry], $this->findLinkedEntries($line, [$this->outgoing(1, '59.90', '2026-12-05')], $entry));
+        self::assertSame([], $this->findLinkedEntries($line, [], $entry));
+        self::assertSame([], $this->findLinkedEntries($line, [$this->outgoing(1, '58.90', '2026-12-05')], $entry));
+        self::assertSame([], $this->findLinkedEntries($line, [$this->outgoing(1, '59.90', '2026-12-05', ['imported' => true])], $entry));
     }
 
     /**
      * @param array<string, mixed> $line
      * @param list<PaymentRow>     $rows
+     *
+     * @return list<BookingEntry>
      */
-    private function findLinkedEntry(array $line, array $rows, BookingEntry $entry): ?BookingEntry
+    private function findLinkedEntries(array $line, array $rows, BookingEntry $entry): array
     {
         $repo = $this->createStub(BookingEntryRepository::class);
         $repo->method('findBankPaymentRowsByIds')->willReturn($rows);
-        $repo->method('find')->willReturn($entry);
+        $repo->method('findBy')->willReturn([$entry]);
 
-        return new BookedPaymentMatcher($repo)->findLinkedEntry($line, $this->bankAccount());
+        return new BookedPaymentMatcher($repo)->findLinkedEntries($line, $this->bankAccount());
     }
 
     /**

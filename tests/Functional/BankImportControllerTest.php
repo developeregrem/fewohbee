@@ -644,6 +644,35 @@ final class BankImportControllerTest extends WebTestCase
         self::assertSame(1, (int) $this->getEntityManager()->getConnection()->fetchOne('SELECT COUNT(*) FROM booking_entries WHERE amount = 41.98 AND credit_account_id = ?', [$bankAccount->getId()]));
     }
 
+    public function testAConfirmedSumClaimsAllItsEntries(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createCashJournalUser());
+        $bankAccount = $this->createBankAccount('DE00DKBTESTKONTO0001');
+        $expense = $this->createExpenseAccount('Von Hand gebucht Aufwand');
+        $profile = $this->createCsvProfile('dkb');
+
+        // One receipt booked by hand per VAT rate. Together it is the statement's first line, the
+        // second part alone would fit its third one (-5.39).
+        $entryIds = [
+            $this->bookByHand($expense, $bankAccount, '36.59', '2026-03-31', 'BON-0815'),
+            $this->bookByHand($expense, $bankAccount, '5.39', '2026-03-31', 'BON-0815'),
+        ];
+        $draftId = $this->uploadDkbStatement($client, $bankAccount, $profile);
+        $preview = $client->request('GET', '/journal/bank-import/'.$draftId);
+        self::assertSame($entryIds, $this->loadDraft($draftId)->lines[0]['matchedEntryIds']);
+
+        $client->submit($preview->filter('form[action$="/line/0/booked-payment/link"]')->form());
+        $token = (string) $client->followRedirect()->filter('[data-bank-import-preview-csrf-value]')->attr('data-bank-import-preview-csrf-value');
+        $client->request('POST', sprintf('/journal/bank-import/%s/commit', $draftId), ['_token' => $token]);
+        self::assertResponseRedirects('/journal');
+
+        $again = $this->loadDraft($this->uploadDkbStatement($client, $bankAccount, $profile));
+        self::assertSame(ImportState::LINE_STATUS_DUPLICATE, $again->lines[0]['status']);
+        self::assertSame('-5.39', $again->lines[2]['amount']);
+        self::assertSame([], $again->lines[2]['matchedEntryIds'], 'the second part belongs to the first line');
+    }
+
     /**
      * @return iterable<string, array{profileType: string, fixtureName: string, expected: array<string, mixed>}>
      */
@@ -727,7 +756,7 @@ final class BankImportControllerTest extends WebTestCase
         return $account;
     }
 
-    private function bookByHand(AccountingAccount $debit, AccountingAccount $credit, string $amount, string $date): int
+    private function bookByHand(AccountingAccount $debit, AccountingAccount $credit, string $amount, string $date, ?string $number = null): int
     {
         // The kernel restarts between requests: take the entity manager the journal service uses now,
         // not the one this test started with, and the accounts from it.
@@ -738,6 +767,7 @@ final class BankImportControllerTest extends WebTestCase
             $em->getReference(AccountingAccount::class, $debit->getId()),
             $em->getReference(AccountingAccount::class, $credit->getId()),
             'Von Hand gebucht',
+            $number,
         );
         $em->flush();
         self::assertNotNull($entry->getId());

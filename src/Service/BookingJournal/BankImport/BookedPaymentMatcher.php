@@ -16,9 +16,10 @@ use App\Repository\BookingEntryRepository;
  * \App\Entity\BankImportFingerprint} for this bank account, so the duplicate check cannot know it and
  * booking the line would put the payment into the journal twice.
  *
- * The user decides: link the line to the entry (the commit then only records the fingerprint, the
- * entry itself stays as it is), or say that it is a different payment. Until then the line stays
- * pending ({@see ImportState::deriveLineStatus()}), even when a rule has filled it.
+ * The user decides: link the line to the entry (the commit then only records that they belong
+ * together; amount, date and accounts of the entry stay as they are), or say that it is a different
+ * payment. Until then the line stays pending ({@see ImportState::deriveLineStatus()}), even when a
+ * rule has filled it.
  *
  * What counts is the payment, not the single entry: entries split from one payment or booked from one
  * invoice (one per VAT rate) are compared by their sum. Entries that only share a document number and
@@ -132,16 +133,17 @@ final class BookedPaymentMatcher
     }
 
     /**
-     * Looks once more right before the commit, for payments booked while the preview was open: by an
-     * automation, by a colleague or in another tab. Returns whether that concerns a line about to be
-     * booked, because it got a question or lost its link. The user then has to look at it first.
+     * Looks once more right before the commit, for what changed in the journal while the preview was
+     * open: through an automation, a colleague or another tab. Returns whether that concerns a line
+     * that was or now is about to be booked: it got a question, lost its link, or its question is gone
+     * and nothing holds it back any more. The user then has to look at it first.
      */
     public function recheckBeforeCommit(ImportState $state, AccountingAccount $bankAccount): bool
     {
         $before = $state->lines;
         $this->annotate($state, $bankAccount);
 
-        return array_any($state->lines, static fn (array $line, int|string $idx): bool => ImportState::LINE_STATUS_READY === ($before[$idx]['status'] ?? null)
+        return array_any($state->lines, static fn (array $line, int|string $idx): bool => \in_array(ImportState::LINE_STATUS_READY, [$before[$idx]['status'] ?? null, $line['status'] ?? null], true)
             && (($line['matchedEntryIds'] ?? []) !== ($before[$idx]['matchedEntryIds'] ?? [])
                 || ($line['linkedEntryIds'] ?? []) !== ($before[$idx]['linkedEntryIds'] ?? [])));
     }
@@ -183,13 +185,15 @@ final class BookedPaymentMatcher
     }
 
     /**
-     * The entry the fingerprint of a linked line points to, or null when the link no longer holds:
-     * since the preview an entry was deleted, its amount or bank account changed, or it was linked to
-     * another statement line.
+     * The entries a linked line belongs to, or none when the link no longer holds: since the preview
+     * an entry was deleted, its amount or bank account changed, or it was linked to another statement
+     * line.
      *
      * @param array<string, mixed> $line
+     *
+     * @return list<BookingEntry>
      */
-    public function findLinkedEntry(array $line, AccountingAccount $bankAccount): ?BookingEntry
+    public function findLinkedEntries(array $line, AccountingAccount $bankAccount): array
     {
         $ids = $line['linkedEntryIds'] ?? [];
         $rows = $this->entryRepo->findBankPaymentRowsByIds($bankAccount, $ids);
@@ -197,10 +201,10 @@ final class BookedPaymentMatcher
             || array_any($rows, static fn (array $row): bool => $row['imported'])
             || self::sum($rows, $bankAccount) !== self::cents($line['amount'] ?? '0')
         ) {
-            return null;
+            return [];
         }
 
-        return $this->entryRepo->find($ids[0]);
+        return $this->entryRepo->findBy(['id' => $ids], ['id' => 'ASC']);
     }
 
     /**
@@ -209,7 +213,8 @@ final class BookedPaymentMatcher
      * Entries that share only a document number and the day are usually one receipt booked by hand,
      * one entry per VAT rate. But numbers like 2026-001 are not unique: they can be two payments to
      * different suppliers. Nothing in the entries tells the two apart, so their sum is offered as well
-     * as each of them, and the amount of the statement line decides.
+     * as each of them, and the amount of the statement line decides. A sum the user confirmed becomes a
+     * split group at the commit ({@see BankStatementCommitter}), which settles it for later imports.
      *
      * @return array<string, Payment>
      */

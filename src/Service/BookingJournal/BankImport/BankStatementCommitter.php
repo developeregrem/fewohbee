@@ -28,8 +28,8 @@ use Symfony\Component\Uid\Uuid;
  *      splitGroupUuid; or one entry if the line is not split),
  *  (b) re-dates existing entries that were already posted by a workflow when
  *      the matching invoice's status changed, or
- *  (c) leaves the journal alone because the user linked the line to the entries
- *      that booked its payment already ({@see BookedPaymentMatcher}).
+ *  (c) books nothing because the user linked the line to the entries that booked
+ *      its payment already ({@see BookedPaymentMatcher}).
  *
  * Every committed line — including ignored ones — is recorded as a
  * {@see BankImportFingerprint}. A fingerprint linked to a booking entry marks
@@ -131,12 +131,12 @@ final class BankStatementCommitter
                     continue;
                 }
 
-                // The entry the user linked the line to has to be there still, unchanged and without
+                // The entries the user linked the line to have to be there still, unchanged and without
                 // another statement line. Otherwise the line is left for the next import, like above.
-                $linkedEntry = null;
+                $linkedEntries = [];
                 if ([] !== ($line['linkedEntryIds'] ?? []) && true !== ($line['isIgnored'] ?? false)) {
-                    $linkedEntry = $this->bookedPayments->findLinkedEntry($line, $bankAccount);
-                    if (null === $linkedEntry) {
+                    $linkedEntries = $this->bookedPayments->findLinkedEntries($line, $bankAccount);
+                    if ([] === $linkedEntries) {
                         ++$linkConflicts;
                         continue;
                     }
@@ -157,10 +157,11 @@ final class BankStatementCommitter
                     continue;
                 }
 
-                // The payment is booked already: only remember which entry it is. The entry keeps its
-                // date, so it may sit in a closed month.
-                if (null !== $linkedEntry) {
-                    $fingerprint->setBookingEntry($linkedEntry);
+                // The payment is booked already: only remember which entries it is. They keep their date,
+                // so they may sit in a closed month.
+                if ([] !== $linkedEntries) {
+                    $this->groupAsOnePayment($linkedEntries);
+                    $fingerprint->setBookingEntry($linkedEntries[0]);
                     $this->em->persist($fingerprint);
                     ++$linked;
                     continue;
@@ -322,6 +323,26 @@ final class BankStatementCommitter
         }
 
         return $created;
+    }
+
+    /**
+     * The fingerprint points to the first entry only. Entries booked from one invoice or split from one
+     * payment are recognised as belonging together anyway; those that merely share a document number
+     * become a split group now that the user has confirmed it. Otherwise the next import would offer
+     * the other entries to another line.
+     *
+     * @param list<BookingEntry> $entries
+     */
+    private function groupAsOnePayment(array $entries): void
+    {
+        if (\count($entries) < 2 || array_any($entries, static fn (BookingEntry $entry): bool => null !== $entry->getSplitGroupUuid() || null !== $entry->getInvoiceId())) {
+            return;
+        }
+
+        $groupUuid = Uuid::v4()->toRfc4122();
+        foreach ($entries as $entry) {
+            $entry->setSplitGroupUuid($groupUuid);
+        }
     }
 
     /**
