@@ -17,7 +17,7 @@ import { enableDeletePopover, iniStartOrEndDate, setModalTitle } from '../js/uti
  * keeps them in the session then, and its details are the preview again. Its times, status, origin
  * and remark go there before every request, which may load it anew (saveDetails).
  *
- * Changes the plan shows (period, room, booker) are told by the event reservation-dialog:changed
+ * Changes the plan shows (period, room, booker, status) are told by the event reservation-dialog:changed
  * on document, deleting by reservation-dialog:deleted with the server's message; the plan's
  * reservations controller reloads its table.
  */
@@ -337,7 +337,8 @@ export default class extends Controller {
 
     /**
      * The booking confirmation: the server answers with the mail editor, or sends it right away
-     * and answers with the details. A button of the address menu carries the address picked.
+     * and answers with the details. A button of the address menu carries the address picked. An
+     * automation may change the status once it is sent, so the plan is told.
      */
     sendConfirmation(event) {
         event.preventDefault();
@@ -345,7 +346,7 @@ export default class extends Controller {
         // Sending right away takes a moment (PDFs and mail); a second click would send a second mail
         trigger.disabled = true;
         setModalTitle(trigger.dataset.title || '');
-        this.post(trigger.dataset.url, { _token: trigger.dataset.token, email: trigger.dataset.email || '' });
+        this.post(trigger.dataset.url, { _token: trigger.dataset.token, email: trigger.dataset.email || '' }, () => this.changed(true));
     }
 
     // ----- helpers -----

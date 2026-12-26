@@ -14,7 +14,8 @@ import { createSimpleHtmlEditor } from '../js/simple-html-editor.js';
  * session meanwhile, and its page (draftUrl) shows it again with the attachments.
  *
  * Every step answers with the dialog's next content; sent or saved, the dialog goes back to the
- * details of the reservation on their documents (detailsUrl).
+ * details of the reservation on their documents (detailsUrl). An e-mail sent is told by the event
+ * correspondence:sent on document: automations may have changed the reservations' status.
  */
 export default class extends Controller {
     static targets = ['editor'];
@@ -161,7 +162,12 @@ export default class extends Controller {
             method: 'POST',
             data: serializeForm(form),
             loader: false,
-            onSuccess: (data) => this.backUnlessFeedback(data),
+            onSuccess: (data) => {
+                if (!this.showFeedback(data)) {
+                    this.back();
+                    this.dispatch('sent', { target: document });
+                }
+            },
             onError: (message) => this.showAlert(message),
             onComplete: () => buttons.forEach((button) => { button.disabled = false; }),
         });
