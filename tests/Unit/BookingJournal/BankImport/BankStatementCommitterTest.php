@@ -556,34 +556,12 @@ final class BankStatementCommitterTest extends TestCase
         // Ignored in an earlier import, as a workaround for the missing link.
         $fingerprint = new BankImportFingerprint($bankAccount, str_repeat('a', 64));
 
-        $result = $this->commitLinkedLine($bankAccount, $expense, [77 => $booked], [$this->paymentRow(77, '50.00')], $fingerprint);
+        $result = $this->commitLinkedLine($bankAccount, $expense, $booked, [['id' => 77, 'debitAccountId' => 6000, 'creditAccountId' => 1200, 'amount' => '50.00', 'imported' => false]], $fingerprint);
 
         self::assertSame(1, $result['linked']);
         self::assertSame(0, $result['committed']);
         self::assertSame($booked, $fingerprint->getBookingEntry(), 'the next import recognises the line as booked');
         self::assertSame('2026-04-20', $booked->getDate()->format('Y-m-d'), 'the entry itself stays as it is');
-        self::assertNull($booked->getSplitGroupUuid());
-    }
-
-    public function testEntriesConfirmedAsOnePaymentBecomeASplitGroup(): void
-    {
-        $bankAccount = $this->makeAccount(1200, '1200', 'Bank');
-        $expense = $this->makeAccount(6000, '6000', 'Aufwand');
-        $rows = [$this->paymentRow(77, '30.00'), $this->paymentRow(78, '20.00')];
-        $fingerprint = new BankImportFingerprint($bankAccount, str_repeat('a', 64));
-
-        $entries = [77 => new BookingEntry()->setInvoiceNumber('BON-1'), 78 => new BookingEntry()->setInvoiceNumber('BON-1')];
-        $result = $this->commitLinkedLine($bankAccount, $expense, $entries, $rows, $fingerprint);
-
-        self::assertSame(1, $result['linked']);
-        self::assertSame($entries[77], $fingerprint->getBookingEntry());
-        self::assertNotNull($entries[77]->getSplitGroupUuid());
-        self::assertSame($entries[77]->getSplitGroupUuid(), $entries[78]->getSplitGroupUuid());
-
-        // Entries of an invoice are known to belong together already.
-        $entries = [77 => new BookingEntry()->setInvoiceId(42), 78 => new BookingEntry()->setInvoiceId(42)];
-        $this->commitLinkedLine($bankAccount, $expense, $entries, $rows, $fingerprint);
-        self::assertNull($entries[77]->getSplitGroupUuid());
     }
 
     public function testALineWhoseLinkedEntryIsGoneIsLeftForTheNextImport(): void
@@ -592,7 +570,7 @@ final class BankStatementCommitterTest extends TestCase
         $expense = $this->makeAccount(6000, '6000', 'Aufwand');
         $fingerprint = new BankImportFingerprint($bankAccount, str_repeat('a', 64));
 
-        $result = $this->commitLinkedLine($bankAccount, $expense, [77 => new BookingEntry()], [], $fingerprint);
+        $result = $this->commitLinkedLine($bankAccount, $expense, new BookingEntry(), [], $fingerprint);
 
         self::assertSame(0, $result['linked']);
         self::assertSame(1, $result['linkConflicts']);
@@ -600,24 +578,15 @@ final class BankStatementCommitterTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    private function paymentRow(int $id, string $amount): array
-    {
-        return ['id' => $id, 'debitAccountId' => 6000, 'creditAccountId' => 1200, 'amount' => $amount, 'imported' => false];
-    }
-
-    /**
-     * @param array<int, BookingEntry>   $booked by id
      * @param list<array<string, mixed>> $rows
      *
      * @return array<string, int>
      */
-    private function commitLinkedLine(AccountingAccount $bankAccount, AccountingAccount $expense, array $booked, array $rows, BankImportFingerprint $fingerprint): array
+    private function commitLinkedLine(AccountingAccount $bankAccount, AccountingAccount $expense, BookingEntry $booked, array $rows, BankImportFingerprint $fingerprint): array
     {
         $entryRepo = $this->createStub(BookingEntryRepository::class);
         $entryRepo->method('findBankPaymentRowsByIds')->willReturn($rows);
-        $entryRepo->method('findBy')->willReturn(array_values($booked));
+        $entryRepo->method('find')->willReturn($booked);
 
         $journal = $this->createMock(BookingJournalService::class);
         $journal->expects(self::never())->method('createEntryFromStatement');
@@ -633,7 +602,7 @@ final class BankStatementCommitterTest extends TestCase
         )->commit($this->createState([
             'amount' => '-50.00',
             'status' => ImportState::LINE_STATUS_READY,
-            'linkedEntryIds' => array_keys($booked),
+            'linkedEntryIds' => [77],
             'userDebitAccountId' => 6000,
             'userCreditAccountId' => 1200,
         ]), $bankAccount);

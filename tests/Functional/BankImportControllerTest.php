@@ -644,7 +644,7 @@ final class BankImportControllerTest extends WebTestCase
         self::assertSame(1, (int) $this->getEntityManager()->getConnection()->fetchOne('SELECT COUNT(*) FROM booking_entries WHERE amount = 41.98 AND credit_account_id = ?', [$bankAccount->getId()]));
     }
 
-    public function testAConfirmedSumClaimsAllItsEntries(): void
+    public function testLinkingASumLeavesItsEntriesUnchangedInAClosedMonth(): void
     {
         $client = static::createClient();
         $client->loginUser($this->createCashJournalUser());
@@ -652,8 +652,7 @@ final class BankImportControllerTest extends WebTestCase
         $expense = $this->createExpenseAccount('Von Hand gebucht Aufwand');
         $profile = $this->createCsvProfile('dkb');
 
-        // One receipt booked by hand per VAT rate. Together it is the statement's first line, the
-        // second part alone would fit its third one (-5.39).
+        // One receipt booked by hand per VAT rate. Together it is the statement's first line.
         $entryIds = [
             $this->bookByHand($expense, $bankAccount, '36.59', '2026-03-31', 'BON-0815'),
             $this->bookByHand($expense, $bankAccount, '5.39', '2026-03-31', 'BON-0815'),
@@ -664,13 +663,20 @@ final class BankImportControllerTest extends WebTestCase
 
         $client->submit($preview->filter('form[action$="/line/0/booked-payment/link"]')->form());
         $token = (string) $client->followRedirect()->filter('[data-bank-import-preview-csrf-value]')->attr('data-bank-import-preview-csrf-value');
-        $client->request('POST', sprintf('/journal/bank-import/%s/commit', $draftId), ['_token' => $token]);
+
+        // The month is closed by now: linking must not write to its entries.
+        $entriesBefore = $this->fetchEntryRows($entryIds);
+        $this->setMonthClosed(2026, 3, true);
+        try {
+            $client->request('POST', sprintf('/journal/bank-import/%s/commit', $draftId), ['_token' => $token]);
+        } finally {
+            $this->setMonthClosed(2026, 3, false);
+        }
         self::assertResponseRedirects('/journal');
+        self::assertSame($entriesBefore, $this->fetchEntryRows($entryIds));
 
         $again = $this->loadDraft($this->uploadDkbStatement($client, $bankAccount, $profile));
         self::assertSame(ImportState::LINE_STATUS_DUPLICATE, $again->lines[0]['status']);
-        self::assertSame('-5.39', $again->lines[2]['amount']);
-        self::assertSame([], $again->lines[2]['matchedEntryIds'], 'the second part belongs to the first line');
     }
 
     /**
@@ -773,6 +779,22 @@ final class BankImportControllerTest extends WebTestCase
         self::assertNotNull($entry->getId());
 
         return $entry->getId();
+    }
+
+    /**
+     * @param list<int> $ids
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function fetchEntryRows(array $ids): array
+    {
+        return $this->getEntityManager()->getConnection()->fetchAllAssociative('SELECT * FROM booking_entries WHERE id IN (?, ?) ORDER BY id', $ids);
+    }
+
+    private function setMonthClosed(int $year, int $month, bool $closed): void
+    {
+        $updated = $this->getEntityManager()->getConnection()->executeStatement('UPDATE booking_batches SET is_closed = ? WHERE year = ? AND month = ?', [(int) $closed, $year, $month]);
+        self::assertSame(1, $updated);
     }
 
     private function uploadDkbStatement(KernelBrowser $client, AccountingAccount $bankAccount, BankCsvProfile $profile): string
