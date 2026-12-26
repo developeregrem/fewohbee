@@ -153,7 +153,7 @@ workflow:
     run_at_hour: "Frühestens ab Uhrzeit"
     run_at_hour_help: "Die Ausführung startet beim ersten Durchlauf ab dieser Uhrzeit. 00:00 bedeutet: so früh wie möglich."
     delay: "Verzögerung"
-    delay_help: "Die Aktion läuft nach dieser Zeit beim nächsten Durchlauf der zeitgesteuerten Automatisierungen (alle 15 Minuten). Die Bedingungen werden erst dann geprüft – ist die Buchung inzwischen z. B. storniert, entfällt die Aktion."
+    delay_help: "Die Aktion läuft nach dieser Zeit beim nächsten Durchlauf der zeitgesteuerten Automatisierungen (alle 15 Minuten). Die Bedingungen werden erst dann geprüft. Soll die Aktion entfallen, wenn die Buchung inzwischen storniert wurde, ergänze die Bedingung „Reservierungsstatus ist“ mit dem Status „Bestätigt“."
     delay_after: "nach %delay%"
     delay.0: "Keine – sofort ausführen"
     delay.15: "15 Minuten"
@@ -242,7 +242,7 @@ workflow:
       description: "Sendet eine Benachrichtigungs-E-Mail, wenn eine neue Buchung über den Kalender-Import erstellt wird."
     example_booking_confirmation:
       name: "Beispiel: Buchungsbestätigung per E-Mail"
-      description: "Sendet bei jeder neuen Reservierung eine Buchungsbestätigung an den Gast (E-Mail-Vorlage erforderlich)."
+      description: "Sendet bei jeder neuen Reservierung mit dem Status „Bestätigt“ eine Buchungsbestätigung an den Gast (E-Mail-Vorlage erforderlich)."
     example_arrival_reminder:
       name: "Beispiel: Anreise-Erinnerung (3 Tage vorher)"
       description: "Sendet 3 Tage vor dem Anreisedatum eine Erinnerungs-E-Mail an den Gast."

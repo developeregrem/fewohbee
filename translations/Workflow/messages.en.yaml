@@ -152,7 +152,7 @@ workflow:
     run_at_hour: "Not before"
     run_at_hour_help: "The run starts at the first pass at or after this hour. 00:00 means as early as possible."
     delay: "Delay"
-    delay_help: "The action runs after this time, at the next pass of the scheduled automations (every 15 minutes). The conditions are only checked then – if the booking has been cancelled meanwhile, for example, the action is dropped."
+    delay_help: "The action runs after this time, at the next pass of the scheduled automations (every 15 minutes). The conditions are only checked then. To drop the action when the booking has been cancelled in the meantime, add the condition \"Reservation status is\" with the status \"Confirmed\"."
     delay_after: "after %delay%"
     delay.0: "None – run at once"
     delay.15: "15 minutes"
@@ -237,7 +237,7 @@ workflow:
       description: "Sends a notification email when a new booking is created via calendar import."
     example_booking_confirmation:
       name: "Example: Booking confirmation by email"
-      description: "Sends a booking confirmation to the guest for every new reservation (email template required)."
+      description: "Sends a booking confirmation to the guest for every new reservation with the status \"Confirmed\" (email template required)."
     example_arrival_reminder:
       name: "Example: Arrival reminder (3 days before)"
       description: "Sends a reminder email to the guest 3 days before the arrival date."

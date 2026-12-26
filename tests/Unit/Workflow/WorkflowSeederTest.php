@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Workflow;
 
+use App\Entity\ReservationStatus;
 use App\Entity\Workflow;
 use App\Repository\WorkflowRepository;
 use App\Workflow\WorkflowSeeder;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\EntityRepository;
 use PHPUnit\Framework\TestCase;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -131,6 +133,61 @@ final class WorkflowSeederTest extends TestCase
         self::assertInstanceOf(Workflow::class, $invitation);
         self::assertFalse($invitation->isEnabled(), 'Sending mails to guests needs a template first.');
         self::assertContains(['type' => 'reservation.guest_checkin', 'config' => ['state' => 'open']], $invitation->getConditions());
+    }
+
+    public function testExampleBookingConfirmationIsLimitedToConfirmedReservations(): void
+    {
+        $confirmed = $this->createStub(ReservationStatus::class);
+        $confirmed->method('getId')->willReturn(7);
+
+        $confirmation = $this->seedExampleBookingConfirmation($confirmed);
+
+        self::assertFalse($confirmation->isEnabled(), 'Sending mails to guests needs a template first.');
+        self::assertSame(
+            [
+                ['type' => 'reservation.has_booker_email', 'config' => []],
+                ['type' => 'reservation.status_is', 'config' => ['statusId' => 7]],
+            ],
+            $confirmation->getConditions(),
+        );
+    }
+
+    public function testExampleBookingConfirmationWorksWithoutAConfirmedStatus(): void
+    {
+        // A condition on an unknown status would never match, so it is left out instead.
+        self::assertSame(
+            [['type' => 'reservation.has_booker_email', 'config' => []]],
+            $this->seedExampleBookingConfirmation(null)->getConditions(),
+        );
+    }
+
+    /** Seeds the examples against a status table that knows only the given "confirmed" status. */
+    private function seedExampleBookingConfirmation(?ReservationStatus $confirmed): Workflow
+    {
+        $workflowRepository = $this->createStub(WorkflowRepository::class);
+        $workflowRepository->method('findBySystemCode')->willReturn(null);
+
+        $statusRepository = $this->createStub(EntityRepository::class);
+        $statusRepository->method('findOneBy')->willReturnCallback(
+            static fn (array $criteria): ?ReservationStatus => ['name' => 'status.confirmed'] === $criteria ? $confirmed : null,
+        );
+
+        $persisted = [];
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $entityManager->method('getRepository')->willReturn($statusRepository);
+        $entityManager->method('persist')->willReturnCallback(static function (object $entity) use (&$persisted): void {
+            $persisted[] = $entity;
+        });
+
+        (new WorkflowSeeder($entityManager, $workflowRepository, $this->translator()))->seedExampleWorkflows();
+
+        $confirmation = array_find(
+            $persisted,
+            static fn (object $entity): bool => $entity instanceof Workflow && 'example_booking_confirmation' === $entity->getSystemCode(),
+        );
+        self::assertInstanceOf(Workflow::class, $confirmation);
+
+        return $confirmation;
     }
 
     private function translator(): TranslatorInterface
