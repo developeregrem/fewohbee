@@ -162,12 +162,7 @@ export default class extends Controller {
             method: 'POST',
             data: serializeForm(form),
             loader: false,
-            onSuccess: (data) => {
-                if (!this.showFeedback(data)) {
-                    this.back();
-                    this.dispatch('sent', { target: document });
-                }
-            },
+            onSuccess: (data) => this.announceSentUnlessFeedback(data),
             onError: (message) => this.showAlert(message),
             onComplete: () => buttons.forEach((button) => { button.disabled = false; }),
         });
@@ -225,6 +220,14 @@ export default class extends Controller {
     backUnlessFeedback(data) {
         if (!this.showFeedback(data)) {
             this.back();
+        }
+    }
+
+    /** Shows what the server says, or goes back to the details and tells the page the e-mail was sent */
+    announceSentUnlessFeedback(data) {
+        if (!this.showFeedback(data)) {
+            this.back();
+            this.dispatch('sent', { target: document });
         }
     }
 
