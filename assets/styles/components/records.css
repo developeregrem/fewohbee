@@ -61,10 +61,12 @@
     }
 }
 
-/* From lg, where no swipe pages the list, the footer of a long list stays at the bottom of the
-   window while the rows scroll; at the end of the list it sits in its place again. Not below:
-   there it would take the room the bars give when they scroll away, and a swipe pages anyway. */
+/* From lg, where no swipe pages the list, a long list keeps its frame in the window while the page
+   scrolls: the footer at the bottom, and at the top the toolbar if it has the search (the page
+   title above scrolls away and leaves its room to the rows). Not below lg: there they would take
+   the room the bars give when they scroll away, and a swipe pages anyway. */
 @media (min-width: 992px) {
+    /* Browsers without :has() get only this footer at the edge of the window */
     .data-footer {
         position: sticky;
         bottom: 0;
@@ -72,11 +74,66 @@
         background-color: var(--feb-surface);
     }
 
-    /* Room below the card, as much as above the page title: without it the card ended exactly at
-       the window's edge, so its frame and round corners showed only in the last pixel of
-       scrolling and flickered there (found by MeisterAdebar). Now the footer visibly lands. */
+    /* The footer keeps the distance to the window that the card has at the end of the page, so it
+       does not move when the end is reached (found by MeisterAdebar). */
     .data-card:has(.data-footer) {
-        margin-bottom: 1rem;
+        --data-card-gap: 1rem;
+        margin-bottom: var(--data-card-gap);
+        /* Toolbar and footer draw the frame, also outside the card */
+        overflow: visible;
+    }
+
+    .data-card.mb-4:has(.data-footer) {
+        --data-card-gap: 1.5rem;
+    }
+
+    .data-card:has(.data-footer) > :first-child {
+        border-top-left-radius: var(--bs-card-inner-border-radius);
+        border-top-right-radius: var(--bs-card-inner-border-radius);
+    }
+
+    /* Both lie over the card's own frame, on the colour of the page: it hides the rows that scroll
+       past the round corners and the gap to the window. */
+    .data-card:has(.data-footer) .data-footer,
+    .data-card:has(.data-footer) > .data-toolbar:has(> .search-field) {
+        position: sticky;
+        margin-inline: calc(-1 * var(--bs-card-border-width));
+        background-color: var(--feb-canvas);
+    }
+
+    .data-card:has(.data-footer) .data-footer {
+        bottom: var(--data-card-gap);
+        margin-bottom: calc(-1 * var(--bs-card-border-width));
+        box-shadow: 0 var(--data-card-gap) 0 var(--feb-canvas);
+    }
+
+    .data-card:has(.data-footer) > .data-toolbar:has(> .search-field) {
+        top: 0;
+        z-index: 3;
+        margin-top: calc(-1 * var(--bs-card-border-width));
+        border-radius: 0;
+    }
+
+    /* The sheet itself with its part of the frame */
+    .data-card:has(.data-footer) .data-footer::before,
+    .data-card:has(.data-footer) > .data-toolbar:has(> .search-field)::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border: 1px solid var(--feb-border);
+        background-color: var(--feb-surface);
+    }
+
+    .data-card:has(.data-footer) .data-footer::before {
+        border-top: 0;
+        border-radius: 0 0 var(--feb-radius-lg) var(--feb-radius-lg);
+        box-shadow: var(--feb-shadow-xs);
+    }
+
+    .data-card:has(.data-footer) > .data-toolbar:has(> .search-field)::before {
+        border-bottom: 0;
+        border-radius: var(--feb-radius-lg) var(--feb-radius-lg) 0 0;
     }
 }
 

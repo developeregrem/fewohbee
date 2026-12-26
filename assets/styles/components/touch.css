@@ -40,6 +40,18 @@
     .fab-add-clearance:has(.data-footer .pagination) {
         padding-bottom: 1rem;
     }
+
+    /* From lg the footer stays at its place in the window (records.css), so nothing may follow the
+       list. Instead the footer reaches up to the top edge of the round button. */
+    @media (min-width: 992px) {
+        .fab-add-clearance:has(.data-card:last-child .data-footer) {
+            padding-bottom: 0;
+        }
+
+        .fab-add-clearance .data-footer {
+            min-height: 3.5rem;
+        }
+    }
 }
 
 .fab-add {

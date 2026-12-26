@@ -12,6 +12,7 @@ import {
     enableDeletePopover,
     enablePopovers,
     setModalTitle,
+    showListStart,
 } from '../js/utils.js';
 import { openDialog } from '../js/dialog.js';
 
@@ -33,7 +34,7 @@ export default class extends Controller {
         // while the list connects a new instance, which needs its search all the same.
         enablePopovers(this.element);
         this.enableInvoiceDeletePopover();
-        this.debouncedSearch = debounce(() => this.doSearch(), 400);
+        this.debouncedSearch = debounce(() => this.doSearch({ fromStart: true }), 400);
 
         this.modalContent = document.getElementById('modal-content-ajax');
         // An invoice shown again while it is edited (a position deleted, a change saved, back
@@ -135,7 +136,7 @@ export default class extends Controller {
         if (event) {
             event.preventDefault();
         }
-        this.doSearch();
+        this.doSearch({ fromStart: true });
     }
 
     searchInputAction() {
@@ -153,7 +154,7 @@ export default class extends Controller {
         if (page && event.currentTarget.dataset.page) {
             page.value = event.currentTarget.dataset.page;
         }
-        this.doSearch();
+        this.doSearch({ fromStart: true });
     }
 
     submitFormAction(event) {
@@ -570,8 +571,11 @@ export default class extends Controller {
         view.querySelector('#invoiceEditButton')?.classList.add('d-none');
     }
 
-    /** Reloads the list of the overview, if the page has one (also from within a dialog). */
-    doSearch() {
+    /**
+     * Reloads the list of the overview, if the page has one (also from within a dialog);
+     * `fromStart` shows it from its first row, for a new search or another page.
+     */
+    doSearch({ fromStart = false } = {}) {
         const form = document.getElementById('invoices-search-form');
         const table = document.getElementById('invoice-table');
         if (!form?.dataset.searchUrl || !table) return;
@@ -583,6 +587,9 @@ export default class extends Controller {
             loader: false,
             onSuccess: (html) => {
                 table.innerHTML = html;
+                if (fromStart) {
+                    showListStart(table);
+                }
             },
         });
     }
