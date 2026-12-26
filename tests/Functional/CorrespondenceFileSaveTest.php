@@ -67,7 +67,7 @@ final class CorrespondenceFileSaveTest extends WebTestCase
 
         $session = $this->session();
         if ($asAttachment) {
-            self::assertSelectorExists('.alert-success');
+            self::assertSelectorExists('[data-flash="success"]');
             self::assertSelectorExists('[data-is-attachment="true"]');
             // Grouped documents keep the existing shared attachment reference.
             self::assertSame([array_fill_keys($reservationIds, $files[$count - 1]->getId())], $session->get('templateAttachmentIds'));
@@ -104,8 +104,8 @@ final class CorrespondenceFileSaveTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         $translator = self::getContainer()->get(TranslatorInterface::class);
-        self::assertSelectorTextContains('.alert-warning', $translator->trans('templates.savefile.reservations.required'));
-        self::assertSelectorNotExists('.alert-success');
+        self::assertSelectorTextContains('[data-flash="warning"]', $translator->trans('templates.savefile.reservations.required'));
+        self::assertSelectorNotExists('[data-flash="success"]');
         self::assertSelectorNotExists('[data-is-attachment]');
         self::assertSame([], $this->files());
         $session = $this->session();
@@ -130,7 +130,7 @@ final class CorrespondenceFileSaveTest extends WebTestCase
         $this->client->request('POST', '/correspondence/file/save', $fields);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('.alert-warning');
+        self::assertSelectorExists('[data-flash="warning"]');
         self::assertSame([], $this->files());
         $session = $this->session();
         self::assertSame([], $session->get('templateAttachmentIds'));
@@ -160,8 +160,8 @@ final class CorrespondenceFileSaveTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertCount(0, $this->files(), 'Rejected CSRF tokens must not persist correspondence.');
         $message = self::getContainer()->get(TranslatorInterface::class)->trans('flash.invalidtoken');
-        self::assertSelectorTextContains('.alert-warning', $message);
-        self::assertSelectorNotExists('.alert-success');
+        self::assertSelectorTextContains('[data-flash="warning"]', $message);
+        self::assertSelectorNotExists('[data-flash="success"]');
         $session = $this->session();
         self::assertSame($attachments, $session->get('templateAttachmentIds'));
         self::assertSame($saved, $session->get('_csrf_token'));
@@ -204,12 +204,12 @@ final class CorrespondenceFileSaveTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $expected = $before;
         if ('existing' === $scenario) {
-            self::assertSelectorNotExists('.alert-warning');
+            self::assertSelectorNotExists('[data-flash="warning"]');
             unset($expected[array_key_first($before)]);
         } else {
             $key = 'missing' === $scenario ? 'templates.attachment.notfound' : 'flash.invalidtoken';
             $message = self::getContainer()->get(TranslatorInterface::class)->trans($key);
-            self::assertSelectorTextContains('.alert-warning', $message);
+            self::assertSelectorTextContains('[data-flash="warning"]', $message);
         }
         $session = $this->session();
         self::assertSame($expected, $session->get('templateAttachmentIds'));

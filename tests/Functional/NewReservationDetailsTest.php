@@ -45,7 +45,7 @@ final class NewReservationDetailsTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSame((string) $status, $this->pickedStatus($preview));
         // The menu at the top marks it as well
-        self::assertSame((string) $status, $preview->filter('.reservation-status-option.active')->attr('data-reservation-new-status-param'));
+        self::assertSame((string) $status, $preview->filter('.reservation-status-option[aria-current="true"]')->attr('data-reservation-new-status-param'));
         self::assertSame((string) $origin, $this->selected($preview, '#reservation-origin'));
         self::assertSame('Late arrival', $preview->filter('#reservation-remark')->text());
         self::assertSame('17:30', $preview->filter('#reservation-arrivalTime')->attr('value'));

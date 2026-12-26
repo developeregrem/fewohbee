@@ -31,7 +31,7 @@ use Symfony\Component\Uid\Uuid;
 final class ReservationConfirmationTest extends WebTestCase
 {
     /** The button in the details' footer; the documents tab offers it among its shortcuts too */
-    private const FOOTER_BUTTON = '.modal-footer [data-action="reservation-dialog#sendConfirmation"]';
+    private const FOOTER_BUTTON = '[data-test="dialog-actions"] [data-action="reservation-dialog#sendConfirmation"]';
 
     /** @var list<int> */
     private array $workflowIds = [];
@@ -55,7 +55,7 @@ final class ReservationConfirmationTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSame($email, $crawler->filter('#template-to')->attr('value'));
         self::assertSame((string) $mailTemplate->getId(), $crawler->filter('#template-form input[name="templateId"]')->attr('value'));
-        self::assertCount(1, $crawler->filter('#template-form .list-group-item'), 'The PDF from the settings is attached.');
+        self::assertCount(1, $crawler->filter('#template-form [data-test="attachment"]'), 'The PDF from the settings is attached.');
         self::assertCount(1, $this->filesFor($first, $pdfTemplate));
         self::assertCount(1, $this->filesFor($second, $pdfTemplate));
         self::assertSame([], $this->mailsFor($first), 'Opening the editor sends nothing.');
@@ -93,7 +93,7 @@ final class ReservationConfirmationTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertCount(0, $crawler->filter('#template-form'));
-        self::assertSelectorTextContains('.alert-success', 'Bestätigung wurde verschickt');
+        self::assertSelectorTextContains('[data-flash="success"]', 'Bestätigung wurde verschickt');
         foreach ([$first, $second] as $reservation) {
             $mails = $this->mailsFor($reservation);
             self::assertCount(1, $mails);
@@ -113,7 +113,7 @@ final class ReservationConfirmationTest extends WebTestCase
         $crawler = $client->request('GET', sprintf('/reservation/get/%d', $reservation->getId()));
         $this->open($client, $crawler->filter(self::FOOTER_BUTTON));
 
-        self::assertSelectorTextContains('.alert-warning', 'keine E-Mail-Adresse');
+        self::assertSelectorTextContains('[data-flash="warning"]', 'keine E-Mail-Adresse');
         self::assertSame([], $this->mailsFor($reservation));
         self::assertSame([], $this->filesFor($reservation, $pdfTemplate));
     }
@@ -137,7 +137,7 @@ final class ReservationConfirmationTest extends WebTestCase
             $crawler = $this->open($client, $button);
 
             self::assertResponseIsSuccessful();
-            self::assertSelectorTextContains('.alert-warning', 'kein Bucher');
+            self::assertSelectorTextContains('[data-flash="warning"]', 'kein Bucher');
             self::assertCount(0, $crawler->filter('#template-form'));
         }
         self::assertSame([], $this->mailsFor($reservation));
@@ -158,7 +158,7 @@ final class ReservationConfirmationTest extends WebTestCase
         $reservation = $this->createReservation($booker, '+930 days', null);
 
         $crawler = $client->request('GET', sprintf('/reservation/get/%d', $reservation->getId()));
-        $choices = $crawler->filter('.modal-footer .dropdown-menu [data-action="reservation-dialog#sendConfirmation"]');
+        $choices = $crawler->filter('[data-test="dialog-actions"] [data-action="reservation-dialog#sendConfirmation"]');
         self::assertSame([$private, $work], $choices->each(static fn (Crawler $choice): ?string => $choice->attr('data-email')));
 
         $crawler = $this->open($client, $choices->eq(1));
@@ -205,7 +205,7 @@ final class ReservationConfirmationTest extends WebTestCase
 
         $crawler = $client->request('GET', sprintf('/reservation/get/%d', $reservation->getId()));
         self::assertCount(0, $crawler->filter('[data-action="reservation-dialog#sendConfirmation"]'));
-        self::assertCount(0, $crawler->filter('#correspondence .dropdown-toggle-split'), 'No shortcut, no menu.');
+        self::assertCount(0, $crawler->filter('#correspondence [data-bs-toggle="dropdown"]'), 'No shortcut, no menu.');
 
         $client->request('POST', sprintf('/reservation/%d/confirmation', $reservation->getId()), ['_token' => $this->token($client, $reservation)]);
         self::assertResponseStatusCodeSame(404);
@@ -282,7 +282,7 @@ final class ReservationConfirmationTest extends WebTestCase
         $crawler = $client->request('GET', sprintf('/reservation/get/%d', $first->getId()));
         $this->open($client, $crawler->filter(self::FOOTER_BUTTON));
 
-        self::assertSelectorExists('.alert-success');
+        self::assertSelectorExists('[data-flash="success"]');
         self::assertSame([$confirmed, $confirmed], $this->statusIdsOf($first, $second));
     }
 

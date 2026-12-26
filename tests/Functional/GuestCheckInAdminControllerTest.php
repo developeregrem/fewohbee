@@ -355,7 +355,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         self::assertSelectorExists('select[name="companionTargets[]"] option[value=""][selected][disabled]');
         self::assertSelectorExists('select[name="companionTargets[]"] option[value="existing:'.$existing->getId().'"]');
         self::assertStringContainsString('Ein Gast mit diesem Namen ist vorhanden', (string) $this->client->getResponse()->getContent());
-        self::assertSame('Maxi Musterfrau', trim($crawler->filter('[data-guest-checkin-target="person"]')->eq(1)->filter('summary .fw-semibold')->text()));
+        self::assertSame('Maxi Musterfrau', trim($crawler->filter('[data-guest-checkin-target="person"]')->eq(1)->filter('[data-test="person-name"]')->text()));
         $token = (string) $crawler->filter('[data-controller="guest-checkin"]')->attr('data-guest-checkin-token-value');
         $version = (string) $crawler->filter('input[name="submissionVersion"]')->attr('value');
 
@@ -552,7 +552,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         self::assertSame(GuestCheckInStatus::OPEN, $checkIn->getStatus());
         self::assertFalse($checkIn->hasPayload());
         self::assertNull($checkIn->getLastSubmittedAt(), 'Nothing left that looks sent.');
-        self::assertSelectorTextContains('#guest-checkin .badge', 'Noch nicht eingecheckt');
+        self::assertSelectorTextContains('#guest-checkin [data-test="checkin-status"]', 'Noch nicht eingecheckt');
     }
 
     public function testConfirmedCheckInCannotBeDiscardedFromAStaleDialog(): void
@@ -585,7 +585,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         $this->client->request('GET', '/reservation/get/'.$reservation->getId(), ['tab' => 'checkin']);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('#guest-checkin .badge', 'Eingecheckt');
+        self::assertSelectorTextContains('#guest-checkin [data-test="checkin-status"]', 'Eingecheckt');
         self::assertSelectorExists('#guest-checkin a[href$="/registration/download/'.$reservation->getId().'"]');
         self::assertSelectorNotExists('#guest-checkin form[action$="/checkin/apply"]');
     }
@@ -676,7 +676,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
 
         $this->client->request('POST', '/reservation/'.$reservation->getId().'/checkin/desk', ['_token' => $token]);
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('#guest-checkin .badge', 'Eingecheckt');
+        self::assertSelectorTextContains('#guest-checkin [data-test="checkin-status"]', 'Eingecheckt');
         self::assertSelectorTextContains('#guest-checkin', 'als am Empfang eingecheckt markiert');
         self::assertSelectorExists('#guest-checkin form[action$="/checkin/desk/undo"]');
 
@@ -768,7 +768,7 @@ final class GuestCheckInAdminControllerTest extends WebTestCase
         // A dialog opened before the booker was removed still posts the invitation.
         $this->client->request('POST', '/reservation/'.$reservation->getId().'/checkin/invite', ['_token' => $token]);
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-warning', 'Die Einladung wurde nicht verschickt');
+        self::assertSelectorTextContains('[data-flash="warning"]', 'Die Einladung wurde nicht verschickt');
         self::assertSame([], $this->mailsFor($reservation));
     }
 

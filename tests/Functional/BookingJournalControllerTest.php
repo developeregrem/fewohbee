@@ -469,9 +469,9 @@ final class BookingJournalControllerTest extends WebTestCase
         $balances = $crawler->filter('tbody td.journal-balance');
         self::assertCount(2, $balances);
         self::assertStringContainsString('-20,00', $balances->eq(0)->text());
-        self::assertStringContainsString('text-danger', (string) $balances->eq(0)->attr('class'));
+        self::assertCount(1, $balances->eq(0)->filter('[data-test="balance-negative"]'));
         self::assertStringContainsString('80,00', $balances->eq(1)->text());
-        self::assertStringNotContainsString('text-danger', (string) $balances->eq(1)->attr('class'));
+        self::assertCount(0, $balances->eq(1)->filter('[data-test="balance-negative"]'));
 
         // A search keeps the balance of the whole month
         $crawler = $client->request('GET', '/journal/batch/'.$april->getId().'?filter=cashbook&search=Saldo-Einnahme');
@@ -516,8 +516,7 @@ final class BookingJournalControllerTest extends WebTestCase
         $balance = $crawler->filter('tbody td.journal-balance');
         self::assertCount(1, $balance);
         self::assertStringContainsString('-50,00', $balance->text());
-        self::assertStringNotContainsString('text-danger', (string) $balance->attr('class'));
-        self::assertCount(0, $crawler->filter('tbody .fa-exclamation-triangle'));
+        self::assertCount(0, $crawler->filter('[data-test="balance-negative"]'));
     }
 
     public function testYearViewIsForbiddenWithoutRole(): void

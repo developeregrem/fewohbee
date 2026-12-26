@@ -79,7 +79,7 @@ final class EventSpaceReservationTest extends WebTestCase
 
         $client->request('POST', '/reservation/appartments/available/get', ['from' => self::NEXT_DAY, 'end' => self::NEXT_DAY, 'object' => 'all']);
         self::assertSelectorExists(sprintf('[data-appartment-id="%d"]', $hall->getId()));
-        self::assertSelectorTextContains('.list-group', $this->trans('reservation.event_space.period', [
+        self::assertSelectorTextContains(sprintf('[data-appartment-id="%d"]', $hall->getId()), $this->trans('reservation.event_space.period', [
             '%days%' => $this->trans('reservation.summary.days', ['%count%' => 1]),
             '%date%' => '05.05.2041',
         ]));

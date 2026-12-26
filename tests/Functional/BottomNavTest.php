@@ -64,9 +64,9 @@ final class BottomNavTest extends WebTestCase
         $crawler = $client->request('GET', '/journal');
 
         self::assertResponseIsSuccessful();
-        self::assertCount(1, $crawler->filter('.app-bottomnav > a.active.app-bottomnav-from-700[href="/journal"]'));
-        self::assertCount(1, $crawler->filter('.app-bottomnav > button.active.app-more-active-until-700'));
-        self::assertCount(1, $crawler->filter('#appMoreSheet a.active[href="/journal"]'));
+        self::assertCount(1, $crawler->filter('.app-bottomnav > a.app-bottomnav-from-700[aria-current="page"][href="/journal"]'));
+        self::assertCount(1, $crawler->filter('.app-bottomnav > button.app-more-active-until-700'));
+        self::assertCount(1, $crawler->filter('#appMoreSheet a[aria-current="page"][href="/journal"]'));
     }
 
     public function testMoreIsNotMarkedOnATab(): void
@@ -77,8 +77,8 @@ final class BottomNavTest extends WebTestCase
         $crawler = $client->request('GET', '/customers/');
 
         self::assertResponseIsSuccessful();
-        self::assertCount(1, $crawler->filter('.app-bottomnav > a.active[href="/customers/"]'));
-        self::assertCount(0, $crawler->filter('.app-bottomnav > button.active'));
+        self::assertCount(1, $crawler->filter('.app-bottomnav > a[aria-current="page"][href="/customers/"]'));
+        self::assertCount(0, $crawler->filter('.app-bottomnav > button[class*="app-more-active-until-"]'));
     }
 
     public function testWithoutFurtherPagesThereIsNoMore(): void

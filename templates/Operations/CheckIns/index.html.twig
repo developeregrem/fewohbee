@@ -13,7 +13,7 @@
         <twig:PageHeader :title="'nav.operations.checkins'|trans"/>
 
         {% if not guestCheckInEnabled %}
-            <div class="alert alert-info">
+            <div class="alert alert-info" data-test="checkin-disabled">
                 {{ 'guest_checkin.overview.disabled'|trans }}
                 {% if is_granted('ROLE_ADMIN') %}
                     <a href="{{ path('settings.guest_checkin.index') }}" class="alert-link d-block mt-1">{{ 'guest_checkin.overview.disabled_link'|trans }}</a>

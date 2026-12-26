@@ -43,7 +43,7 @@ final class InvoicePaymentDueFormTest extends WebTestCase
         // Only the settings' period as a fixed choice, plus an own period typed in.
         self::assertSame(['10'], $crawler->filter('[data-days]')->each(static fn (Crawler $item): string => (string) $item->attr('data-days')));
         self::assertStringContainsString('Standard', $crawler->filter('[data-days="10"]')->text());
-        $ownPeriod = $crawler->filter('.dropdown-menu input[type="number"]');
+        $ownPeriod = $crawler->filter('input[type="number"][data-action*="#paymentDueDaysInputAction"]');
         self::assertCount(1, $ownPeriod);
         self::assertNull($ownPeriod->attr('name'), 'The own period only fills in the date.');
         // First arrival and last departure of the room positions, both from the invoice date on.
@@ -76,7 +76,7 @@ final class InvoicePaymentDueFormTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         // The saved dialog forwards to the invoice view, which states the date by the invoice date.
-        $header = $crawler->filter('.modal-body .invoice-editable dl')->text();
+        $header = $crawler->filter('.invoice-editable dl')->text();
         self::assertStringContainsString('22.09.2026', $header);
         self::assertSame('2026-09-22', $this->reload($invoice)->getPaymentDueDate()?->format('Y-m-d'));
     }
@@ -189,7 +189,7 @@ final class InvoicePaymentDueFormTest extends WebTestCase
         self::assertResponseStatusCodeSame(204);
         $preview = $client->request('GET', '/invoices/new/invoice/preview');
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('15.01.2027', $preview->filter('.modal-body')->text());
+        self::assertStringContainsString('15.01.2027', $preview->filter('#create-new-invoice dl')->text());
         self::assertCount(0, $preview->filter('#invoice_payment_remark_paymentDueDate'), 'The preview only shows the date.');
         $client->submit($preview->filter('form#create-new-invoice')->form());
 

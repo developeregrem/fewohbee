@@ -10,7 +10,7 @@
         <div class="row">
             <div class="col" id="flash-message-overlay">
                 {% for warning in warnings|default([]) %}
-                    <div class="alert alert-warning" role="alert">{{ warning }}</div>
+                    <div class="alert alert-warning" role="alert" data-flash="warning">{{ warning }}</div>
                 {% endfor %}
             </div>
         </div>

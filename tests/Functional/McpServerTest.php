@@ -860,17 +860,17 @@ final class McpServerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertCount(25, $crawler->filter('[data-controller~="fragment-pagination"] tbody tr'));
         self::assertCount(25, $markedRows($crawler));
-        self::assertSame('1', $crawler->filter('[data-controller~="fragment-pagination"] .pagination .active')->text());
+        self::assertSame('1', $crawler->filter('[data-controller~="fragment-pagination"] #pagination [aria-current="page"]')->text());
 
         $crawler = $this->client->request('GET', '/settings/mcp/logs?page=2');
         self::assertResponseIsSuccessful();
         self::assertCount(5, $markedRows($crawler));
-        self::assertSame('2', $crawler->filter('.pagination .active')->text());
+        self::assertSame('2', $crawler->filter('#pagination [aria-current="page"]')->text());
 
         // A page beyond the end shows the last one.
         $crawler = $this->client->request('GET', '/settings/mcp/logs?page=999');
         self::assertCount($total - ($pages - 1) * 25, $crawler->filter('tbody tr'));
-        self::assertSame((string) $pages, $crawler->filter('.pagination .active')->text());
+        self::assertSame((string) $pages, $crawler->filter('#pagination [aria-current="page"]')->text());
     }
 
     public function testActionLogIsForAdministratorsOnly(): void
@@ -1027,7 +1027,7 @@ final class McpServerTest extends WebTestCase
         $crawler = $this->client->followRedirect();
         self::assertStringContainsString(
             (string) static::getContainer()->get('translator')->trans('profile.apitokens.mcp.usage_hint'),
-            $crawler->filter('#api-tokens .alert-success')->text()
+            $crawler->filter('#api-tokens [data-test="new-api-token"]')->text()
         );
         $this->assertTokenIsShownOnce($crawler, $token);
     }
@@ -1084,7 +1084,7 @@ final class McpServerTest extends WebTestCase
     private function assertTokenIsShownOnce(Crawler $crawler, \App\Entity\ApiToken $token): void
     {
         self::assertResponseIsSuccessful();
-        $input = $crawler->filter('#api-tokens .alert-success input[data-copy-target="input"]');
+        $input = $crawler->filter('#api-tokens [data-test="new-api-token"] input[data-copy-target="input"]');
         self::assertCount(1, $input);
         $plainToken = (string) $input->attr('value');
         self::assertStringStartsWith('fwb_', $plainToken);
@@ -1099,7 +1099,7 @@ final class McpServerTest extends WebTestCase
         $this->client->request('GET', '/profile/');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorNotExists('#api-tokens .alert-success input[data-copy-target="input"]');
+        self::assertSelectorNotExists('#api-tokens [data-test="new-api-token"] input[data-copy-target="input"]');
         self::assertStringNotContainsString($plainToken, (string) $this->client->getResponse()->getContent());
     }
 

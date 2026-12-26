@@ -105,14 +105,14 @@ final class ReservationPricePromiseTest extends WebTestCase
             $client->request('POST', (string) $toggle->attr('action'), ['_token' => $toggle->filter('input[name="_token"]')->attr('value')]);
             $crawler = $client->request('GET', $viewUrl);
             self::assertCount(0, $crawler->filter('form[action$="/price/reprice"]'));
-            self::assertCount(0, $crawler->filter('a[href="#prices"] .badge'));
+            self::assertCount(0, $crawler->filter('a[href="#prices"] [data-test="price-list-changed-mark"]'));
 
             $this->em()->find(Price::class, $price->getId())?->setPrice('99.00');
             $this->em()->flush();
 
             $crawler = $client->request('GET', $viewUrl);
-            self::assertCount(1, $crawler->filter('a[href="#prices"] .badge'));
-            $notice = $crawler->filter('.alert:has(form[action$="/price/reprice"])');
+            self::assertCount(1, $crawler->filter('a[href="#prices"] [data-test="price-list-changed-mark"]'));
+            $notice = $crawler->filter('[data-test="price-list-changed"]:has(form[action$="/price/reprice"])');
             self::assertCount(1, $notice);
             // The same totals the tab shows: 2 nights per room, the extra for 8 guests on
             // 2 nights and the tourist tax of 10 % on the room, which follows the room price.
@@ -127,7 +127,7 @@ final class ReservationPricePromiseTest extends WebTestCase
             $crawler = $client->request('POST', sprintf('/reservation/%d/price/reprice', $reservation->getId()), ['_token' => $token]);
             self::assertResponseIsSuccessful();
             self::assertCount(0, $crawler->filter('form[action$="/price/reprice"]'));
-            self::assertCount(0, $crawler->filter('a[href="#prices"] .badge'));
+            self::assertCount(0, $crawler->filter('a[href="#prices"] [data-test="price-list-changed-mark"]'));
             $this->em()->clear();
             self::assertSame('99.00', $this->promisedUnit($reservation));
         } finally {
@@ -160,7 +160,7 @@ final class ReservationPricePromiseTest extends WebTestCase
 
         try {
             // A canceled invoice states no price: the booking can still take today's.
-            $notice = $client->request('GET', $viewUrl)->filter('.alert:has(form[action$="/price/reprice"])');
+            $notice = $client->request('GET', $viewUrl)->filter('[data-test="price-list-changed"]:has(form[action$="/price/reprice"])');
             self::assertCount(1, $notice);
             $token = $notice->filter('input[name="_token"]')->attr('value');
 

@@ -8,7 +8,7 @@
     <p>{{ 'guest_checkin.public.verify.intro'|trans }}</p>
 
     {% if failed %}
-        <div class="alert alert-warning" role="alert">{{ 'guest_checkin.public.verify.failed'|trans }}</div>
+        <div class="alert alert-warning" role="alert" data-test="verify-failed">{{ 'guest_checkin.public.verify.failed'|trans }}</div>
     {% endif %}
 
     {% form_theme form 'bootstrap_5_layout.html.twig' %}

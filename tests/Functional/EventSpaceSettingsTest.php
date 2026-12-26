@@ -67,7 +67,7 @@ final class EventSpaceSettingsTest extends WebTestCase
 
         $crawler = $this->postPrice($client, 'mixed', [(int) $hall->getId(), $this->sampleCategoryId()]);
 
-        self::assertStringContainsString($this->trans('price.flash.mixed_room_kinds'), $crawler->filter('.alert')->text());
+        self::assertStringContainsString($this->trans('price.flash.mixed_room_kinds'), $crawler->filter('[data-flash]')->text());
         self::assertNull($this->findPrice('mixed'));
     }
 

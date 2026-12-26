@@ -65,7 +65,7 @@
                                 {% set deletePopoverHint = 'user.oidc.unlink_confirm'|trans %}
                                 <button type="button" class="btn btn-icon"
                                         title="{{ 'user.oidc.unlink'|trans }}" aria-label="{{ 'user.oidc.unlink'|trans }}"
-                                        data-popover="delete"
+                                        data-popover="delete" data-test="oidc-unlink"
                                         data-title="{{ 'user.oidc.unlink'|trans }}"
                                         data-bs-content='{{ block('deletePopoverContent') }}'>
                                     <i class="fas fa-link-slash" aria-hidden="true"></i>

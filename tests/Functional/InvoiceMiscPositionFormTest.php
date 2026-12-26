@@ -96,7 +96,7 @@ final class InvoiceMiscPositionFormTest extends WebTestCase
         $crawler = $client->submit($form);
 
         self::assertResponseIsSuccessful();
-        self::assertCount(1, $crawler->filter('#invoice_misc_position_'.$field.'.is-invalid'));
+        self::assertCount(1, $crawler->filter('#invoice_misc_position_'.$field.'_error1'));
         $em = static::getContainer()->get(ManagerRegistry::class)->getManager();
         $em->clear();
         $stored = $em->getRepository(InvoicePosition::class)->find($id);

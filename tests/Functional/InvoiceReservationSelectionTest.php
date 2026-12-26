@@ -193,8 +193,8 @@ final class InvoiceReservationSelectionTest extends WebTestCase
     {
         self::assertResponseStatusCodeSame(409);
         $message = self::getContainer()->get(TranslatorInterface::class)->trans('invoice.reservations.unavailable');
-        self::assertSelectorTextSame('.alert.alert-warning.alert-dismissible[role="alert"]', $message);
-        self::assertSelectorExists('.alert-warning .btn-close[data-bs-dismiss="alert"]');
+        self::assertSelectorTextSame('[data-flash="warning"][role="alert"]', $message);
+        self::assertSelectorExists('[data-flash="warning"] [data-bs-dismiss="alert"]');
         self::assertSame('text/html; charset=UTF-8', $this->client->getResponse()->headers->get('Content-Type'));
     }
 

@@ -13,7 +13,7 @@
     {# ── State; while open, with where the invitation stands ── #}
     {# No wrapping: on a phone only the text breaks, badge and undo stay beside it #}
     <div class="d-flex align-items-center gap-2 mb-3">
-        <span class="badge flex-shrink-0 {{ {'open': 'text-bg-secondary', 'submitted': 'text-bg-primary', 'applied': 'text-bg-success'}[status] }}">{{ guestCheckIn.status.labelKey|trans }}</span>
+        <span class="badge flex-shrink-0 {{ {'open': 'text-bg-secondary', 'submitted': 'text-bg-primary', 'applied': 'text-bg-success'}[status] }}" data-test="checkin-status">{{ guestCheckIn.status.labelKey|trans }}</span>
         <span class="small text-body-secondary flex-grow-1">
             {% if status == 'applied' %}
                 {{ (checkIn.checkedInAtDesk ? 'guest_checkin.tab.state_desk' : 'guest_checkin.tab.state_applied')|trans({'%date%': checkIn.appliedAt ? checkIn.appliedAt|date('d.m.Y H:i') : '–'}) }}

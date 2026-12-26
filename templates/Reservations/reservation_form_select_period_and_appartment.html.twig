@@ -20,7 +20,7 @@
                     <div class="d-flex align-items-center gap-2">
                         <a href="#" class="me-auto text-reset text-decoration-none"
                            data-action="click->reservation-new#toggleRoom">
-                            <span class="d-block fw-semibold">{{ reservation.appartment.number }} · {{ reservation.appartment.description }}</span>
+                            <span class="d-block fw-semibold" data-test="room-name">{{ reservation.appartment.number }} · {{ reservation.appartment.description }}</span>
                             <span class="d-block small text-body-secondary" data-room-summary>
                                 {{ reservationMacros.dates(reservation) }}
                                 · {{ reservationMacros.length(reservation) }}

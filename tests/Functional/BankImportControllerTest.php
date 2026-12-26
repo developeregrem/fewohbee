@@ -473,7 +473,7 @@ final class BankImportControllerTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains(".invalid-feedback", "Bitte eine gültige Datei");
+        self::assertSelectorTextContains("#bank_statement_upload_file_error1", "Bitte eine gültige Datei");
     }
 
     public function testAcceptedProposalIsBookedOnceWhenTheImportIsCommitted(): void
@@ -630,7 +630,7 @@ final class BankImportControllerTest extends WebTestCase
         $client->request('POST', $commitUrl, ['_token' => $token]);
         self::assertResponseRedirects('/journal/bank-import/'.$draftId);
         $preview = $client->followRedirect();
-        self::assertSelectorTextContains('.alert-warning', 'Schon gebucht?');
+        self::assertSelectorTextContains('[data-flash="warning"]', 'Schon gebucht?');
         self::assertCount(0, $preview->filter('meta[name="turbo-refresh-scroll"]'), 'the page scrolls up to the warning');
 
         $line = $this->loadDraft($draftId)->lines[0];

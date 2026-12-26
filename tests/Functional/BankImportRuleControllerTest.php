@@ -124,7 +124,7 @@ final class BankImportRuleControllerTest extends WebTestCase
 
         // An invalid form re-renders the editor with 422 instead of saving.
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertGreaterThan(0, $crawler->filter('.invalid-feedback')->count());
+        self::assertGreaterThan(0, $crawler->filter('#bank_import_rule_action_splits_0_pattern_error1')->count());
         self::assertSame(
             'Zinsen\s+([\d,]+)',
             $this->reloadRule($ruleId)->getAction()['splits'][0]['pattern'],

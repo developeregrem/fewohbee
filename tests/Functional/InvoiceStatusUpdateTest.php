@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Entity\Appartment;
+use App\Entity\Enum\InvoiceStatus;
 use App\Entity\Enum\PaymentMeansCode;
 use App\Entity\Invoice;
 use App\Entity\Reservation;
@@ -43,7 +44,7 @@ final class InvoiceStatusUpdateTest extends WebTestCase
         $picker = $crawler->filter('#invoice-form-status [data-controller="invoice-status"]');
         self::assertSame('/invoices/update/'.$invoice->getId().'/status', $picker->attr('data-invoice-status-url-value'));
         self::assertSame('1', $picker->attr('data-invoice-status-status-value'));
-        self::assertCount(4, $picker->filter('.dropdown-menu button[data-action="invoice-status#pick"]'));
+        self::assertCount(4, $picker->filter('button[data-action="invoice-status#pick"]'));
         self::assertSame('true', $picker->filter('button[data-invoice-status-status-param="1"]')->attr('aria-current'));
         // In the dialog the toggle names the status next to its icon
         self::assertStringNotContainsString('visually-hidden', (string) $picker->filter('[data-invoice-status-target="toggle"] [data-invoice-status-label]')->attr('class'));
@@ -62,16 +63,16 @@ final class InvoiceStatusUpdateTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $picker = $crawler->filter('.invoice-status-picker[data-invoice-status-id-value="'.$invoice->getId().'"]');
         self::assertCount(1, $picker);
-        self::assertCount(4, $picker->filter('.dropdown-menu [data-action="invoice-status#pick"]'));
+        self::assertCount(4, $picker->filter('[data-action="invoice-status#pick"]'));
         // A touch screen shows no title: the menu names the payment means itself
-        self::assertSame('Barzahlung', trim($picker->filter('.dropdown-menu .dropdown-header')->text()));
+        self::assertSame('Barzahlung', trim($picker->filter('[data-test="payment-means"]')->text()));
         // In the list only the payment means icon shows, in the colour of the status; the name is
         // there for screen readers
         // and a clock at its corner, so the status does not hang on the colour alone
         $icon = $picker->filter('[data-invoice-status-target="toggle"] [data-invoice-status-icon]');
-        self::assertStringContainsString('text-warning', (string) $icon->attr('class'));
-        self::assertCount(1, $icon->filter('.fa-coins'));
-        self::assertCount(1, $icon->filter('.invoice-status-mark.fa-clock'));
+        self::assertStringContainsString(InvoiceStatus::OPEN->textClass(), (string) $icon->attr('class'));
+        self::assertCount(1, $icon->filter('.'.PaymentMeansCode::CASH->icon()));
+        self::assertCount(1, $icon->filter('.invoice-status-mark.'.InvoiceStatus::OPEN->markIcon()));
         self::assertStringContainsString('visually-hidden', (string) $picker->filter('[data-invoice-status-target="toggle"] [data-invoice-status-label]')->attr('class'));
 
         $this->postStatus($client, $invoice, '2', (string) $picker->attr('data-invoice-status-token-value'));
@@ -182,7 +183,7 @@ final class InvoiceStatusUpdateTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertCount(0, $crawler->filter('[data-controller="invoice-status"]'));
-        self::assertGreaterThan(0, $crawler->filter('.frontdesk-table .invoice-status-icon .fa-coins')->count());
+        self::assertGreaterThan(0, $crawler->filter('.frontdesk-table .invoice-status-icon .'.PaymentMeansCode::CASH->icon())->count());
     }
 
     private function createReservationWith(Invoice $invoice): Reservation

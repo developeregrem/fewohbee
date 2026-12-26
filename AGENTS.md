@@ -295,6 +295,10 @@ nothing behind that other tests would see (settings changed by a test are change
 - Use final test classes with `TestCase`, `WebTestCase` or `KernelTestCase` as appropriate.
 - Name tests by behaviour, follow arrange–act–assert and cover meaningful failure paths,
   especially denied access and invalid input.
+- Find elements by what they are, never by a Bootstrap class or an icon: ids, `name`, `data-*`,
+  `role` and `aria-*` (`[aria-current="page"]`, `[aria-expanded="false"]`), a field's error by its
+  id (`#<field id>_error1`), a flash message by its type (`[data-flash="warning"]`). Only where
+  nothing of that exists, name the element with `data-test="…"` in the template.
 - Run affected checks; broaden the suite when shared behaviour or migration changes warrant it.
   Report skipped or unavailable checks and remaining limitations.
 - PHPStan runs at level 6. Analyse changed PHP files and add no new findings:

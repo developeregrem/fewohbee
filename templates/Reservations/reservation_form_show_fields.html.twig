@@ -24,7 +24,7 @@
             <a class="nav-link{% if tab is defined and tab == 'prices' %} active{% endif %}" href="#prices" data-bs-toggle="tab" data-tab="prices">
                 {{ 'reservation.prices.title'|trans }}
                 {# Invoices are usually created without opening this tab, so a changed price list must show from outside. #}
-                {% if priceListChange is defined and priceListChange is not null %}<span class="badge rounded-pill text-bg-info ms-1" title="{{ 'reservation.price.list_changed.title'|trans }}">!</span>{% endif %}
+                {% if priceListChange is defined and priceListChange is not null %}<span class="badge rounded-pill text-bg-info ms-1" data-test="price-list-changed-mark" title="{{ 'reservation.price.list_changed.title'|trans }}">!</span>{% endif %}
             </a>
         </li>
         {% if guestCheckIn is defined and guestCheckIn %}
@@ -358,7 +358,7 @@
         </div>
         {% if mode is defined and mode == 'edit' and priceListChange is defined and priceListChange is not null %}
             {# Only shown when there is something to decide: the price list changed since the booking. #}
-            <div class="alert alert-info d-flex flex-column flex-md-row align-items-md-center gap-2 mt-3 mb-0">
+            <div class="alert alert-info d-flex flex-column flex-md-row align-items-md-center gap-2 mt-3 mb-0" data-test="price-list-changed">
                 <div class="me-md-auto">
                     <div class="fw-bold">{{ 'reservation.price.list_changed.title'|trans }}</div>
                     {{ 'reservation.price.list_changed.text'|trans({
