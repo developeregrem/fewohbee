@@ -633,6 +633,40 @@ final class McpServerTest extends WebTestCase
         self::assertStringContainsString('not available', $again['content'][0]['text'] ?? '');
     }
 
+    public function testPreviewWarnsAboutMissingBufferNightsWithoutRefusingTheStay(): void
+    {
+        $this->configureMcp(enabled: true, write: true);
+        [, $token] = $this->createUserWithToken(['ROLE_ADMIN'], [ApiScope::MCP_ACCESS, ApiScope::RESERVATIONS_READ, ApiScope::RESERVATIONS_WRITE]);
+        $first = $this->bookingArguments('Gast-Puffer-1', '+800 days');
+        $preview = $this->callTool($token, 'preview_reservation', $first);
+        self::assertFalse($preview['isError'] ?? false, (string) json_encode($preview));
+        $created = $this->callTool($token, 'create_reservation', $first + [
+            'previewToken' => $preview['structuredContent']['previewToken'],
+            'expectedTotal' => $preview['structuredContent']['estimatedTotal'],
+        ]);
+        self::assertTrue($created['structuredContent']['created'] ?? false, (string) json_encode($created));
+
+        // Arrival on the day the first guest departs.
+        $sameDay = $this->bookingArguments('Gast-Puffer-2', '+802 days');
+        $warnings = fn (): string => implode(' ', $this->callTool($token, 'preview_reservation', $sameDay)['structuredContent']['warnings']);
+        self::assertStringNotContainsString('between two bookings', $warnings());
+
+        $this->setBufferNights($first['apartmentId'], 1);
+        try {
+            self::assertStringContainsString('at least 1 free night(s) between two bookings', $warnings());
+        } finally {
+            $this->setBufferNights($first['apartmentId'], 0);
+        }
+    }
+
+    private function setBufferNights(int $apartmentId, int $nights): void
+    {
+        $category = $this->em()->find(Appartment::class, $apartmentId)?->getRoomCategory();
+        self::assertNotNull($category);
+        $category->setBufferNights($nights);
+        $this->em()->flush();
+    }
+
     public function testBookingWithExtras(): void
     {
         $this->configureMcp(enabled: true, write: true);

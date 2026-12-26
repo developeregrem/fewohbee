@@ -75,11 +75,7 @@ class PublicAvailabilityService
 
         $rooms = $this->appartmentRepository->findForPublicBooking($allowedRoomIds, $allowedSubsidiaryIds);
         $roomIdList = array_map(static fn (Appartment $room): int => (int) $room->getId(), $rooms);
-        $occupancyByRoomId = $this->reservationRepository->loadOccupancyByApartmentIdsWithoutStartEnd(
-            $dateFrom,
-            $dateTo,
-            $roomIdList
-        );
+        $occupancyByRoomId = $this->loadOccupancyWithBuffer($rooms, $dateFrom, $dateTo);
         // room blocks make a room unbookable regardless of bed math
         $blockedRoomIds = $this->availabilityService->getBlockedRoomIds($roomIdList, $dateFrom, $dateTo);
 
@@ -235,7 +231,8 @@ class PublicAvailabilityService
         }
 
         // The guest may submit a stale range, so re-check rather than trust the calendar.
-        if (!$this->availabilityService->isRoomAvailable($room, $dateFrom, $dateTo)) {
+        if (!$this->availabilityService->isRoomAvailable($room, $dateFrom, $dateTo)
+            || $this->availabilityService->violatesBufferNights($room, $dateFrom, $dateTo)) {
             return [];
         }
 
@@ -288,6 +285,34 @@ class PublicAvailabilityService
             'primaryImage' => $category instanceof RoomCategory ? $this->buildPrimaryImageData($category) : null,
             'images' => $category instanceof RoomCategory ? $this->buildImageData($category) : [],
         ]];
+    }
+
+    /**
+     * Occupancy of the rooms during the stay, where a reservation also counts when it only comes
+     * closer than the buffer nights of its room. One query per buffer length in use, so a single
+     * one as long as no category keeps a buffer.
+     *
+     * @param Appartment[] $rooms
+     *
+     * @return array<int, array{reservationCount: int, persons: int}> keyed by room id
+     */
+    private function loadOccupancyWithBuffer(array $rooms, \DateTimeImmutable $dateFrom, \DateTimeImmutable $dateTo): array
+    {
+        $roomIdsByBuffer = [];
+        foreach ($rooms as $room) {
+            $roomIdsByBuffer[$this->availabilityService->getBufferNights($room)][] = (int) $room->getId();
+        }
+
+        $occupancy = [];
+        foreach ($roomIdsByBuffer as $bufferNights => $roomIds) {
+            $occupancy += $this->reservationRepository->loadOccupancyByApartmentIdsWithoutStartEnd(
+                $dateFrom->modify(sprintf('-%d days', $bufferNights)),
+                $dateTo->modify(sprintf('+%d days', $bufferNights)),
+                $roomIds,
+            );
+        }
+
+        return $occupancy;
     }
 
     /**

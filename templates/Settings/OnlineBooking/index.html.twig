@@ -416,36 +416,59 @@ window.addEventListener('message', ({ source, origin, data }) => {
                                 :description="'online_booking.settings.section_restrictions_desc'|trans"/>
             <form method="post" action="{{ path('settings.online_booking.save_category_restrictions') }}">
                 <input type="hidden" name="_token" value="{{ csrf_token('ob_category_restrictions') }}">
-                <div class="table-responsive">
-                    <table class="table align-middle data-table mb-0">
-                        <thead>
+                {% set bufferNightsHelp %}
+                    <span class="ms-1 text-body-secondary" data-bs-toggle="tooltip"
+                          title="{{ 'online_booking.settings.restriction_buffer_nights_help'|trans }}">
+                        <i class="fas fa-circle-question"></i>
+                    </span>
+                {% endset %}
+                {# On phones each category is a block of its own, with the column names next to the fields #}
+                <table class="table align-middle data-table data-table-stack mb-0">
+                    <thead>
+                        <tr>
+                            <th>{{ 'online_booking.settings.restriction_category'|trans }}</th>
+                            <th class="text-center text-wrap">{{ 'online_booking.settings.restriction_max_rooms'|trans }}</th>
+                            <th class="text-center text-wrap">{{ 'online_booking.settings.restriction_min_occupancy'|trans }}</th>
+                            <th class="text-center text-wrap">{{ 'online_booking.settings.restriction_buffer_nights'|trans }}{{ bufferNightsHelp }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for category in categories %}
+                            {% set catId = category.id %}
+                            {% set limit = limitsByCategory[catId] ?? null %}
                             <tr>
-                                <th>{{ 'online_booking.settings.restriction_category'|trans }}</th>
-                                <th class="text-center text-wrap">{{ 'online_booking.settings.restriction_max_rooms'|trans }}</th>
-                                <th class="text-center text-wrap">{{ 'online_booking.settings.restriction_min_occupancy'|trans }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for category in categories %}
-                                {% set catId = category.id %}
-                                {% set limit = limitsByCategory[catId] ?? null %}
-                                <tr>
-                                    <td class="fw-semibold">{{ category.name }}</td>
-                                    <td class="text-center">
-                                        <input type="number" name="max_rooms_{{ catId }}" class="form-control form-control-sm text-center mx-auto booking-rule-limit-input"
+                                <td class="fw-semibold">{{ category.name }}</td>
+                                <td class="text-center">
+                                    <div class="d-flex d-md-block justify-content-between align-items-center mt-2 mt-md-0">
+                                        <span class="d-md-none small text-body-secondary">{{ 'online_booking.settings.restriction_max_rooms'|trans }}</span>
+                                        <input type="number" name="max_rooms_{{ catId }}" class="form-control form-control-sm text-center mx-md-auto booking-rule-limit-input"
                                                value="{{ limit ? limit.maxRooms : '' }}" min="1" max="999" placeholder="-"
                                                aria-label="{{ 'online_booking.settings.restriction_max_rooms'|trans }}: {{ category.name }}">
-                                    </td>
-                                    <td class="text-center">
-                                        <input type="number" name="min_occupancy_{{ catId }}" class="form-control form-control-sm text-center mx-auto booking-rule-limit-input"
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex d-md-block justify-content-between align-items-center mt-2 mt-md-0">
+                                        <span class="d-md-none small text-body-secondary">{{ 'online_booking.settings.restriction_min_occupancy'|trans }}</span>
+                                        <input type="number" name="min_occupancy_{{ catId }}" class="form-control form-control-sm text-center mx-md-auto booking-rule-limit-input"
                                                value="{{ limit ? limit.minOccupancy : '' }}" min="1" max="99" placeholder="-"
                                                aria-label="{{ 'online_booking.settings.restriction_min_occupancy'|trans }}: {{ category.name }}">
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex d-md-block justify-content-between align-items-center mt-2 mt-md-0">
+                                        <span class="d-md-none small text-body-secondary">{{ 'online_booking.settings.restriction_buffer_nights'|trans }}{{ bufferNightsHelp }}</span>
+                                        <select name="buffer_nights_{{ catId }}" class="form-select form-select-sm w-auto mx-md-auto"
+                                                aria-label="{{ 'online_booking.settings.restriction_buffer_nights'|trans }}: {{ category.name }}">
+                                            {% for nights in 0..constant('App\\Entity\\RoomCategory::MAX_BUFFER_NIGHTS') %}
+                                                <option value="{{ nights }}"{{ nights == category.bufferNights ? ' selected' }}>{{ 'online_booking.settings.restriction_buffer_nights_option'|trans({'%count%': nights}) }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
                 <div class="card-footer text-end">
                     <button class="btn btn-primary" type="submit">{{ 'online_booking.settings.restrictions_save'|trans }}</button>
                 </div>

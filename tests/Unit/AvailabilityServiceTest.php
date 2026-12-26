@@ -8,11 +8,13 @@ use App\Entity\Appartment;
 use App\Entity\Enum\RoomCategoryKind;
 use App\Entity\Reservation;
 use App\Entity\RoomBlock;
+use App\Entity\RoomCategory;
 use App\Entity\Subsidiary;
 use App\Repository\AppartmentRepository;
 use App\Repository\ReservationRepository;
 use App\Repository\RoomBlockRepository;
 use App\Service\AvailabilityService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class AvailabilityServiceTest extends TestCase
@@ -342,6 +344,105 @@ final class AvailabilityServiceTest extends TestCase
         $occupied = $service->getOccupiedNightsForRoom($room, new \DateTimeImmutable('2026-08-01'), new \DateTimeImmutable('2026-08-06'));
 
         self::assertSame(['2026-08-03'], array_keys($occupied));
+    }
+
+    /** The room is taken from the 10th to the 15th; a buffer night belongs to nobody. */
+    #[DataProvider('staysNextToAReservation')]
+    public function testBufferNightsSeparateAStayFromItsNeighbours(int $bufferNights, string $arrival, string $departure, bool $violated): void
+    {
+        $service = $this->serviceWithReservation('2026-08-10', '2026-08-15');
+        $room = self::makeRoomWithBuffer($bufferNights);
+        [$from, $to] = [new \DateTimeImmutable($arrival), new \DateTimeImmutable($departure)];
+
+        self::assertSame($violated, $service->violatesBufferNights($room, $from, $to));
+        // Staff and calendar imports ask this question: a missing buffer is no double booking.
+        self::assertTrue($service->isRoomAvailable($room, $from, $to));
+    }
+
+    /** @return iterable<string, array{int, string, string, bool}> */
+    public static function staysNextToAReservation(): iterable
+    {
+        yield 'no buffer, departure on the arrival day' => [0, '2026-08-07', '2026-08-10', false];
+        yield 'no buffer, arrival on the departure day' => [0, '2026-08-15', '2026-08-18', false];
+        yield 'one night, departure on the arrival day' => [1, '2026-08-07', '2026-08-10', true];
+        yield 'one night, departure the day before' => [1, '2026-08-07', '2026-08-09', false];
+        yield 'one night, arrival on the departure day' => [1, '2026-08-15', '2026-08-18', true];
+        yield 'one night, arrival the day after' => [1, '2026-08-16', '2026-08-18', false];
+        yield 'two nights, departure the day before' => [2, '2026-08-06', '2026-08-09', true];
+        yield 'two nights, departure two days before' => [2, '2026-08-06', '2026-08-08', false];
+        yield 'two nights, arrival the day after' => [2, '2026-08-16', '2026-08-18', true];
+        yield 'two nights, arrival two days after' => [2, '2026-08-17', '2026-08-18', false];
+    }
+
+    public function testSharedRoomKeepsNoBufferNights(): void
+    {
+        $service = $this->serviceWithReservation('2026-08-10', '2026-08-15');
+        $room = self::makeRoomWithBuffer(1)->setMultipleOccupancy(true);
+
+        self::assertSame(0, $service->getBufferNights($room));
+        self::assertFalse($service->violatesBufferNights($room, new \DateTimeImmutable('2026-08-15'), new \DateTimeImmutable('2026-08-18')));
+    }
+
+    /**
+     * What the guest calendar offers and what the booking accepts must never differ, also for a
+     * reservation that lies outside the loaded window and only reaches into it with its buffer.
+     */
+    public function testCalendarOffersExactlyTheStaysTheBufferAllows(): void
+    {
+        $day = static fn (int $offset): \DateTimeImmutable => new \DateTimeImmutable('2026-08-05')->modify(sprintf('+%d days', $offset));
+        foreach ([0, 1, 2] as $bufferNights) {
+            $room = self::makeRoomWithBuffer($bufferNights);
+            foreach ([['2026-08-10', '2026-08-15'], ['2026-08-01', '2026-08-05'], ['2026-08-20', '2026-08-25']] as [$start, $end]) {
+                $service = $this->serviceWithReservation($start, $end);
+                $occupied = $service->getOccupiedNightsForRoom($room, $day(0), $day(15));
+
+                for ($first = 0; $first < 15; ++$first) {
+                    for ($last = $first + 1; $last <= 15; ++$last) {
+                        $offered = array_all(range($first, $last - 1), static fn (int $night): bool => !isset($occupied[$day($night)->format('Y-m-d')]));
+                        $accepted = $service->isRoomAvailable($room, $day($first), $day($last))
+                            && !$service->violatesBufferNights($room, $day($first), $day($last));
+
+                        self::assertSame($accepted, $offered, sprintf('buffer %d, reservation %s to %s, stay %s to %s', $bufferNights, $start, $end, $day($first)->format('Y-m-d'), $day($last)->format('Y-m-d')));
+                    }
+                }
+            }
+        }
+    }
+
+    public function testRoomBlocksKeepNoBufferInTheCalendar(): void
+    {
+        $room = self::makeRoomWithBuffer(1);
+        $blockRepo = $this->createStub(RoomBlockRepository::class);
+        $blockRepo->method('findForPeriod')->willReturn([self::makeBlock($room, '2026-08-03', '2026-08-04')]);
+        $service = new AvailabilityService($this->createStub(ReservationRepository::class), $blockRepo, $this->createStub(AppartmentRepository::class));
+
+        $occupied = $service->getOccupiedNightsForRoom($room, new \DateTimeImmutable('2026-08-01'), new \DateTimeImmutable('2026-08-06'));
+
+        self::assertSame(['2026-08-03'], array_keys($occupied));
+    }
+
+    /** One reservation of room 1 behind repositories that select by period like the real ones. */
+    private function serviceWithReservation(string $start, string $end): AvailabilityService
+    {
+        $overlaps = static fn (\DateTimeInterface $from, \DateTimeInterface $to): bool => $start < $to->format('Y-m-d') && $end > $from->format('Y-m-d');
+        $reservationRepo = $this->createStub(ReservationRepository::class);
+        $reservationRepo->method('loadReservationsForApartmentWithoutStartEnd')->willReturnCallback(
+            static fn (\DateTimeInterface $from, \DateTimeInterface $to): array => $overlaps($from, $to) ? [self::makeReservation(1, $start, $end)] : [],
+        );
+        $reservationRepo->method('loadBlockingSpansForPeriod')->willReturnCallback(
+            static fn (\DateTimeInterface $from, \DateTimeInterface $to): array => $overlaps($from, $to) ? [['appartmentId' => 1, 'startDate' => $start, 'endDate' => $end]] : [],
+        );
+
+        return new AvailabilityService($reservationRepo, $this->createStub(RoomBlockRepository::class), $this->createStub(AppartmentRepository::class));
+    }
+
+    private static function makeRoomWithBuffer(int $bufferNights): Appartment
+    {
+        $room = self::makeRoom(1);
+        $room->setObject(new Subsidiary());
+        $room->setRoomCategory(new RoomCategory()->setBufferNights($bufferNights));
+
+        return $room;
     }
 
     /**

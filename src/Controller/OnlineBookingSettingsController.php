@@ -111,7 +111,10 @@ class OnlineBookingSettingsController extends AbstractController
         ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 
-    /** Saves online room-count and occupancy limits; minimum stays live in the shared rule editor. */
+    /**
+     * Saves what is set per room category: the online room-count and occupancy limits and the
+     * buffer nights. Minimum stays live in the shared rule editor.
+     */
     #[Route('/restrictions/categories', name: 'settings.online_booking.save_category_restrictions', methods: ['POST'])]
     public function saveCategoryRestrictions(
         Request $request,
@@ -132,6 +135,10 @@ class OnlineBookingSettingsController extends AbstractController
             $catId = $category->getId();
             $maxRooms = $this->parseNullableInt($request->request->get('max_rooms_'.$catId));
             $minOccupancy = $this->parseNullableInt($request->request->get('min_occupancy_'.$catId));
+
+            // Kept on the category itself: how long a room takes to prepare is no matter of
+            // the online booking alone, unlike the limits below.
+            $category->setBufferNights($this->parseNullableInt($request->request->get('buffer_nights_'.$catId)) ?? 0);
 
             // Room limit + min occupancy
             $limit = $limitsByCategory[$catId] ?? null;

@@ -39,7 +39,7 @@ use Symfony\Component\Uid\Uuid;
  *
  * Rules applied: valid period, active room with enough beds, free for the whole stay (checked again
  * under a row lock on the room when saving), existing status and origin, "at least one adult" when
- * guest categories are used, extras only from the misc prices that apply to the stay. Online booking restrictions (minimum stay, closed arrival, ...) do not
+ * guest categories are used, extras only from the misc prices that apply to the stay. Online booking restrictions (minimum stay, closed arrival, buffer nights, ...) do not
  * block — staff may override them in the back office as well — but are reported as warnings.
  * An existing customer is only linked, never modified.
  */
@@ -269,16 +269,23 @@ class ReservationBookingService
             return [];
         }
 
+        $warnings = [];
         $result = $this->bookingRestrictionService->checkStay($category, $request->arrival, $request->departure);
-        if ($result->isAllowed()) {
-            return [];
+        if (!$result->isAllowed()) {
+            $warnings[] = sprintf(
+                'Online booking restriction "%s" applies%s; staff bookings are still allowed.',
+                $result->reason?->value,
+                null !== $result->ruleDate ? ' on '.$result->ruleDate->format('Y-m-d') : ''
+            );
+        }
+        if ($this->availabilityService->violatesBufferNights($apartment, $request->arrival, $request->departure)) {
+            $warnings[] = sprintf(
+                'Online booking keeps at least %d free night(s) between two bookings of this room, and this stay leaves fewer; staff bookings are still allowed.',
+                $this->availabilityService->getBufferNights($apartment),
+            );
         }
 
-        return [sprintf(
-            'Online booking restriction "%s" applies%s; staff bookings are still allowed.',
-            $result->reason?->value,
-            null !== $result->ruleDate ? ' on '.$result->ruleDate->format('Y-m-d') : ''
-        )];
+        return $warnings;
     }
 
     private function resolveCustomer(ReservationBookingRequest $request): Customer

@@ -20,6 +20,8 @@ class RoomCategory implements ContentTranslatable
 
     public const ACRONYM_MAX_LENGTH = 5;
 
+    public const MAX_BUFFER_NIGHTS = 2;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -59,6 +61,14 @@ class RoomCategory implements ContentTranslatable
     #[ORM\Column(name: 'min_full_payers', type: 'integer', options: ['default' => 0])]
     #[Assert\GreaterThanOrEqual(0)]
     private int $minFullPayers = 0;
+
+    /**
+     * Nights a room of this category stays free before and after every reservation, so there is
+     * time to prepare it: 1 rules out an arrival on the day another guest departs. It limits what
+     * guests can book themselves; staff may still book back to back.
+     */
+    #[ORM\Column(name: 'buffer_nights', type: 'smallint', options: ['default' => 0])]
+    private int $bufferNights = 0;
 
     /**
      * Assigned amenities (e.g. WiFi, parking) — displayed as icons on the public booking page
@@ -136,6 +146,19 @@ class RoomCategory implements ContentTranslatable
     public function setMinFullPayers(int $minFullPayers): self
     {
         $this->minFullPayers = max(0, $minFullPayers);
+
+        return $this;
+    }
+
+    #[TemplateIgnore]
+    public function getBufferNights(): int
+    {
+        return $this->bufferNights;
+    }
+
+    public function setBufferNights(int $bufferNights): self
+    {
+        $this->bufferNights = max(0, min(self::MAX_BUFFER_NIGHTS, $bufferNights));
 
         return $this;
     }

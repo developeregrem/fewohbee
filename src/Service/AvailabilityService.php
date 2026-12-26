@@ -160,6 +160,32 @@ class AvailabilityService
     }
 
     /**
+     * Nights to keep free around the reservations of a room, see RoomCategory::$bufferNights.
+     * A shared room has none: its beds change guests independently of each other.
+     */
+    public function getBufferNights(Appartment $room): int
+    {
+        return $room->isMultipleOccupancy() ? 0 : ($room->getRoomCategory()?->getBufferNights() ?? 0);
+    }
+
+    /**
+     * Whether a stay leaves fewer free nights to a neighbouring reservation than the room needs.
+     * Kept apart from {@see isRoomAvailable()}: a missing buffer is no double booking, so it must
+     * neither stop staff nor turn an imported portal booking into a conflict. Room blocks need no
+     * buffer, the operator sets their dates by hand.
+     */
+    public function violatesBufferNights(Appartment $room, \DateTimeImmutable $arrival, \DateTimeImmutable $departure): bool
+    {
+        $bufferNights = $this->getBufferNights($room);
+
+        return $bufferNights > 0 && [] !== $this->getConflictingReservations(
+            $room,
+            $arrival->modify(sprintf('-%d days', $bufferNights)),
+            $departure->modify(sprintf('+%d days', $bufferNights)),
+        );
+    }
+
+    /**
      * Room blocks truly overlapping the period (a block may start on a departure day).
      *
      * @return RoomBlock[]
@@ -254,10 +280,12 @@ class AvailabilityService
     }
 
     /**
-     * Occupied nights of a single room, for the public availability calendar.
+     * Nights of a single room a guest cannot book, for the public availability calendar.
      *
      * Half-open like every other availability query: a departure day is not an
-     * occupied night, so it stays selectable as the next guest's arrival day.
+     * occupied night, so it stays selectable as the next guest's arrival day —
+     * unless the room keeps buffer nights around its reservations, which count
+     * as occupied here.
      *
      * @return array<string, true> set of occupied nights (Y-m-d) within [$from, $toExclusive)
      */
@@ -267,11 +295,21 @@ class AvailabilityService
         // Scoping to the room's own property keeps the query small; the spans are
         // filtered down to this room anyway, so the wider fallback stays correct.
         $objectId = $room->getObject()->getId() ?? 'all';
+        // A reservation just outside the window still reaches into it with its buffer.
+        $before = sprintf('-%d days', $this->getBufferNights($room));
+        $after = sprintf('+%d days', $this->getBufferNights($room));
 
-        $spans = array_values(array_filter(
-            $this->reservationRepository->loadBlockingSpansForPeriod($from, $toExclusive, $objectId),
-            static fn (array $span): bool => (int) $span['appartmentId'] === $roomId
-        ));
+        $spans = [];
+        foreach ($this->reservationRepository->loadBlockingSpansForPeriod($from->modify($before), $toExclusive->modify($after), $objectId) as $span) {
+            if ((int) $span['appartmentId'] !== $roomId) {
+                continue;
+            }
+            $spans[] = [
+                'appartmentId' => $roomId,
+                'startDate' => new \DateTimeImmutable($span['startDate'])->modify($before)->format('Y-m-d'),
+                'endDate' => new \DateTimeImmutable($span['endDate'])->modify($after)->format('Y-m-d'),
+            ];
+        }
 
         foreach ($this->roomBlockRepository->findForPeriod($from, $toExclusive, $objectId) as $block) {
             if ((int) $block->getAppartment()->getId() !== $roomId) {

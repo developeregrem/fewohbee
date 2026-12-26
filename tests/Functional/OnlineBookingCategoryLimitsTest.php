@@ -15,7 +15,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 /**
  * How many rooms of a category go online and from how many guests they are offered. These
  * limits are not day-dependent, so they stayed out of the booking rules — and had no
- * coverage until now.
+ * coverage until now. The buffer nights of a category are set in the same table.
  */
 final class OnlineBookingCategoryLimitsTest extends WebTestCase
 {
@@ -32,6 +32,7 @@ final class OnlineBookingCategoryLimitsTest extends WebTestCase
             // The limits live in the booking rules tab, next to the other booking restrictions.
             self::assertSelectorExists(sprintf('#tab-booking-rules input[name="max_rooms_%d"]', $category->getId()));
             self::assertSelectorExists(sprintf('#tab-booking-rules input[name="min_occupancy_%d"]', $category->getId()));
+            self::assertSelectorExists(sprintf('#tab-booking-rules select[name="buffer_nights_%d"]', $category->getId()));
         }
     }
 
@@ -58,6 +59,23 @@ final class OnlineBookingCategoryLimitsTest extends WebTestCase
         self::assertNull($this->limits()->findOneBy(['roomCategory' => $id]));
     }
 
+    public function testBufferNightsAreStoredWithoutALimitAndShownAgain(): void
+    {
+        $client = $this->authenticatedClient();
+        $id = (int) $this->em()->getRepository(RoomCategory::class)->findOneBy([])->getId();
+
+        $this->submitLimits($client, $id, '', '', '1');
+        self::assertResponseRedirects('/settings/online-booking?tab=tab-booking-rules#booking-rule-limits');
+        self::assertSame(1, $this->bufferNights($id));
+        self::assertNull($this->limits()->findOneBy(['roomCategory' => $id]));
+
+        $crawler = $client->request('GET', '/settings/online-booking');
+        self::assertSame('1', $crawler->filter(sprintf('select[name="buffer_nights_%d"] option[selected]', $id))->attr('value'));
+
+        $this->submitLimits($client, $id, '', '', '0');
+        self::assertSame(0, $this->bufferNights($id));
+    }
+
     public function testInvalidCsrfTokenChangesNothing(): void
     {
         $client = $this->authenticatedClient();
@@ -67,10 +85,12 @@ final class OnlineBookingCategoryLimitsTest extends WebTestCase
         $client->request('POST', '/settings/online-booking/restrictions/categories', [
             '_token' => 'invalid',
             'max_rooms_'.$id => '4',
+            'buffer_nights_'.$id => '2',
         ]);
 
         self::assertResponseRedirects('/settings/online-booking?tab=tab-booking-rules');
         self::assertNull($this->limits()->findOneBy(['roomCategory' => $id]));
+        self::assertSame(0, $this->bufferNights($id));
     }
 
     public function testAnonymousUserCannotChangeLimits(): void
@@ -82,13 +102,21 @@ final class OnlineBookingCategoryLimitsTest extends WebTestCase
     }
 
     /** Posts the category form the way the settings page renders it. */
-    private function submitLimits(KernelBrowser $client, int $categoryId, string $maxRooms, string $minOccupancy): void
+    private function submitLimits(KernelBrowser $client, int $categoryId, string $maxRooms, string $minOccupancy, string $bufferNights = '0'): void
     {
         $crawler = $client->request('GET', '/settings/online-booking');
         $form = $crawler->filter('form[action="/settings/online-booking/restrictions/categories"]')->form();
         $form['max_rooms_'.$categoryId] = $maxRooms;
         $form['min_occupancy_'.$categoryId] = $minOccupancy;
+        $form['buffer_nights_'.$categoryId] = $bufferNights;
         $client->submit($form);
+    }
+
+    private function bufferNights(int $categoryId): int
+    {
+        $this->em()->clear();
+
+        return $this->em()->find(RoomCategory::class, $categoryId)?->getBufferNights() ?? throw new \RuntimeException('Category missing.');
     }
 
     protected function tearDown(): void
@@ -98,6 +126,9 @@ final class OnlineBookingCategoryLimitsTest extends WebTestCase
             if ($em->isOpen()) {
                 foreach ($this->limits()->findAll() as $limit) {
                     $em->remove($limit);
+                }
+                foreach ($em->getRepository(RoomCategory::class)->findAll() as $category) {
+                    $category->setBufferNights(0);
                 }
                 $em->flush();
             }
