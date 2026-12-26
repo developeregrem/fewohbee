@@ -315,6 +315,9 @@
             return;
         }
 
+        // Only a switch by the guest: when the page restores the accommodation, the dates
+        // in the form are the ones to restore next.
+        var switched = this.room !== null;
         this.room = roomUuid;
         // Travels with every step: the booking flow resolves the room from it.
         if (this.roomInput) {
@@ -324,6 +327,12 @@
         this.rules = {};
         this.loadedMonths = {};
         this.clearSelection();
+        if (switched) {
+            // The calendar no longer shows the period, so the form must not submit it
+            // unseen for the new accommodation.
+            this.clearForm();
+            this.describeSelection();
+        }
 
         var capacity = 0;
         this.root.querySelectorAll('[data-fhb-room]').forEach(function (candidate) {

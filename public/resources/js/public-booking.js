@@ -271,12 +271,11 @@
      * the page. The check mirrors the server rule in
      * PublicBookingService::validateOccupancySelectionAgainstAvailability(): the
      * quantities add up to the searched room count and their occupancies to the
-     * party size. Both targets are read from the live step 1 fields, because that
-     * is what the server validates against. Once they differ from the search the
-     * offer was built for, the offer is stale — its limits and prices belong to
-     * the old search — so the guest is sent back to check availability again.
-     * The server stays the authority for everything else (per-category limits,
-     * prices).
+     * party size. Both targets are read from the step 1 fields, because that is what
+     * the server validates against. Once the guest changes those, the whole offer is
+     * hidden (public-booking-changes.js), so here they are always the ones it was
+     * built for. The server stays the authority for everything else (per-category
+     * limits, prices).
      */
     function initRoomSelection(form) {
         var status = form.querySelector('[data-fhb-selection-status]');
@@ -287,9 +286,6 @@
         }
 
         var labels = JSON.parse(status.dataset.fhbSelectionLabels || '{}');
-        // The search the offer was built for; 0 when unknown.
-        var offeredRooms = parseInt(status.dataset.fhbSelectionOfferedRooms || '0', 10);
-        var offeredGuests = parseInt(status.dataset.fhbSelectionOfferedGuests || '0', 10);
 
         function target(name) {
             var field = form.querySelector('[name="' + name + '"]');
@@ -312,9 +308,7 @@
             var roomsTarget = target('roomsCount');
             var guestsTarget = target('persons');
             var state = 'complete';
-            if ((offeredRooms > 0 && roomsTarget !== offeredRooms) || (offeredGuests > 0 && guestsTarget !== offeredGuests)) {
-                state = 'searchChanged';
-            } else if (rooms === 0) {
+            if (rooms === 0) {
                 state = 'none';
             } else if (rooms < roomsTarget) {
                 state = 'roomsMissing';

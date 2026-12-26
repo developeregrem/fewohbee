@@ -31,6 +31,8 @@ final readonly class PublicBookingRequest
         public BookerInput $booker,
         /** Grand total in cents the guest saw in the summary; null when the form did not send it. */
         public ?int $quotedTotal = null,
+        /** Key of the selection that summary was built for; null when the form did not send it. */
+        public ?string $quotedSelection = null,
     ) {
     }
 }

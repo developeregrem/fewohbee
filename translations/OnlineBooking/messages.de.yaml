@@ -21,6 +21,7 @@ online_booking:
     invalid_status_config: "Die Statuskonfiguration der Onlinebuchung ist ungültig."
     reservation_origin_missing: "Die konfigurierte Reservierungsherkunft fehlt oder ist ungültig."
     price_changed: "Der Preis hat sich in der Zwischenzeit geändert. Bitte prüfen Sie den neuen Gesamtpreis und senden Sie die Buchung erneut ab."
+    selection_changed: "Die Auswahl passte nicht mehr zur angezeigten Zusammenfassung. Bitte prüfen Sie die aktualisierte Zusammenfassung und senden Sie die Buchung erneut ab."
     dates_required: "Bitte geben Sie ein gültiges An- und Abreisedatum ein."
     invalid_dates: "Bitte geben Sie gültige Datumswerte ein."
     departure_after_arrival: "Das Abreisedatum muss nach dem Anreisedatum liegen."
@@ -234,6 +235,7 @@ online_booking:
       next_months: "Nächste Monate"
       jump_to_month: "Monat wählen"
       continue: "Preise anzeigen"
+      selection_changed: "Die Auswahl hat sich geändert. Mit „Preise anzeigen“ erscheint das passende Angebot."
       pick_arrival: "Bitte Anreisetag im Kalender wählen."
       your_offer: "Dein Angebot"
       no_price_for_party: "{1} Für 1 Gast ist bei dieser Unterkunft kein Preis hinterlegt. Bitte passe die Anzahl an oder frag direkt bei uns nach.|]1,Inf] Für %count% Gäste ist bei dieser Unterkunft kein Preis hinterlegt. Bitte passe die Anzahl an oder frag direkt bei uns nach."
@@ -250,6 +252,7 @@ online_booking:
       guests_too_few: "Die gewählten Zimmer bieten Platz für weniger Gäste. Wählen Sie eine größere Belegung oder erhöhen Sie oben die Zimmeranzahl und prüfen Sie die Verfügbarkeit erneut."
       guests_too_many: "Die gewählte Belegung ist für mehr Gäste als angegeben. Bitte wählen Sie eine kleinere Belegung."
       search_changed: "Sie haben die Suche geändert. Bitte prüfen Sie oben die Verfügbarkeit erneut."
+      selection_changed: "Die Auswahl hat sich geändert. Mit „Weiter“ wird die Zusammenfassung aktualisiert."
     view_photos: "Fotos ansehen (%count%)"
     table:
       type: "Typ"

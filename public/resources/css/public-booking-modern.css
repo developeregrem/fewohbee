@@ -256,6 +256,11 @@
     font-weight: 500;
 }
 
+.fhb-step:not(.is-done) .fhb-step-marker > i,
+.fhb-step.is-done .fhb-step-number {
+    display: none;
+}
+
 .fhb-step.is-done .fhb-step-marker {
     background: color-mix(in srgb, var(--fhb-primary) 12%, transparent);
     border-color: color-mix(in srgb, var(--fhb-primary) 35%, transparent);
@@ -907,10 +912,16 @@
 
 /* Hint above the continue button while the room selection does not add up.
    Empty, it takes no space but stays rendered as live region. */
-.fhb-selection-status {
+.fhb-selection-status,
+.fhb-changed-hint {
     color: var(--fhb-text-muted);
     font-size: 0.875rem;
     margin: 0;
+}
+
+.fhb-changed-hint:not(:empty) {
+    margin-top: 0.6rem;
+    text-align: right;
 }
 
 .fhb-selection-status:not(:empty) {
@@ -1112,6 +1123,10 @@
 
     .fhb-actions .btn {
         width: 100%;
+    }
+
+    .fhb-changed-hint:not(:empty) {
+        text-align: left;
     }
 }
 

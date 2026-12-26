@@ -21,6 +21,7 @@ online_booking:
     invalid_status_config: "Online booking status configuration is invalid."
     reservation_origin_missing: "Configured reservation origin is missing or invalid."
     price_changed: "The price has changed in the meantime. Please check the new total and submit your booking again."
+    selection_changed: "Your selection no longer matched the summary shown. Please check the updated summary and submit your booking again."
     dates_required: "Please provide a valid arrival and departure date."
     invalid_dates: "Please provide valid dates."
     departure_after_arrival: "Departure date must be after arrival date."
@@ -234,6 +235,7 @@ online_booking:
       next_months: "Next months"
       jump_to_month: "Choose month"
       continue: "Show prices"
+      selection_changed: "Your selection has changed. Choose “Show prices” to see the matching offer."
       pick_arrival: "Please pick an arrival day in the calendar."
       your_offer: "Your offer"
       no_price_for_party: "{1} There is no price for 1 guest at this accommodation. Please adjust the count or contact us directly.|]1,Inf] There is no price for %count% guests at this accommodation. Please adjust the count or contact us directly."
@@ -250,6 +252,7 @@ online_booking:
       guests_too_few: "The chosen rooms hold fewer guests than your party. Choose a larger occupancy, or increase the number of rooms above and check availability again."
       guests_too_many: "The chosen occupancy is for more guests than you entered. Please choose a smaller occupancy."
       search_changed: "You have changed your search. Please check availability again above."
+      selection_changed: "Your selection has changed. Choose “Continue” to update the summary."
     view_photos: "View photos (%count%)"
     table:
       type: "Type"

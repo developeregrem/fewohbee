@@ -1,56 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { after, before } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { baseUrl, uiTest } from './support/app.mjs';
-import { launch } from './support/browser.mjs';
-import { runSql } from './support/database.mjs';
+import { uiTest } from './support/app.mjs';
+import { dateIn, day, monthIn, onlineBooking, quotedTotal, showMonth, submitStep } from './support/public_booking.mjs';
 
-const fixture = fileURLToPath(new URL('../Fixtures/public_booking_prices.php', import.meta.url));
-const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
+const booking = onlineBooking({ width: 360, height: 800, touch: true });
 const details = '[data-fhb-price-details]';
 
-function runFixture(...args) {
-    return execFileSync(process.env.PHP_BIN || 'php', [fixture, ...args], {
-        cwd: projectRoot,
-        encoding: 'utf8',
-        env: { ...process.env, APP_ENV: 'test' },
-    });
-}
-
-let snapshot;
-let browserPage;
-before(async () => {
-    snapshot = runFixture();
-    browserPage = await launch({ width: 360, height: 800, touch: true });
-});
-after(async () => {
-    try {
-        await browserPage?.close();
-    } finally {
-        if (snapshot) {
-            runFixture(snapshot);
-        }
-    }
-});
-
-function dateIn(days) {
-    const date = new Date();
-    date.setUTCDate(date.getUTCDate() + days);
-    return date.toISOString().slice(0, 10);
-}
-
-async function submitStep(page, intent) {
-    // Let the public form's ordinary minimum elapsed time expire.
-    await page.waitFor(() => {
-        const startedAt = Number(document.querySelector('[name="form_started_at"]').value);
-        return Date.now() / 1000 - startedAt >= 3;
-    });
-    await page.tap(`button[name="intent"][value="${intent}"]`);
-}
-
 async function checkMandatoryRoomPrices(page) {
-    await page.goto(`${baseUrl}/book?embed=1&lang=de`);
     await page.fill('#dateFrom', dateIn(35));
     await page.fill('#dateTo', dateIn(39));
     await page.fill('#adults', '3');
@@ -93,29 +48,27 @@ async function checkMandatoryRoomPrices(page) {
         .map((el) => el.value)), ['1', '1']);
 
     await submitStep(page, 'preview');
-    await page.waitFor(() => !!document.querySelector('[name="quotedTotal"]'));
     assert.match(await page.text('form'), /Endreinigung × 2\s+80,00/);
     assert.match(await page.text('form'), /Servicepauschale × 2\s+16,00/);
     // The two room cards add up to what is booked.
-    assert.equal(Number(await page.attribute('[name="quotedTotal"]', 'value')), 50400);
+    assert.equal(await quotedTotal(page), 50400);
 }
 
 for (const theme of ['modern', 'classic']) {
-    uiTest(`phone booking charges flat cleaning once for each room in ${theme}`, () => browserPage, async (page) => {
-        runSql(`UPDATE online_booking_config SET theme = '${theme}' WHERE id = ${Number(JSON.parse(snapshot).configId)}`);
+    uiTest(`phone booking charges flat cleaning once for each room in ${theme}`, booking.page, async (page) => {
+        await booking.open({ theme });
         await checkMandatoryRoomPrices(page);
     });
 }
 
-uiTest('a calendar booking shows the mandatory price for the selected room', () => browserPage, async (page) => {
-    runSql(`UPDATE online_booking_config SET theme = 'modern', mode = 'calendar' WHERE id = ${Number(JSON.parse(snapshot).configId)}`);
-    await page.goto(`${baseUrl}/book?embed=1&lang=de`);
+uiTest('a calendar booking shows the mandatory price for the selected room', booking.page, async (page) => {
+    await booking.open({ mode: 'calendar' });
     await page.tap('[data-fhb-room][data-fhb-capacity="2"]');
     await page.fill('#adults', '2');
-    const month = dateIn(65).slice(0, 7);
-    await page.fill('[data-fhb-calendar-jump]', month);
-    await page.tap(`[data-fhb-day="${month}-04"]:enabled`);
-    await page.tap(`[data-fhb-day="${month}-08"]:enabled`);
+    const month = monthIn(65);
+    await showMonth(page, month);
+    await page.tap(day(month, 4, ':enabled'));
+    await page.tap(day(month, 8, ':enabled'));
     await submitStep(page, 'availability');
     await page.waitFor(`${details} summary`);
 

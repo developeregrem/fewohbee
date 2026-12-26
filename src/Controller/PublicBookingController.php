@@ -101,6 +101,9 @@ class PublicBookingController extends AbstractController
             if ('availability' === $intent) {
                 $preview = $publicBookingService->buildSelectionPreview($booking->dateFrom, $booking->dateTo, $booking->persons, $booking->roomsCount, [], [], $booking->guestCounts, $calendarRoom);
                 $view = $viewFactory->applyPreviewResult($view, $preview, 2);
+                // Kept when the guest comes back from the summary to change the stay; the page
+                // lists only the extras the new offer has.
+                $view['selectedExtras'] = $booking->extrasSelection;
                 if (null === $calendarRoom) {
                     // A search that leaves a single fitting choice gets it filled in, so the
                     // guest does not have to discover the quantity steppers first.
@@ -125,6 +128,7 @@ class PublicBookingController extends AbstractController
                         $booking->guestCounts,
                         $calendarRoom,
                         $booking->quotedTotal,
+                        $booking->quotedSelection,
                     ),
                 );
 

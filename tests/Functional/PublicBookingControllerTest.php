@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Symfony\Component\Uid\Uuid;
 
@@ -201,6 +202,141 @@ final class PublicBookingControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertNull($crawler->filter('textarea[name="comment"]')->attr('placeholder'));
+    }
+
+    /** A guest who goes back to change the stay finds their details and extras again. */
+    #[DataProvider('themes')]
+    public function testGuestDetailsAndExtrasSurviveANewSearch(PublicBookingTheme $theme): void
+    {
+        $client = self::createClient();
+        // Two requests: the replaced services must outlive the first one.
+        $client->disableReboot();
+        $config = $this->createEnabledConfig();
+        $config->setTheme($theme);
+        $preview = $this->singleRoomPreview();
+        $preview['extras'] = [[
+            'id' => 7,
+            'description' => 'Parkplatz',
+            'calculationType' => 'flat',
+            'maxQuantity' => 1,
+            'unitPriceFormatted' => '5,00',
+            'pricePerUnitFormatted' => '5,00',
+        ]];
+
+        $publicBookingService = $this->createStub(PublicBookingService::class);
+        $publicBookingService->method('validateEnabledConfig')->willReturn(null);
+        $publicBookingService->method('buildSelectionPreview')->willReturn($preview);
+        $this->overrideBookingServices($publicBookingService, $config, $this->createNoopAbuseProtectionService());
+
+        $crawler = $client->request('POST', '/book', [
+            'intent' => 'availability',
+            'dateFrom' => '2099-05-10',
+            'dateTo' => '2099-05-12',
+            'persons' => 1,
+            'roomsCount' => 1,
+            'extra_7' => 1,
+            'firstname' => 'Max "Maxi"',
+            'comment' => 'Späte Anreise',
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('hidden', $crawler->filter('[name="firstname"]')->attr('type'));
+        self::assertSame('Max "Maxi"', $crawler->filter('[name="firstname"]')->attr('value'));
+        self::assertSame('Späte Anreise', $crawler->filter('[name="comment"]')->attr('value'));
+        self::assertCount(0, $crawler->filter('[name="lastname"]'));
+        self::assertNotNull($crawler->filter('[name="extra_7"]')->attr('checked'));
+
+        // Step 3 has the real fields; a hidden copy next to them would be sent as well.
+        $crawler = $client->submit($crawler->filter('[data-fhb-continue]')->form());
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(1, $crawler->filter('[name="firstname"]'));
+        self::assertSame('Max "Maxi"', $crawler->filter('#firstname')->attr('value'));
+        self::assertSame('summary-key', $crawler->filter('[name="quotedSelection"]')->attr('value'));
+    }
+
+    /** Three parking spaces for three rooms become two when only two rooms are left, not none. */
+    #[DataProvider('themes')]
+    public function testExtraQuantityIsLimitedToWhatTheNewSearchAllows(PublicBookingTheme $theme): void
+    {
+        $crawler = $this->postWithPreview($theme, 'availability', [
+            'extras' => [[
+                'id' => 7,
+                'description' => 'Parkplatz',
+                'calculationType' => 'flat',
+                'maxQuantity' => 2,
+                'unitPriceFormatted' => '5,00',
+                'pricePerUnitFormatted' => '5,00',
+            ]],
+        ], ['roomsCount' => 2, 'extra_7' => 3]);
+
+        self::assertSame('2', $crawler->filter('select[name="extra_7"] option[selected]')->attr('value'));
+    }
+
+    /** The page after a refused submit shows the same lines and total as the regular summary. */
+    #[DataProvider('themes')]
+    public function testSummaryAfterARefusedSubmitKeepsAdjustmentsAndTouristTax(PublicBookingTheme $theme): void
+    {
+        $crawler = $this->postWithPreview($theme, 'submit', [
+            'modifierBreakdown' => [['label' => 'Kinderrabatt', 'total' => -20.0, 'totalFormatted' => '-20,00']],
+            'modifierTotalFormatted' => '-20,00',
+            'touristTaxLines' => [['label' => 'Kurtaxe Erwachsene', 'total' => 6.0, 'totalFormatted' => '6,00']],
+            'touristTaxTotalFormatted' => '6,00',
+            'grandTotal' => 66.0,
+            'grandTotalFormatted' => '66,00',
+        ]);
+
+        self::assertStringContainsString('passte nicht mehr zur angezeigten Zusammenfassung', $crawler->filter('#fhb-form-error')->text());
+        $details = $crawler->filter('[data-fhb-details]')->text();
+        self::assertStringContainsString('Kurtaxe Erwachsene 6,00', $details);
+        self::assertStringContainsString('Gesamtpreis 66,00', $details);
+        self::assertSame('6600', $crawler->filter('[name="quotedTotal"]')->attr('value'));
+        self::assertSame('summary-key', $crawler->filter('[name="quotedSelection"]')->attr('value'));
+    }
+
+    /** With nothing but a child discount the total must still be the one the guest pays. */
+    #[DataProvider('themes')]
+    public function testSummaryTotalIncludesAdjustmentsWithoutExtrasOrTouristTax(PublicBookingTheme $theme): void
+    {
+        $crawler = $this->postWithPreview($theme, 'preview', [
+            'modifierBreakdown' => [['label' => 'Kinderrabatt', 'total' => -20.0, 'totalFormatted' => '-20,00']],
+            'modifierTotalFormatted' => '-20,00',
+            'grandTotal' => 60.0,
+            'grandTotalFormatted' => '60,00',
+        ]);
+
+        self::assertStringContainsString('Gesamtpreis 60,00', $crawler->filter('[data-fhb-details]')->text());
+    }
+
+    /**
+     * Post one step for a single room; a submit is refused because the selection changed.
+     *
+     * @param array<string, mixed>      $preview overrides for {@see singleRoomPreview()}
+     * @param array<string, int|string> $fields  further or other form fields to post
+     */
+    private function postWithPreview(PublicBookingTheme $theme, string $intent, array $preview, array $fields = []): Crawler
+    {
+        $client = self::createClient();
+        $config = $this->createEnabledConfig();
+        $config->setTheme($theme);
+        $publicBookingService = $this->createStub(PublicBookingService::class);
+        $publicBookingService->method('validateEnabledConfig')->willReturn(null);
+        $publicBookingService->method('buildSelectionPreview')->willReturn(array_merge($this->singleRoomPreview(), $preview));
+        $publicBookingService->method('createBooking')
+            ->willThrowException(new PublicBookingException('online_booking.error.selection_changed'));
+        $this->overrideBookingServices($publicBookingService, $config, $this->createNoopAbuseProtectionService());
+
+        $crawler = $client->request('POST', '/book', $fields + [
+            'intent' => $intent,
+            'dateFrom' => '2099-05-10',
+            'dateTo' => '2099-05-12',
+            'persons' => 1,
+            'roomsCount' => 1,
+            'occ_category:1_p1' => 1,
+        ], server: ['HTTP_ACCEPT_LANGUAGE' => 'de-DE']);
+        self::assertResponseIsSuccessful();
+
+        return $crawler;
     }
 
     /** @return iterable<string, array{PublicBookingTheme}> */
@@ -605,6 +741,7 @@ final class PublicBookingControllerTest extends WebTestCase
                 'totalFormatted' => '80,00',
             ]],
             'modifierTotal' => 0.0,
+            'modifierTotalFormatted' => '0,00',
             'modifierBreakdown' => [],
             'roomReservations' => [],
             'touristTaxTotal' => 0.0,
@@ -617,6 +754,7 @@ final class PublicBookingControllerTest extends WebTestCase
             'extrasBreakdown' => [],
             'grandTotal' => 80.0,
             'grandTotalFormatted' => '80,00',
+            'selectionKey' => 'summary-key',
         ];
     }
 

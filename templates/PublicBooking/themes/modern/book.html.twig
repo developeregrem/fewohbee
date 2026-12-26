@@ -80,17 +80,22 @@
                 {% set initialChildAges = search.childAges|default([]) %}
 
                 {# ── Step 1 — entry point ── #}
-                {% if isCalendarMode %}
-                    {{ include('PublicBooking/themes/modern/_step1_calendar.html.twig') }}
-                {% else %}
-                    {{ include('PublicBooking/themes/modern/_step1_search.html.twig') }}
-                {% endif %}
+                {# Steps 2 and 3 show what the server built for the values posted with them.
+                   The data-fhb-search / -offer / -details wrappers let public-booking-changes.js
+                   hide them once the guest changes one of those values. #}
+                <div data-fhb-search>
+                    {% if isCalendarMode %}
+                        {{ include('PublicBooking/themes/modern/_step1_calendar.html.twig') }}
+                    {% else %}
+                        {{ include('PublicBooking/themes/modern/_step1_search.html.twig') }}
+                    {% endif %}
+                </div>
 
                 <div class="fhb-actions">
                     {# Once the calendar is live the guest has already seen the availability,
                        so the button leads on to prices instead of promising another check.
                        It is the main action until rooms are on offer; then it just re-runs the search. #}
-                    <button type="submit" name="intent" value="availability" class="btn {{ currentStep == 1 or availability is empty ? 'btn-primary' : 'btn-outline-primary' }}">
+                    <button type="submit" name="intent" value="availability" class="btn {{ currentStep == 1 or availability is empty ? 'btn-primary' : 'btn-outline-primary' }}" data-fhb-refresh>
                         <span data-fhb-label-default>{{ 'online_booking.public.check_availability'|trans }}</span>
                         <span data-fhb-label-calendar hidden>{{ 'online_booking.public.calendar.continue'|trans }}</span>
                     </button>
@@ -104,52 +109,67 @@
                     </div>
                 {% endif %}
 
-                {# ── Step 2 — occupancy, extras and price ── #}
-                {% if availability is not empty %}
-                    <hr class="fhb-divider">
-                    {{ include('PublicBooking/themes/modern/_offer.html.twig') }}
-                    {{ include('PublicBooking/themes/modern/_extras.html.twig') }}
-
-                    {% if not calendarActive|default(false) %}
-                        {# Says what is still missing while the room selection does not add up;
-                           filled in by the script, which also holds back "continue" until then.
-                           Stays in the DOM while empty so screen readers keep it as live region. #}
-                        <p class="fhb-selection-status" data-fhb-selection-status aria-live="polite"
-                           data-fhb-selection-offered-rooms="{{ max(1, search.roomsCount) }}"
-                           data-fhb-selection-offered-guests="{{ mixOccupancyTotal|default(0) }}"
-                           data-fhb-selection-labels="{{ {
-                               'none': 'online_booking.public.selection.none'|trans,
-                               'roomsMissing': 'online_booking.public.selection.rooms_missing'|trans,
-                               'roomsExceeded': 'online_booking.public.selection.rooms_exceeded'|trans,
-                               'guestsTooFew': 'online_booking.public.selection.guests_too_few'|trans,
-                               'guestsTooMany': 'online_booking.public.selection.guests_too_many'|trans,
-                               'searchChanged': 'online_booking.public.selection.search_changed'|trans
-                           }|json_encode }}"></p>
-                    {% endif %}
-                    <div class="fhb-actions">
-                        <button type="submit" name="intent" value="preview" class="btn btn-primary" data-fhb-selection-submit>{{ 'online_booking.public.continue'|trans }}</button>
-                    </div>
-
-                    {{ include('PublicBooking/themes/modern/_gallery_modals.html.twig') }}
+                {% set showDetails = step >= 3 and availability is not empty %}
+                {% if not showDetails %}
+                    {{ include('PublicBooking/_booker_carry.html.twig') }}
                 {% endif %}
 
-                {# ── Step 3 — booker details and summary ── #}
-                {% if step >= 3 and availability is not empty %}
-                    {# No hidden fields needed for occ_/extra_ — the visible step 2
-                       inputs are still in the DOM and carry the current values.
-                       Duplicating them as hidden fields would override user changes. #}
-                    <hr class="fhb-divider">
-                    <div class="fhb-section fhb-scroll-target" id="fhb-booker-details" tabindex="-1">
-                        {{ include('PublicBooking/themes/modern/_booker.html.twig') }}
-                        {{ include('PublicBooking/themes/modern/_summary.html.twig') }}
+                {% if availability is not empty %}
+                    {{ include('PublicBooking/_changed_hint.html.twig', {
+                        scope: 'search',
+                        text: (isCalendarMode
+                            ? 'online_booking.public.calendar.selection_changed'
+                            : 'online_booking.public.selection.search_changed')|trans
+                    }) }}
+                    <div data-fhb-offer>
+                        {# ── Step 2 — occupancy, extras and price ── #}
+                        <hr class="fhb-divider">
+                        {{ include('PublicBooking/themes/modern/_offer.html.twig') }}
+                        {{ include('PublicBooking/themes/modern/_extras.html.twig') }}
 
+                        {% if not calendarActive|default(false) %}
+                            {# Says what is still missing while the room selection does not add up;
+                               filled in by the script, which also holds back "continue" until then.
+                               Stays in the DOM while empty so screen readers keep it as live region. #}
+                            <p class="fhb-selection-status" data-fhb-selection-status aria-live="polite"
+                               data-fhb-selection-labels="{{ {
+                                   'none': 'online_booking.public.selection.none'|trans,
+                                   'roomsMissing': 'online_booking.public.selection.rooms_missing'|trans,
+                                   'roomsExceeded': 'online_booking.public.selection.rooms_exceeded'|trans,
+                                   'guestsTooFew': 'online_booking.public.selection.guests_too_few'|trans,
+                                   'guestsTooMany': 'online_booking.public.selection.guests_too_many'|trans
+                               }|json_encode }}"></p>
+                        {% endif %}
                         <div class="fhb-actions">
-                            {# The total the guest sees; booking stops if the price has moved since. #}
-                            {% if grandTotal is not null %}<input type="hidden" name="quotedTotal" value="{{ (grandTotal * 100)|round }}">{% endif %}
-                            <button type="submit" name="intent" value="submit" class="btn btn-primary">
-                                {{ config.bookingMode == 'BOOKING' ? ('online_booking.public.submit_booking'|trans) : ('online_booking.public.submit_inquiry'|trans) }}
-                            </button>
+                            <button type="submit" name="intent" value="preview" class="btn btn-primary" data-fhb-selection-submit data-fhb-continue>{{ 'online_booking.public.continue'|trans }}</button>
                         </div>
+
+                        {{ include('PublicBooking/themes/modern/_gallery_modals.html.twig') }}
+
+                        {# ── Step 3 — booker details and summary ── #}
+                        {% if showDetails %}
+                            {# No hidden fields needed for occ_/extra_ — the visible step 2
+                               inputs are still in the DOM and carry the current values.
+                               Duplicating them as hidden fields would override user changes. #}
+                            {{ include('PublicBooking/_changed_hint.html.twig', {
+                                scope: 'selection',
+                                text: 'online_booking.public.selection.selection_changed'|trans
+                            }) }}
+                            <div data-fhb-details>
+                                <hr class="fhb-divider">
+                                <div class="fhb-section fhb-scroll-target" id="fhb-booker-details" tabindex="-1">
+                                    {{ include('PublicBooking/themes/modern/_booker.html.twig') }}
+                                    {{ include('PublicBooking/themes/modern/_summary.html.twig') }}
+
+                                    <div class="fhb-actions">
+                                        {{ include('PublicBooking/_quoted_summary.html.twig') }}
+                                        <button type="submit" name="intent" value="submit" class="btn btn-primary">
+                                            {{ config.bookingMode == 'BOOKING' ? ('online_booking.public.submit_booking'|trans) : ('online_booking.public.submit_inquiry'|trans) }}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
                     </div>
                 {% endif %}
             </form>

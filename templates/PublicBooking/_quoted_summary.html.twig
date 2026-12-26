@@ -1,0 +1,4 @@
+{# What the guest agrees to by submitting: the total and the selection shown in the summary.
+   The booking is refused, and the summary shown again, if either no longer matches. #}
+{% if grandTotal is not null %}<input type="hidden" name="quotedTotal" value="{{ (grandTotal * 100)|round }}">{% endif %}
+{% if selectionKey is not null %}<input type="hidden" name="quotedSelection" value="{{ selectionKey }}">{% endif %}

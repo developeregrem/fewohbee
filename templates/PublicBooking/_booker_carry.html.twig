@@ -1,0 +1,5 @@
+{# Guest details typed in step 3, carried along while the page shows an earlier step: a guest
+   who goes back to change the stay must not have to type them again. Step 3 has the real fields. #}
+{% for field, value in booker %}
+    {% if value is not empty %}<input type="hidden" name="{{ field }}" value="{{ value }}">{% endif %}
+{% endfor %}

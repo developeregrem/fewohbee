@@ -117,11 +117,13 @@ class PublicBookingViewModelFactory
             'roomTotalFormatted' => null,
             'roomPriceBreakdown' => [],
             'modifierBreakdown' => [],
+            'modifierTotalFormatted' => null,
             'extras' => [],
             'selectedExtras' => [],
             'extrasTotalFormatted' => null,
             'grandTotalFormatted' => null,
             'grandTotal' => null,
+            'selectionKey' => null,
             'extrasBreakdown' => [],
             'touristTaxLines' => [],
             'touristTaxTotalFormatted' => null,
@@ -194,18 +196,36 @@ class PublicBookingViewModelFactory
 
         $view['selectedQty'] = $preview['selected'];
         $view['selectedExtras'] = $preview['selectedExtras'];
-        $view['roomTotalFormatted'] = $preview['roomTotalFormatted'];
-        $view['roomPriceBreakdown'] = $preview['roomPriceBreakdown'];
-        $view['modifierBreakdown'] = $preview['modifierBreakdown'];
-        $view['extrasTotalFormatted'] = $preview['extrasTotalFormatted'];
-        $view['extrasBreakdown'] = $preview['extrasBreakdown'];
-        $view['grandTotalFormatted'] = $preview['grandTotalFormatted'];
-        $view['grandTotal'] = $preview['grandTotal'];
-        $view['touristTaxLines'] = $preview['touristTaxLines'];
-        $view['touristTaxTotalFormatted'] = $preview['touristTaxTotalFormatted'];
-        $view['touristTaxTotal'] = $preview['touristTaxTotal'];
 
-        return $view;
+        return array_merge($view, $this->summary($preview));
+    }
+
+    /**
+     * Everything the price summary in step 3 shows, plus what a submit is checked against.
+     *
+     * One list for the regular step and for the page after a refused submit: a line missing
+     * from only one of them would show the guest a total they are not booked at.
+     *
+     * @param array<string, mixed> $preview result of {@see PublicBookingService::buildSelectionPreview()}
+     *
+     * @return array<string, mixed>
+     */
+    private function summary(array $preview): array
+    {
+        return [
+            'roomTotalFormatted' => $preview['roomTotalFormatted'],
+            'roomPriceBreakdown' => $preview['roomPriceBreakdown'],
+            'modifierBreakdown' => $preview['modifierBreakdown'],
+            'modifierTotalFormatted' => $preview['modifierTotalFormatted'],
+            'extrasTotalFormatted' => $preview['extrasTotalFormatted'],
+            'extrasBreakdown' => $preview['extrasBreakdown'],
+            'touristTaxLines' => $preview['touristTaxLines'],
+            'touristTaxTotalFormatted' => $preview['touristTaxTotalFormatted'],
+            'touristTaxTotal' => $preview['touristTaxTotal'],
+            'grandTotalFormatted' => $preview['grandTotalFormatted'],
+            'grandTotal' => $preview['grandTotal'],
+            'selectionKey' => $preview['selectionKey'],
+        ];
     }
 
     /**
@@ -306,18 +326,7 @@ class PublicBookingViewModelFactory
             'extras' => $preview['extras'],
         ];
 
-        if ($isSubmit) {
-            $recovered['roomTotalFormatted'] = $preview['roomTotalFormatted'];
-            $recovered['roomPriceBreakdown'] = $preview['roomPriceBreakdown'];
-            $recovered['modifierBreakdown'] = $preview['modifierBreakdown'];
-            $recovered['selectedExtras'] = $booking->extrasSelection;
-            $recovered['extrasTotalFormatted'] = $preview['extrasTotalFormatted'];
-            $recovered['extrasBreakdown'] = $preview['extrasBreakdown'];
-            $recovered['grandTotalFormatted'] = $preview['grandTotalFormatted'];
-            $recovered['grandTotal'] = $preview['grandTotal'];
-        }
-
-        return $recovered;
+        return $isSubmit ? $recovered + $this->summary($preview) : $recovered;
     }
 
     /**

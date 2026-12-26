@@ -1,0 +1,5 @@
+{# Says that the offer or summary below was hidden because the guest changed something it was
+   built for. Filled in and emptied by public-booking-changes.js; stays in the DOM while empty
+   so screen readers keep it as live region.
+   Parameters: scope ('search' or 'selection'), text #}
+<p class="fhb-changed-hint" data-fhb-changed-hint="{{ scope }}" data-fhb-changed-text="{{ text }}" aria-live="polite"></p>

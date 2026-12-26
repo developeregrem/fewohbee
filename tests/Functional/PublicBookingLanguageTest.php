@@ -227,6 +227,7 @@ final class PublicBookingLanguageTest extends WebTestCase
             'roomTotalFormatted' => '80.00',
             'roomPriceBreakdown' => [['label' => 'Single room', 'quantity' => 1, 'total' => 80.0, 'totalFormatted' => '80.00']],
             'modifierTotal' => 0.0,
+            'modifierTotalFormatted' => '0.00',
             'modifierBreakdown' => [],
             'roomReservations' => [],
             'touristTaxTotal' => 0.0,
@@ -239,6 +240,7 @@ final class PublicBookingLanguageTest extends WebTestCase
             'extrasBreakdown' => [],
             'grandTotal' => 80.0,
             'grandTotalFormatted' => '80.00',
+            'selectionKey' => 'summary-key',
         ];
     }
 }

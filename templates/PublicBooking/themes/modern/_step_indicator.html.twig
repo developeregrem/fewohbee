@@ -10,7 +10,8 @@
             <li class="fhb-step{{ currentStep == stepNum ? ' is-active' : (currentStep > stepNum ? ' is-done' : '') }}"
                 {% if currentStep == stepNum %}aria-current="step"{% endif %}>
                 <span class="fhb-step-marker">
-                    {%- if currentStep > stepNum %}<i class="fa-solid fa-check"></i>{% else %}{{ stepNum }}{% endif -%}
+                    {#- Both, the stylesheet shows one: a step can reopen without a new page (public-booking-changes.js). -#}
+                    <i class="fa-solid fa-check"></i><span class="fhb-step-number">{{ stepNum }}</span>
                 </span>
                 <span class="fhb-step-label">{{ label }}</span>
                 {% if not loop.last %}<span class="fhb-step-line" aria-hidden="true"></span>{% endif %}

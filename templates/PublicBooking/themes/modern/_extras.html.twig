@@ -5,7 +5,8 @@
             {% for extra in extras %}
                 {% set extraFieldName = 'extra_' ~ extra.id %}
                 {% set isAutoQuantity = extra.autoQuantity|default(false) %}
-                {% set selectedQtyVal = selectedExtras[extra.id]|default(0) %}
+                {# A quantity kept from an earlier search can exceed what fewer rooms allow. #}
+                {% set selectedQtyVal = min(selectedExtras[extra.id]|default(0), extra.maxQuantity) %}
                 {% set needsQuantity = not isAutoQuantity and extra.calculationType != 'per_person_night' and extra.maxQuantity > 1 %}
                 <div class="fhb-extra-row">
                     <div class="fhb-extra-info">

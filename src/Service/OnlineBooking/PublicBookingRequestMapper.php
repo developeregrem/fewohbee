@@ -66,6 +66,7 @@ class PublicBookingRequestMapper
             $this->extractExtrasSelection($request),
             $this->mapBooker($request, $defaultCountry),
             ctype_digit((string) $request->request->get('quotedTotal', '')) ? $request->request->getInt('quotedTotal') : null,
+            (string) $request->request->get('quotedSelection', '') ?: null,
         );
     }
 

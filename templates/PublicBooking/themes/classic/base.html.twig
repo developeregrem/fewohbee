@@ -49,6 +49,8 @@
             padding: 0.75rem 1rem;
             border-radius: var(--bs-border-radius);
         }
+        .fhb-changed-hint { margin: 0; font-size: .875rem; text-align: right; color: var(--bs-secondary-color); }
+        .fhb-changed-hint:not(:empty) { margin-top: .5rem; }
         .fhb-amenity-row { line-height: 1.8; }
         .fhb-amenity-hidden { display: none; }
         .fhb-amenity-expanded .fhb-amenity-hidden { display: inline; }
@@ -63,6 +65,7 @@
 <body>
 {% block body %}{% endblock %}
 <script type="text/javascript" src="{{ app.request.basepath }}/resources/js/bootstrap.min.5.3.8.js" defer></script>
+<script type="text/javascript" src="{{ app.request.basepath }}/resources/js/public-booking-changes.js?v=1" defer></script>
 {% if embed %}
 <script>
 (function(){

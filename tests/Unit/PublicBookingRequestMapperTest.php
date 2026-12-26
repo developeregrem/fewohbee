@@ -126,6 +126,18 @@ final class PublicBookingRequestMapperTest extends TestCase
         self::assertSame([7 => 2], $booking->extrasSelection);
     }
 
+    /** The submit carries what the summary was built for; earlier steps have no summary yet. */
+    public function testReadsWhatTheSummaryWasBuiltFor(): void
+    {
+        $submitted = $this->map($this->validDates() + ['quotedTotal' => '12000', 'quotedSelection' => 'abc']);
+        self::assertSame(12000, $submitted->quotedTotal);
+        self::assertSame('abc', $submitted->quotedSelection);
+
+        $searched = $this->map($this->validDates());
+        self::assertNull($searched->quotedTotal);
+        self::assertNull($searched->quotedSelection);
+    }
+
     /** Same-day arrivals should be accepted by the public booking validation. */
     public function testAllowsSameDayArrival(): void
     {

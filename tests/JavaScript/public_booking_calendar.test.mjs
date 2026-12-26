@@ -197,7 +197,7 @@ function calendarResponse(url, busy, rules) {
  * Boot the calendar on a booking page rendered at `serverNow` in `timeZone`, while
  * the guest's clock reads `guestNow`.
  */
-async function bookingPage({ serverNow, timeZone, guestNow, dateFrom = '', dateTo = '', busy = [], rules = () => null }) {
+async function bookingPage({ serverNow, timeZone, guestNow, room = '', dateFrom = '', dateTo = '', busy = [], rules = () => null }) {
     let now = Date.parse(guestNow);
     class GuestDate extends Date {
         constructor(...args) {
@@ -241,8 +241,9 @@ async function bookingPage({ serverNow, timeZone, guestNow, dateFrom = '', dateT
     const grid = element('div', { data: { fhbCalendarGrid: '' } });
     const prev = element('button', { data: { fhbCalendarPrev: '' } });
     const status = element('span', { data: { fhbCalendarStatus: '' } });
+    const rooms = ['room-1', 'room-2'].map((id) => element('button', { data: { fhbRoom: id, fhbCapacity: '2' } }));
     const root = element('div', { data }, [
-        element('span', { data: { fhbRoom: 'room-1', fhbCapacity: '2' } }),
+        ...rooms,
         prev,
         element('select', { data: { fhbCalendarJump: '' } }),
         element('button', { data: { fhbCalendarNext: '' } }),
@@ -250,6 +251,8 @@ async function bookingPage({ serverNow, timeZone, guestNow, dateFrom = '', dateT
         status,
     ]);
     const roomInput = element('input', { data: { fhbRoomInput: '' } });
+    roomInput.type = 'hidden';
+    roomInput.setAttribute('value', room);
     const body = element('body', {}, [
         element('div', { className: 'fhb-booking-root' }, [roomInput, root, fromInput, toInput]),
     ]);
@@ -286,11 +289,17 @@ async function bookingPage({ serverNow, timeZone, guestNow, dateFrom = '', dateT
     return {
         fromInput,
         toInput,
+        roomInput,
         changes,
         day,
         status: () => status.textContent,
         pick(key) {
             grid.dispatchEvent({ type: 'click', target: day(key), preventDefault() {} });
+        },
+        async switchRoom(id) {
+            const button = rooms.find((candidate) => candidate.dataset.fhbRoom === id);
+            button.dispatchEvent({ type: 'click', target: button, preventDefault() {} });
+            await settle();
         },
         /** Let time pass on the guest's clock, then have the calendar redraw. */
         async wait(ms) {
@@ -451,6 +460,22 @@ const SUNDAY = { serverNow: '2026-11-29T10:00:00+01:00', timeZone: 'Europe/Berli
 function isMuted(page, key) {
     return page.day(key).classList.contains('is-muted');
 }
+
+test('switching the accommodation empties the period the calendar no longer shows', async () => {
+    const page = await bookingPage({ ...SUNDAY, room: 'room-2', dateFrom: '2026-12-03', dateTo: '2026-12-05' });
+    // Coming back to the page is no switch: the second room keeps its period.
+    assert.equal(page.roomInput.value, 'room-2');
+    assert.equal(page.fromInput.value, '2026-12-03');
+
+    await page.switchRoom('room-1');
+
+    assert.equal(page.roomInput.value, 'room-1');
+    assert.equal(page.fromInput.value, '');
+    assert.equal(page.toInput.value, '');
+    assert.deepEqual(page.changes, ['dateFrom', 'dateTo']);
+    assert.equal(page.status(), 'pick arrival');
+    assert.equal(page.day('2026-12-03').classList.contains('is-start'), false);
+});
 
 test('only days the booking rules allow can start a stay', async () => {
     const page = await bookingPage({ ...SUNDAY, rules: saturdayToSaturday });

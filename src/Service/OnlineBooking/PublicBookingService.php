@@ -58,7 +58,7 @@ class PublicBookingService
      * @param array<int, int>                $selectedExtras     Map of Price ID => quantity
      * @param array<int, int>                $guestCounts        Map of guest category ID => count
      *
-     * @return array{availability: array<int, array<string, mixed>>, selected: array<string,array<int,int>>, roomTotal: float, roomTotalFormatted: string, roomPriceBreakdown: array<int, array{label: string, quantity: int, total: float, totalFormatted: string}>, modifierTotal: float, modifierBreakdown: array<int, array{label: string, total: float, totalFormatted: string}>, roomReservations: Reservation[], touristTaxTotal: float, touristTaxTotalFormatted: string, touristTaxLines: array<int, array{label: string, total: float, totalFormatted: string}>, extras: list<BookableExtra>, selectedExtras: array<int,int>, extrasTotal: float, extrasTotalFormatted: string, extrasBreakdown: array<int, array{label: string, quantity: int, total: float, totalFormatted: string}>, grandTotal: float, grandTotalFormatted: string}
+     * @return array{availability: array<int, array<string, mixed>>, selected: array<string,array<int,int>>, roomTotal: float, roomTotalFormatted: string, roomPriceBreakdown: array<int, array{label: string, quantity: int, total: float, totalFormatted: string}>, modifierTotal: float, modifierTotalFormatted: string, modifierBreakdown: array<int, array{label: string, total: float, totalFormatted: string}>, roomReservations: Reservation[], touristTaxTotal: float, touristTaxTotalFormatted: string, touristTaxLines: array<int, array{label: string, total: float, totalFormatted: string}>, extras: list<BookableExtra>, selectedExtras: array<int,int>, extrasTotal: float, extrasTotalFormatted: string, extrasBreakdown: array<int, array{label: string, quantity: int, total: float, totalFormatted: string}>, grandTotal: float, grandTotalFormatted: string, selectionKey: string}
      */
     public function buildSelectionPreview(
         \DateTimeImmutable $dateFrom,
@@ -124,6 +124,7 @@ class PublicBookingService
             'roomTotalFormatted' => $pricing['roomTotalFormatted'],
             'roomPriceBreakdown' => $pricing['roomPriceBreakdown'],
             'modifierTotal' => $pricing['modifierTotal'],
+            'modifierTotalFormatted' => $pricing['modifierTotalFormatted'],
             'modifierBreakdown' => $pricing['modifierBreakdown'],
             'roomReservations' => $roomReservations,
             'touristTaxTotal' => $pricing['touristTaxTotal'],
@@ -136,11 +137,15 @@ class PublicBookingService
             'extrasBreakdown' => $extrasResult['extrasBreakdown'],
             'grandTotal' => $grandTotal,
             'grandTotalFormatted' => $this->money($grandTotal),
+            'selectionKey' => $this->selectionKey($calendarRoom, $dateFrom, $dateTo, $persons, $guestCounts, $selection, $resolvedExtras),
         ];
     }
 
     /**
      * Create reservations for a public booking request.
+     *
+     * `$quotedTotal` (in cents) and `$quotedSelection` are what the summary the guest agreed to
+     * was built for; the booking is refused when either no longer matches. Null skips the check.
      *
      * @param array<string, array<int, int>> $occupancySelection e.g. ['category:1' => [2 => 1]]
      * @param array<string, string>          $booker
@@ -160,6 +165,7 @@ class PublicBookingService
         array $guestCounts = [],
         ?Appartment $calendarRoom = null,
         ?int $quotedTotal = null,
+        ?string $quotedSelection = null,
     ): array {
         $config = $this->configService->getConfig();
         $this->assertConfigReady($config);
@@ -183,6 +189,13 @@ class PublicBookingService
             $composition['totalRooms'],
             $selectedExtras,
         );
+
+        // Two accommodations or periods can cost the same, so the total alone does not show that
+        // the guest changed something after the summary: compare what it was built for as well.
+        if (null !== $quotedSelection
+            && $quotedSelection !== $this->selectionKey($calendarRoom, $dateFrom, $dateTo, $persons, $guestCounts, $selection, $resolvedExtras)) {
+            throw new PublicBookingException('online_booking.error.selection_changed');
+        }
 
         $status = OnlineBookingConfig::BOOKING_MODE_BOOKING === $config->getBookingMode()
             ? $this->configService->getBookingStatus($config)
@@ -279,6 +292,49 @@ class PublicBookingService
         }
 
         return null;
+    }
+
+    /**
+     * Identifies what the guest chose: accommodation, stay, party and optional extras.
+     *
+     * The summary carries this key into the submit, where it must still match. Prices and
+     * compulsory extras are left out on purpose: those the property changes, not the guest,
+     * and the quoted total already covers them with a message of its own.
+     *
+     * @param array<int, int>                                                    $guestCounts    guest category ID => count
+     * @param array<string, array<int, int>>                                     $selection      normalized, hence sorted
+     * @param array<int, array{id: int, isMandatory: bool, quantity: int, ...}>  $resolvedExtras
+     */
+    private function selectionKey(
+        ?Appartment $calendarRoom,
+        \DateTimeImmutable $dateFrom,
+        \DateTimeImmutable $dateTo,
+        int $persons,
+        array $guestCounts,
+        array $selection,
+        array $resolvedExtras,
+    ): string {
+        $guestCounts = array_filter($guestCounts);
+        ksort($guestCounts);
+
+        $extras = [];
+        foreach ($resolvedExtras as $extra) {
+            if (!$extra['isMandatory']) {
+                $extras[$extra['id']] = $extra['quantity'];
+            }
+        }
+        ksort($extras);
+
+        return hash('sha256', json_encode([
+            // Rooms of one category share their type key, so only the room itself tells them apart.
+            (string) $calendarRoom?->getUuid(),
+            $dateFrom->format('Y-m-d'),
+            $dateTo->format('Y-m-d'),
+            $persons,
+            $guestCounts,
+            $selection,
+            $extras,
+        ], JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -677,7 +733,7 @@ class PublicBookingService
      *
      * @param Reservation[] $reservations
      *
-     * @return array{roomTotal: float, roomTotalFormatted: string, roomPriceBreakdown: array<int, array{label: string, quantity: int, total: float, totalFormatted: string}>, modifierTotal: float, modifierBreakdown: array<int, array{label: string, total: float, totalFormatted: string}>, touristTaxTotal: float, touristTaxTotalFormatted: string, touristTaxLines: array<int, array{label: string, total: float, totalFormatted: string}>}
+     * @return array{roomTotal: float, roomTotalFormatted: string, roomPriceBreakdown: array<int, array{label: string, quantity: int, total: float, totalFormatted: string}>, modifierTotal: float, modifierTotalFormatted: string, modifierBreakdown: array<int, array{label: string, total: float, totalFormatted: string}>, touristTaxTotal: float, touristTaxTotalFormatted: string, touristTaxLines: array<int, array{label: string, total: float, totalFormatted: string}>}
      */
     private function calculateRoomTotal(array $reservations): array
     {
@@ -752,6 +808,7 @@ class PublicBookingService
             'roomTotalFormatted' => $this->money($apartmentTotal),
             'roomPriceBreakdown' => $formattedBreakdown,
             'modifierTotal' => $modifierTotal,
+            'modifierTotalFormatted' => $this->money($modifierTotal),
             'modifierBreakdown' => $formattedModifierLines,
             'touristTaxTotal' => $touristTaxTotal,
             'touristTaxTotalFormatted' => $this->money($touristTaxTotal),

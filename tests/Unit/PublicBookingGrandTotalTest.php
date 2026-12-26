@@ -12,6 +12,7 @@ use App\Entity\Enum\GuestStatisticalGroup;
 use App\Entity\GuestCategory;
 use App\Entity\InvoicePosition;
 use App\Entity\OnlineBookingConfig;
+use App\Entity\Price;
 use App\Entity\Reservation;
 use App\Entity\ReservationOrigin;
 use App\Entity\ReservationStatus;
@@ -28,6 +29,7 @@ use App\Service\OnlineBooking\PublicBookingService;
 use App\Service\OnlineBooking\PublicPricingService;
 use App\Service\TouristTaxService;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Translation\LocaleSwitcher;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -79,6 +81,60 @@ final class PublicBookingGrandTotalTest extends TestCase
     }
 
     /**
+     * The rooms and tax of this service cost the same for every case below, so the total
+     * never gives the change away: only the selection itself does.
+     *
+     * @param array<int, int> $extras
+     */
+    #[DataProvider('changesAfterTheSummary')]
+    public function testABookingIsRefusedWhenTheSelectionDiffersFromTheSummary(string $dateFrom, string $dateTo, bool $sameRoom, array $extras): void
+    {
+        $service = $this->makeService(extras: [$this->optionalExtra(7), $this->optionalExtra(8)]);
+        $selection = ['category:1' => [2 => 1]];
+        $room = new Appartment();
+
+        $summary = $service->buildSelectionPreview(new \DateTimeImmutable('2026-06-01'), new \DateTimeImmutable('2026-06-03'), 2, 1, $selection, [7 => 1], [1 => 2], $room);
+
+        $this->expectException(PublicBookingException::class);
+        $this->expectExceptionMessage('online_booking.error.selection_changed');
+        $service->createBooking(
+            new \DateTimeImmutable($dateFrom),
+            new \DateTimeImmutable($dateTo),
+            2,
+            1,
+            $selection,
+            $this->booker(),
+            $extras,
+            [1 => 2],
+            $sameRoom ? $room : new Appartment(),
+            (int) round($summary['grandTotal'] * 100),
+            $summary['selectionKey'],
+        );
+    }
+
+    /** @return iterable<string, array{string, string, bool, array<int, int>}> */
+    public static function changesAfterTheSummary(): iterable
+    {
+        yield 'another room of the same category' => ['2026-06-01', '2026-06-03', false, [7 => 1]];
+        yield 'another period of the same length' => ['2026-06-08', '2026-06-10', true, [7 => 1]];
+        yield 'another extra at the same price' => ['2026-06-01', '2026-06-03', true, [8 => 1]];
+    }
+
+    public function testABookingThatMatchesItsSummaryIsAccepted(): void
+    {
+        $service = $this->makeService(extras: [$this->optionalExtra(7)]);
+        $dateFrom = new \DateTimeImmutable('2026-06-01');
+        $dateTo = new \DateTimeImmutable('2026-06-03');
+        $room = new Appartment();
+
+        // An extra the offer does not have (left over from an earlier one) is no selection.
+        $summary = $service->buildSelectionPreview($dateFrom, $dateTo, 2, 1, ['category:1' => [2 => 1, 1 => 0]], [7 => 1, 99 => 1], [1 => 2], $room);
+        $booking = $service->createBooking($dateFrom, $dateTo, 2, 1, ['category:1' => [2 => 1]], $this->booker(), [7 => 1], [1 => 2], $room, 1200, $summary['selectionKey']);
+
+        self::assertCount(1, $booking['reservations']);
+    }
+
+    /**
      * Per-guest adjustments live on their own summary line, which means they are no
      * longer part of the room total — and therefore have to be added to the grand
      * total explicitly. Dropping that addition would quietly overcharge the guest.
@@ -98,6 +154,7 @@ final class PublicBookingGrandTotalTest extends TestCase
 
         self::assertSame(270.0, $preview['roomTotal'], 'the room line keeps the advertised list price');
         self::assertSame(-32.0, $preview['modifierTotal']);
+        self::assertSame('-32,00', $preview['modifierTotalFormatted']);
         self::assertSame([[
             'label' => 'Kind 6–17 — Pauschalpreis 14,00 (2 Nächte × 1 Person)',
             'total' => -32.0,
@@ -187,7 +244,31 @@ final class PublicBookingGrandTotalTest extends TestCase
         ];
     }
 
-    private function makeService(?EventDispatcherInterface $eventDispatcher = null, ?RoomTotal $roomTotal = null, ?LocaleSwitcher $localeSwitcher = null): PublicBookingService
+    /**
+     * A free optional extra, so choosing it does not move the total.
+     *
+     * @return array<string, mixed>
+     */
+    private function optionalExtra(int $id): array
+    {
+        return [
+            'id' => $id,
+            'description' => 'Extra '.$id,
+            'categoryIds' => [],
+            'categoryName' => null,
+            'calculationType' => 'flat',
+            'isMandatory' => false,
+            'autoQuantity' => false,
+            'quantity' => 1,
+            'pricePerUnit' => 0.0,
+            'lineTotal' => 0.0,
+            'lineTotalFormatted' => '0,00',
+            'price' => new Price(),
+        ];
+    }
+
+    /** @param list<array<string, mixed>> $extras optional extras the property offers */
+    private function makeService(?EventDispatcherInterface $eventDispatcher = null, ?RoomTotal $roomTotal = null, ?LocaleSwitcher $localeSwitcher = null, array $extras = []): PublicBookingService
     {
         $config = new OnlineBookingConfig();
         $config->setEnabled(true);
@@ -256,6 +337,7 @@ final class PublicBookingGrandTotalTest extends TestCase
         ]];
         $availabilityService = $this->createStub(PublicAvailabilityService::class);
         $availabilityService->method('getAvailability')->willReturn($availability);
+        $availabilityService->method('getAvailabilityForRoom')->willReturn($availability);
 
         return new PublicBookingService(
             $em,
@@ -263,7 +345,7 @@ final class PublicBookingGrandTotalTest extends TestCase
             $configService,
             $availabilityService,
             $eventDispatcher ?? $this->createStub(EventDispatcherInterface::class),
-            $this->zeroPricingService($roomTotal),
+            $this->zeroPricingService($roomTotal, $extras),
             $catRepo,
             $touristTaxService,
             localeSwitcher: $localeSwitcher,
@@ -274,11 +356,18 @@ final class PublicBookingGrandTotalTest extends TestCase
     /**
      * Room pricing is exercised in PublicPricingServiceTest; here it only has to be
      * silent, so every reservation costs nothing and carries no adjustment.
+     *
+     * @param list<array<string, mixed>> $extras
      */
-    private function zeroPricingService(?RoomTotal $roomTotal = null): PublicPricingService
+    private function zeroPricingService(?RoomTotal $roomTotal, array $extras): PublicPricingService
     {
         $pricingService = $this->createStub(PublicPricingService::class);
         $pricingService->method('calculateReservationRoomTotal')->willReturn($roomTotal ?? new RoomTotal(0.0, 0.0));
+        $pricingService->method('resolveExtras')->willReturnCallback(
+            static fn (array $buckets, \DateTimeImmutable $from, \DateTimeImmutable $to, int $persons, int $rooms, array $selected): array => array_values(
+                array_filter($extras, static fn (array $extra): bool => isset($selected[$extra['id']])),
+            ),
+        );
 
         return $pricingService;
     }

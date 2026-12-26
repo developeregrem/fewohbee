@@ -69,12 +69,18 @@
             </div>
         {% endif %}
 
-        {% if grandTotalFormatted and (extrasBreakdown is not empty or (touristTaxLines is defined and touristTaxLines|length > 0)) %}
+        {% if grandTotalFormatted and (modifierBreakdown is not empty or extrasBreakdown is not empty or touristTaxLines is not empty) %}
             <div class="fhb-summary-group">
                 <div class="fhb-summary-row fhb-summary-subtle">
                     <span>{{ 'online_booking.public.room_total'|trans }}</span>
                     <span>{{ roomTotalFormatted }} {{ currency_symbol }}</span>
                 </div>
+                {% if modifierBreakdown is not empty %}
+                    <div class="fhb-summary-row fhb-summary-subtle">
+                        <span>{{ 'online_booking.public.guest_adjustments_title'|trans }}</span>
+                        <span>{{ modifierTotalFormatted }} {{ currency_symbol }}</span>
+                    </div>
+                {% endif %}
                 {% if extrasBreakdown is not empty %}
                     <div class="fhb-summary-row fhb-summary-subtle">
                         <span>{{ 'online_booking.public.extras_total'|trans }}</span>
