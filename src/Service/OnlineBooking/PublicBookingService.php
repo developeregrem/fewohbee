@@ -49,6 +49,7 @@ class PublicBookingService
         #[Autowire('%kernel.default_locale%')]
         private readonly ?string $installationLocale = null,
         private readonly ?GuestSalutations $salutations = null,
+        private readonly ?KnownGuestDetails $knownGuestDetails = null,
     ) {
     }
 
@@ -307,8 +308,13 @@ class PublicBookingService
                 }
             }
             $customer = $this->findOrCreateBookerCustomer($booker);
+            $note = $this->knownGuestDetails?->noteOnDifferences($customer, $this->cleanBooker($booker));
             foreach ($reservations as $reservation) {
                 $reservation->setBooker($customer);
+                if (null !== $note) {
+                    $comment = (string) $reservation->getRemark();
+                    $reservation->setRemark('' === $comment ? $note : $comment."\n\n".$note);
+                }
                 $this->em->persist($reservation);
             }
             $this->em->flush();
@@ -985,7 +991,10 @@ class PublicBookingService
         $locale = $this->localeSwitcher?->getLocale();
 
         if ($customer instanceof Customer) {
-            $this->updateExistingCustomerContact($customer, $booker, $normalizedEmail);
+            // Somebody else booking with this e-mail address: their details are not the guest's.
+            if (false !== $this->knownGuestDetails?->isSamePerson($customer, $this->cleanBooker($booker))) {
+                $this->updateExistingCustomerContact($customer, $booker, $normalizedEmail);
+            }
             if (null === $customer->getLocale()) {
                 // Flushed together with the reservations.
                 $customer->setLocale($locale);
@@ -1009,6 +1018,19 @@ class PublicBookingService
         $this->em->flush();
 
         return $customer;
+    }
+
+    /**
+     * @param array<string, string> $booker
+     *
+     * @return array<string, string> the details as they would be stored
+     */
+    private function cleanBooker(array $booker): array
+    {
+        $booker = array_map(static fn (string $value): string => self::sanitize($value), $booker);
+        $booker['salutation'] = $this->salutations?->normalize($booker['salutation'] ?? '') ?? $booker['salutation'] ?? '';
+
+        return $booker;
     }
 
     /**
