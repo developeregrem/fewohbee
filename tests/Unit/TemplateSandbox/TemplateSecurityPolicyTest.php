@@ -79,6 +79,7 @@ final class TemplateSecurityPolicyTest extends TestCase
         yield 'enum value' => [PaymentMeansCode::CASH, 'value'];
         yield 'enum name' => [PaymentMeansCode::CASH, 'name'];
         yield 'interval days' => [new \DateInterval('P1D'), 'days'];
+        yield 'collection entry by number' => [new ArrayCollection(), '0'];
     }
 
     #[DataProvider('deniedProperties')]
@@ -97,5 +98,8 @@ final class TemplateSecurityPolicyTest extends TestCase
 
         yield 'plain object' => [$object, 'secret'];
         yield 'user' => [new User(), 'password'];
+        yield 'collection internals' => [new ArrayCollection(), 'elements'];
+        yield 'collection with a number and more' => [new ArrayCollection(), "0\n"];
+        yield 'entry of a non-application list' => [new \ArrayObject(['x']), '0'];
     }
 }

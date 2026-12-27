@@ -155,6 +155,11 @@ final class TemplateSecurityPolicy implements SecurityPolicyInterface
         if ($obj instanceof \DateInterval) {
             return \in_array($property, self::DATE_INTERVAL_PROPERTIES, true);
         }
+        // An entry by its number, e.g. invoice.reservations[0]: reads the same as the allowed get(),
+        // and whatever is read from that entry is checked again.
+        if ($obj instanceof Collection) {
+            return 1 === preg_match('/^\d+$/D', $property);
+        }
 
         return $this->isTemplateData($obj);
     }
