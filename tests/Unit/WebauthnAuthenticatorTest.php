@@ -10,6 +10,8 @@ use App\Security\WebauthnAuthenticator;
 use App\Service\WebauthnService;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 
 final class WebauthnAuthenticatorTest extends TestCase
 {
@@ -60,15 +62,19 @@ final class WebauthnAuthenticatorTest extends TestCase
         $this->authenticator->authenticate($request);
     }
 
-    public function testOnAuthenticationSuccessReturnsJson(): void
+    public function testOnAuthenticationSuccessReturnsJsonAndForgetsThePageThatAskedForTheLogin(): void
     {
         $request = Request::create('/login/webauthn', 'POST');
+        $session = new Session(new MockArraySessionStorage());
+        $session->set('_security.main.target_path', '/reservation/?reservation=5');
+        $request->setSession($session);
         $token = $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\TokenInterface::class);
 
         $response = $this->authenticator->onAuthenticationSuccess($request, $token, 'main');
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('{"success":true}', $response->getContent());
+        self::assertFalse($session->has('_security.main.target_path'));
     }
 
     public function testOnAuthenticationFailureReturnsUnauthorized(): void

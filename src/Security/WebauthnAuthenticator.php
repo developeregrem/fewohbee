@@ -16,6 +16,7 @@ use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
+use Symfony\Component\Security\Http\Util\TargetPathTrait;
 use Webauthn\AuthenticatorAssertionResponse;
 
 /**
@@ -32,6 +33,8 @@ use Webauthn\AuthenticatorAssertionResponse;
  */
 final class WebauthnAuthenticator extends AbstractAuthenticator
 {
+    use TargetPathTrait;
+
     public function __construct(
         private readonly WebauthnService $webauthnService,
         private readonly WebauthnCredentialRepository $credentialRepository,
@@ -108,10 +111,13 @@ final class WebauthnAuthenticator extends AbstractAuthenticator
 
     /**
      * Return a JSON success response — the frontend Stimulus controller
-     * handles the actual redirect to the dashboard.
+     * handles the actual redirect, to the page that asked for the login or the
+     * dashboard. The login page has told it which; the next login starts afresh.
      */
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): JsonResponse
     {
+        $this->removeTargetPath($request->getSession(), $firewallName);
+
         return new JsonResponse(['success' => true]);
     }
 

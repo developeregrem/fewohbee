@@ -88,6 +88,15 @@ uiTest('a passkey made in the profile signs in, and one the server no longer kno
     const landing = signedIn(page, 'the passkey button did not sign in');
     await page.click('[data-action*="webauthn#authenticate"]');
     await landing;
+
+    // Sent to the login by a page: the sign-in leads back to it, not to the start page
+    await page.goto(`${baseUrl}/logout`);
+    await page.goto(`${baseUrl}/profile/`);
+    await page.waitFor('[data-action*="webauthn#authenticate"]');
+    const back = signedIn(page, 'the passkey button did not sign in from a linked page');
+    await page.click('[data-action*="webauthn#authenticate"]');
+    await back;
+    assert.equal(await page.evaluate(() => location.pathname), '/profile/');
     await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
 
     // Deleted in the profile, the authenticator still has it: the server refuses it, the login says so
