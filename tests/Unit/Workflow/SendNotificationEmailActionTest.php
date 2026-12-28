@@ -113,6 +113,31 @@ final class SendNotificationEmailActionTest extends TestCase
         ], $subjects);
     }
 
+    public function testTheDatesAreWrittenAsTheLanguageDoes(): void
+    {
+        $reservation = new Reservation();
+        // Midnight here is still the day before in UTC
+        $reservation->setStartDate(new \DateTime('2030-01-12', new \DateTimeZone('Europe/Berlin')));
+        $reservation->setEndDate(new \DateTime('2030-01-14', new \DateTimeZone('Europe/Berlin')));
+        $reservation->setPersons(2);
+
+        $sent = '';
+        $sentSubject = '';
+        $mail = $this->createStub(MailService::class);
+        $mail->method('sendHTMLMail')->willReturnCallback(static function (string $to, string $subject, string $body) use (&$sent, &$sentSubject): void {
+            $sent = $body;
+            $sentSubject = $subject;
+        });
+        $settings = $this->createStub(AppSettingsService::class);
+        $settings->method('getNotificationEmail')->willReturn('office@example.com');
+
+        (new SendNotificationEmailAction($settings, $mail, $this->translator('en'), $this->createStub(UrlGeneratorInterface::class), $this->createStub(PublicUrlService::class)))
+            ->execute([], $reservation, []);
+
+        self::assertSame('New online booking: Jan 12, 2030 – Jan 14, 2030', $sentSubject);
+        self::assertStringContainsString('Jan 12, 2030 – Jan 14, 2030', $sent);
+    }
+
     public function testLinksUseThePublicAddressWhereOneIsKnown(): void
     {
         $reservation = new Reservation();
@@ -142,12 +167,12 @@ final class SendNotificationEmailActionTest extends TestCase
         self::assertStringNotContainsString('localhost', $sent);
     }
 
-    /** The German texts as they are shipped */
-    private function translator(): Translator
+    /** The texts as they are shipped */
+    private function translator(string $locale = 'de'): Translator
     {
-        $translator = new Translator('de');
+        $translator = new Translator($locale);
         $translator->addLoader('yaml', new YamlFileLoader());
-        $translator->addResource('yaml', __DIR__.'/../../../translations/AppSettings/messages.de.yaml', 'de');
+        $translator->addResource('yaml', __DIR__.'/../../../translations/AppSettings/messages.'.$locale.'.yaml', $locale);
 
         return $translator;
     }

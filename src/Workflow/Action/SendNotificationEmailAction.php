@@ -157,8 +157,8 @@ class SendNotificationEmailAction implements WorkflowActionInterface
         $guestsLabel = $this->translator->trans('app_settings.notification_mail.guests');
 
         $room = $reservation->getAppartment() ? $this->esc((string) $reservation->getAppartment()->getNumber()) : '–';
-        $from = $reservation->getStartDate()->format('d.m.Y');
-        $to = $reservation->getVisibleEndDate()->format('d.m.Y');
+        $from = $this->date($reservation->getStartDate());
+        $to = $this->date($reservation->getVisibleEndDate());
         $persons = $reservation->getPersons();
         $url = $this->appUrl('start', ['reservation' => $reservation->getId()]);
         $linkText = $this->translator->trans('app_settings.notification_mail.open_reservation');
@@ -179,9 +179,19 @@ class SendNotificationEmailAction implements WorkflowActionInterface
         return $this->translator->trans('app_settings.notification_mail.'.('' === $name ? 'subject' : 'subject_with_name'), [
             '%label%' => $this->translator->trans($labelKey),
             '%name%' => $name,
-            '%from%' => $reservation->getStartDate()->format('d.m.Y'),
-            '%to%' => $reservation->getVisibleEndDate()->format('d.m.Y'),
+            '%from%' => $this->date($reservation->getStartDate()),
+            '%to%' => $this->date($reservation->getVisibleEndDate()),
         ]);
+    }
+
+    /** The day as the language of the mail writes it: "12.01.2030", "Jan 12, 2030" */
+    private function date(\DateTimeInterface $date): string
+    {
+        // Only the calendar day matters: in UTC no timezone can shift it
+        $day = new \DateTimeImmutable($date->format('Y-m-d'), new \DateTimeZone('UTC'));
+        $formatter = new \IntlDateFormatter($this->translator->getLocale(), \IntlDateFormatter::MEDIUM, \IntlDateFormatter::NONE, 'UTC');
+
+        return $formatter->format($day) ?: $day->format('Y-m-d');
     }
 
     private function bookerName(Reservation $reservation): string
