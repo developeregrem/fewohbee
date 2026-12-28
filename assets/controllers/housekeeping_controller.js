@@ -38,11 +38,17 @@ export default class extends Controller {
             const separator = action.includes('?') ? '&' : '?';
             const url = query ? `${action}${separator}${query}` : action;
 
+            // Only the day asked for last may arrive: a late answer to an earlier request would
+            // otherwise replace it, with a status changed since
+            this.filterRequest?.abort();
+            this.filterRequest = new AbortController();
+
             httpRequest({
                 url,
                 method: 'GET',
                 target: this.contentTarget,
                 loader: false,
+                signal: this.filterRequest.signal,
                 onComplete: () => {
                     this.stopSpin();
                 },

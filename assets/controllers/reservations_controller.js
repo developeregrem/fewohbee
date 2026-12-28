@@ -92,7 +92,8 @@ export default class extends Controller {
         this.modalElement?.addEventListener('hidden.bs.modal', this.boundResumeTablePopovers);
         // Changed in a dialog opened from the plan: a payment status (invoices controller, the
         // summary's menu), room blocks (room_blocks_controller), a reservation
-        // (reservation_dialog_controller), which may also be deleted, conflicts
+        // (reservation_dialog_controller), which may also be deleted, an e-mail sent
+        // (correspondence_controller), whose automations may change the status, conflicts
         // (reservation_conflicts_controller) or a calendar entry (calendar_entry_controller)
         this.boundReloadTable = () => this.getNewTable();
         this.boundShowConflictCount = (event) => this.showConflictCount(event);
@@ -106,6 +107,7 @@ export default class extends Controller {
         document.addEventListener('room-blocks:changed', this.boundReloadTable);
         document.addEventListener('reservation-dialog:changed', this.boundReloadTable);
         document.addEventListener('reservation-dialog:deleted', this.boundReservationDeleted);
+        document.addEventListener('correspondence:sent', this.boundReloadTable);
         document.addEventListener('reservation-conflicts:changed', this.boundReloadTable);
         document.addEventListener('reservation-conflicts:listed', this.boundShowConflictCount);
         document.addEventListener('calendar-entry:changed', this.boundReloadTable);
@@ -161,6 +163,7 @@ export default class extends Controller {
             document.removeEventListener('room-blocks:changed', this.boundReloadTable);
             document.removeEventListener('reservation-dialog:changed', this.boundReloadTable);
             document.removeEventListener('reservation-dialog:deleted', this.boundReservationDeleted);
+            document.removeEventListener('correspondence:sent', this.boundReloadTable);
             document.removeEventListener('reservation-conflicts:changed', this.boundReloadTable);
             document.removeEventListener('reservation-conflicts:listed', this.boundShowConflictCount);
             document.removeEventListener('calendar-entry:changed', this.boundReloadTable);

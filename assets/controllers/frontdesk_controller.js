@@ -6,11 +6,12 @@ import { request } from '../js/http.js';
 /**
  * The day of the front desk: a reservation's status changed in its row, and the day loaded again
  * afterwards, as when a reservation opened from it changes in its dialog
- * (reservation-dialog:changed, :deleted). The housekeeping controller on the same element loads
+ * (reservation-dialog:changed, :deleted) or an e-mail is sent from there (correspondence:sent),
+ * as automations may change the status. The housekeeping controller on the same element loads
  * the day, as it does for the filters; dialogs open through remote-dialog.
  */
 export default class extends Controller {
-    static reloadOn = ['reservation-dialog:changed', 'reservation-dialog:deleted'];
+    static reloadOn = ['reservation-dialog:changed', 'reservation-dialog:deleted', 'correspondence:sent'];
 
     connect() {
         this.boundReload = () => this.reload();
