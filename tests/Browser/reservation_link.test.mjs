@@ -2,8 +2,8 @@
 // in its dialog, once, also when the login comes first.
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
-import { admin, baseUrl, closeDialog, signedInPage, uiTest, waitForDialog } from './support/app.mjs';
-import { detailsReady, withReservation } from './support/reservation.mjs';
+import { admin, baseUrl, closeDialog, signedInPage, uiTest } from './support/app.mjs';
+import { showsReservation, withReservation } from './support/reservation.mjs';
 
 let browserPage;
 before(async () => {
@@ -23,12 +23,6 @@ const visit = (page, url) => page.evaluate((url) => {
     document.body.append(a);
     a.click();
 }, url);
-
-async function showsReservation(page, id) {
-    await waitForDialog(page);
-    await detailsReady(page);
-    await page.waitFor(`#modal-content-ajax [data-url$="/reservation/edit/${id}"]`);
-}
 
 uiTest('a link to a reservation opens it in the plan, once', page, async (page) => {
     await withReservation(page, {}, async ({ id }) => {
