@@ -129,7 +129,9 @@ class ReservationServiceController extends AbstractController
         $reviewCount = $em->getRepository(Reservation::class)->countImportedWithoutBooker();
         $alertCount = $conflictCount + $reviewCount;
 
-        $openReservationId = (int) $request->query->get('reservation');
+        // Digits only: "5abc" is not reservation 5
+        $linkedReservation = $request->query->getString('reservation');
+        $openReservationId = 1 === preg_match('/^[1-9]\d*$/D', $linkedReservation) ? (int) $linkedReservation : 0;
         if ($openReservationId > 0 && null === $em->getRepository(Reservation::class)->find($openReservationId)) {
             $this->addFlash('warning', 'reservation.flash.open.not_found');
             $openReservationId = 0;

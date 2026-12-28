@@ -29,23 +29,33 @@ final class ReservationLinkTest extends WebTestCase
         self::assertSelectorNotExists('[data-flash="warning"]');
     }
 
-    public function testAReservationThatIsGoneShowsThePlanWithAWarning(): void
+    #[DataProvider('numbersWithoutAReservation')]
+    public function testAReservationThatIsGoneShowsThePlanWithAWarning(string $id): void
     {
         $client = $this->signedInClient();
 
-        $client->request('GET', '/reservation/?reservation=99999999');
+        $client->request('GET', '/reservation/?reservation='.$id);
 
         self::assertResponseIsSuccessful();
         self::assertSelectorNotExists('[data-reservations-open-url-value]');
         self::assertSelectorExists('[data-flash="warning"]');
     }
 
+    /** @return iterable<string, array{string}> */
+    public static function numbersWithoutAReservation(): iterable
+    {
+        yield 'deleted' => ['99999999'];
+        yield 'larger than any number' => ['99999999999999999999999'];
+    }
+
     #[DataProvider('addressesWithoutAReservation')]
     public function testThePlanShowsAsUsualWithoutAReservation(string $address): void
     {
         $client = $this->signedInClient();
+        $reservation = self::getContainer()->get(EntityManagerInterface::class)->getRepository(Reservation::class)->findOneBy([]);
+        self::assertInstanceOf(Reservation::class, $reservation);
 
-        $client->request('GET', $address);
+        $client->request('GET', str_replace('{id}', (string) $reservation->getId(), $address));
 
         self::assertResponseIsSuccessful();
         self::assertSelectorNotExists('[data-reservations-open-url-value]');
@@ -58,6 +68,16 @@ final class ReservationLinkTest extends WebTestCase
         yield 'no parameter' => ['/reservation/'];
         yield 'empty' => ['/reservation/?reservation='];
         yield 'not a number' => ['/reservation/?reservation=abc'];
+        yield 'zero' => ['/reservation/?reservation=0'];
+
+        // Each starts with, or would be read as, the number of a reservation there is
+        yield 'number and letters' => ['/reservation/?reservation={id}abc'];
+        yield 'decimal' => ['/reservation/?reservation={id}.5'];
+        yield 'negative' => ['/reservation/?reservation=-{id}'];
+        yield 'plus sign' => ['/reservation/?reservation=%2B{id}'];
+        yield 'leading zero' => ['/reservation/?reservation=0{id}'];
+        yield 'space' => ['/reservation/?reservation=%20{id}'];
+        yield 'line break' => ['/reservation/?reservation={id}%0A'];
     }
 
     public function testThePasskeySignInReturnsToTheReservation(): void
