@@ -95,10 +95,13 @@ class ReservationServiceController extends AbstractController
     /**
      * Index Action start page.
      *
+     * With ?reservation=<id> the plan opens this reservation in its dialog (links in emails and
+     * in the notification bell).
+     *
      * @return Response
      */
     #[Route('/', name: 'start', methods: ['GET'])]
-    public function indexAction(ManagerRegistry $doctrine, RequestStack $requestStack, PublicHolidayService $cs, SetupChecklistService $setup)
+    public function indexAction(ManagerRegistry $doctrine, RequestStack $requestStack, PublicHolidayService $cs, SetupChecklistService $setup, Request $request)
     {
         $em = $doctrine->getManager();
         $objects = $em->getRepository(Subsidiary::class)->findAll();
@@ -126,7 +129,16 @@ class ReservationServiceController extends AbstractController
         $reviewCount = $em->getRepository(Reservation::class)->countImportedWithoutBooker();
         $alertCount = $conflictCount + $reviewCount;
 
+        // Digits only: "5abc" is not reservation 5
+        $linkedReservation = $request->query->getString('reservation');
+        $openReservationId = 1 === preg_match('/^[1-9]\d*$/D', $linkedReservation) ? (int) $linkedReservation : 0;
+        if ($openReservationId > 0 && null === $em->getRepository(Reservation::class)->find($openReservationId)) {
+            $this->addFlash('warning', 'reservation.flash.open.not_found');
+            $openReservationId = 0;
+        }
+
         return $this->render('Reservations/index.html.twig', [
+            'openReservationId' => $openReservationId,
             'objects' => $objects,
             'today' => $start,
             'interval' => $interval,

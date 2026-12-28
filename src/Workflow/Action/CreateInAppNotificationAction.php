@@ -210,6 +210,7 @@ class CreateInAppNotificationAction implements WorkflowActionInterface
             severity: $severity,
             params: $params,
             routeName: 'start',
+            routeParams: ['reservation' => (int) $reservation->getId()],
             requiredRole: $requiredRole ?? 'ROLE_RESERVATIONS_RO',
             entityClass: Reservation::class,
             entityId: (string) $reservation->getId(),

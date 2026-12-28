@@ -32,6 +32,7 @@ export default class extends Controller {
         canSelect: { type: Boolean, default: false },
         translations: Object,
         startUrl: String,
+        openUrl: String,
     };
 
     connect() {
@@ -133,6 +134,20 @@ export default class extends Controller {
         });
         abovePlan.forEach((element) => this.abovePlanObserver.observe(element));
         this.afterModalContentChange();
+        this.openLinkedReservation();
+    }
+
+    /** Opens the reservation a link to the plan names (?reservation=<id>), once: not again on reload or "back". */
+    openLinkedReservation() {
+        const url = this.openUrlValue;
+        if (!url) {
+            return;
+        }
+        this.openUrlValue = '';
+        const address = new URL(window.location.href);
+        address.searchParams.delete('reservation');
+        window.history.replaceState(window.history.state, '', address);
+        this.getReservation(url);
     }
 
     // ----- bootstrap helpers -----

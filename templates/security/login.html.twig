@@ -13,7 +13,7 @@
   {{ stimulus_controller('webauthn',
         {
             conditionalUi: true,
-            successRedirectUri: path('dashboard.redirect'),
+            successRedirectUri: target_path ?? path('dashboard.redirect'),
             resultUrl: path('webauthn_authentication_verify'),
             optionsUrl: path('webauthn_authentication_options')
         }

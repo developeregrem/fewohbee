@@ -5,14 +5,19 @@
 // localhost, the relying party of the test environment (RELYING_PARTY_ID in .env.test).
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
-import { admin, baseUrl as serverUrl, confirmDeletePopover, uiTest } from './support/app.mjs';
-import { launch } from './support/browser.mjs';
+import { admin, baseUrl as serverUrl, closeDialog, confirmDeletePopover, signedInPage, uiTest } from './support/app.mjs';
+import { openPlan } from './support/plan.mjs';
+import { createReservation, deleteReservation, showsReservation } from './support/reservation.mjs';
 
 const baseUrl = serverUrl.replace('//127.0.0.1', '//localhost');
 
 let browserPage;
+let reservation;
 before(async () => {
-    browserPage = await launch({ width: 1280, height: 900 });
+    // The reservation a link leads to is made and deleted at the server's own address, where the
+    // browser keeps a session apart from the one on localhost
+    browserPage = await signedInPage({ width: 1440, height: 900 });
+    reservation = await createReservation(browserPage);
     await signInWithPassword(browserPage);
     await browserPage.send('WebAuthn.enable');
     await browserPage.send('WebAuthn.addVirtualAuthenticator', {
@@ -27,7 +32,14 @@ before(async () => {
     });
 });
 after(async () => {
-    await browserPage?.close();
+    try {
+        if (reservation) {
+            await openPlan(browserPage);
+            await deleteReservation(browserPage, reservation.id);
+        }
+    } finally {
+        await browserPage?.close();
+    }
 });
 const page = () => browserPage;
 
@@ -88,6 +100,27 @@ uiTest('a passkey made in the profile signs in, and one the server no longer kno
     const landing = signedIn(page, 'the passkey button did not sign in');
     await page.click('[data-action*="webauthn#authenticate"]');
     await landing;
+
+    // Sent to the login by a page: the sign-in leads back to it, not to the start page
+    await page.goto(`${baseUrl}/logout`);
+    await page.goto(`${baseUrl}/profile/`);
+    await page.waitFor('[data-action*="webauthn#authenticate"]');
+    const back = signedIn(page, 'the passkey button did not sign in from a linked page');
+    await page.click('[data-action*="webauthn#authenticate"]');
+    await back;
+    assert.equal(await page.evaluate(() => location.pathname), '/profile/');
+
+    // A link to a reservation (email, notification bell) while signed out: after the sign-in the
+    // plan opens that reservation
+    await page.goto(`${baseUrl}/logout`);
+    await page.goto(`${baseUrl}/reservation/?reservation=${reservation.id}`);
+    assert.ok(await page.evaluate(() => location.pathname.endsWith('/login')), 'the link did not lead to the login');
+    await page.waitFor('[data-action*="webauthn#authenticate"]');
+    const linked = signedIn(page, 'the passkey button did not sign in from a link to a reservation');
+    await page.click('[data-action*="webauthn#authenticate"]');
+    await linked;
+    await showsReservation(page, reservation.id);
+    await closeDialog(page);
     await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
 
     // Deleted in the profile, the authenticator still has it: the server refuses it, the login says so

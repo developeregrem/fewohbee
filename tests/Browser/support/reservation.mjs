@@ -57,6 +57,13 @@ export async function detailsReady(page) {
     await controllersLoaded(page, 'reservation-dialog', 'correspondence');
 }
 
+/** The dialog opens by itself (a link to the plan) with the details of this reservation */
+export async function showsReservation(page, id) {
+    await waitForDialog(page);
+    await detailsReady(page);
+    await page.waitFor(`#modal-content-ajax [data-url$="/reservation/edit/${id}"]`, { message: `the dialog does not show reservation ${id}` });
+}
+
 /** The link of a page of the dialog back to the details */
 export const backToDetails = '#modal-content-ajax .modal-footer [data-action="click->reservation-dialog#back"]';
 
