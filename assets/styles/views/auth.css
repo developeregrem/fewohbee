@@ -1,6 +1,8 @@
 /* Pages before signing in - login and password reset (security/_auth_layout.html.twig): logo and
-   wordmark above a card in the middle of the screen, the copyright below. */
+   wordmark above a card in the middle of the screen, the copyright below, on the brand's honeycomb. */
 .auth {
+    --honeycomb-fade: radial-gradient(ellipse at 0 0, transparent 45%, #000);
+
     display: flex;
     align-items: center;
     justify-content: center;

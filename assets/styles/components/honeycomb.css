@@ -1,0 +1,41 @@
+/*
+ * The brand's honeycomb, after the comb in the logo: lines in the accent colour that fade in towards
+ * one side. For the few places where FewohBee itself greets someone or shows something new.
+ *
+ *   .honeycomb         the lines, by default fading in from the middle to the right; another
+ *                      gradient in --honeycomb-fade changes that (opaque where the lines show)
+ *   .honeycomb-wash    with it, a wash from the primary to the accent colour. For a band such as a
+ *                      card's head; across a large area its middle looks grey
+ *   .honeycomb-dialog  on content loaded into a dialog: gives the dialog's header both
+ *
+ * :where() keeps the position weak: on phones the header of a dialog is sticky (dialogs.css).
+ */
+:where(.honeycomb, .modal-content:has(.honeycomb-dialog) > .modal-header) {
+    position: relative;
+    isolation: isolate;
+}
+
+/* A browser that cannot combine masks would show the plain accent colour instead of the lines */
+@supports (mask-composite: intersect) {
+    .honeycomb::before,
+    .modal-content:has(.honeycomb-dialog) > .modal-header::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-color: var(--feb-accent);
+        opacity: .28;
+        pointer-events: none;
+        mask-image:
+            url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='72.75' viewBox='0 0 42 72.75'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.25' d='M21 0v12.12M21 12.12 42 24.25M21 12.12 0 24.25M0 24.25V48.5M42 24.25V48.5M0 48.5l21 12.12M42 48.5 21 60.62M21 60.62v12.13'/%3E%3C/svg%3E"),
+            var(--honeycomb-fade, linear-gradient(90deg, transparent 45%, #000));
+        mask-composite: intersect;
+    }
+}
+
+.honeycomb-wash,
+.modal-content:has(.honeycomb-dialog) > .modal-header {
+    background-image: linear-gradient(100deg,
+        var(--feb-primary-subtle),
+        color-mix(in srgb, var(--feb-accent) 14%, var(--feb-surface)));
+}

@@ -35,7 +35,7 @@
 {% set open = remembered ? remembered == 'open' : (next is not null or checklist.complete) %}
 <div class="container-fluid mb-3 setup-checklist" data-controller="setup-checklist" data-setup-phase="{{ phase }}">
     <details class="card setup-card{{ open ? '' : ' is-folded' }}" data-test="setup-checklist" data-setup-checklist-target="details"{% if open %} open{% endif %}>
-        <summary class="setup-hero" data-setup-checklist-target="hero" data-action="click->setup-checklist#fold">
+        <summary class="setup-hero honeycomb honeycomb-wash" data-setup-checklist-target="hero" data-action="click->setup-checklist#fold">
             <span class="setup-ring" aria-hidden="true">
                 <svg viewBox="0 0 64 64">
                     <circle class="setup-ring-track" cx="32" cy="32" r="29"/>

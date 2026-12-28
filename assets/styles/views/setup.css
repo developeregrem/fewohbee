@@ -9,38 +9,17 @@
     box-shadow: var(--feb-shadow-md);
 }
 
-/* Greeting: a wash from the brand's blue to its orange, with a honeycomb fading in at the right */
+/* Greeting, on the brand's honeycomb (components/honeycomb.css) */
 .setup-hero {
-    position: relative;
     display: flex;
     align-items: center;
     gap: 1rem;
     padding: 1rem 1.25rem;
     cursor: pointer;
-    background-image: linear-gradient(100deg,
-        var(--feb-primary-subtle),
-        color-mix(in srgb, var(--feb-accent) 14%, var(--feb-surface)));
-}
-
-.setup-hero::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-color: var(--feb-accent);
-    opacity: .28;
-    pointer-events: none;
-    mask-image:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='72.75' viewBox='0 0 42 72.75'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.25' d='M21 0v12.12M21 12.12 42 24.25M21 12.12 0 24.25M0 24.25V48.5M42 24.25V48.5M0 48.5l21 12.12M42 48.5 21 60.62M21 60.62v12.13'/%3E%3C/svg%3E"),
-        linear-gradient(90deg, transparent 45%, #000);
-    mask-composite: intersect;
 }
 
 .setup-hero::-webkit-details-marker {
     display: none;
-}
-
-.setup-hero > * {
-    position: relative;
 }
 
 .setup-hero:focus-visible {
