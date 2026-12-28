@@ -112,6 +112,24 @@ class PriceService implements ResetInterface
     }
 
     /**
+     * A new price for a night in a room, ready but for its name and amount: active, for any number
+     * of guests, in the room categories that have no price yet.
+     */
+    public function draftRoomPrice(): Price
+    {
+        $price = new Price();
+        $price->setType(2);
+        $price->setActive(true);
+        $price->setIsPerRoom(true);
+        $price->setMinStay(1);
+        foreach ($this->em->getRepository(RoomCategory::class)->findWithRoomsButWithoutPrice() as $category) {
+            $price->addRoomCategory($category);
+        }
+
+        return $price;
+    }
+
+    /**
      * Populates a price from the submitted fields; missing stored prices are not handled here.
      */
     public function getPriceFromForm(Request $request, int|string $id = 'new'): Price

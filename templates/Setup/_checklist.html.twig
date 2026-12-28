@@ -1,0 +1,129 @@
+{#
+    Setup checklist on the start page, for administrators (SetupChecklistService): the first thing
+    a new operator sees. Open while something required is missing or everything is done, otherwise
+    folded to its greeting above the reservation plan; the operator's own choice is kept in the
+    cookie feb_setup (setup_checklist_controller.js) and rendered here, so nothing jumps on load.
+
+    Steps that add something open its form in the shared dialog; once saved, the start page shows
+    the step ticked off. Expects `checklist` (App\Dto\Setup\SetupChecklist).
+#}
+{% set token = csrf_token('setup-checklist') %}
+{# add: form for the first entry, offered again for more where that makes sense #}
+{% set steps = {
+    category: { icon: 'layer-group', href: path('room_category_index'), more: true,
+                add: path('room_category_new'), title: 'nav.category.add'|trans, size: 'lg' },
+    room: { icon: 'door-closed', href: path('apartments.overview'), more: true,
+            add: path('apartments.new.apartment'), title: 'nav.appartment.add'|trans, size: 'md' },
+    price: { icon: 'tags', href: path('prices.overview'), more: true,
+             add: path('prices.new.price', { room: 1 }), title: 'nav.price.add'|trans, size: 'lg' },
+    origin: { icon: 'signs-post', href: path('reservationorigin.overview'),
+              add: path('reservationorigin.new.origin'), title: 'reservationorigin.add'|trans, size: 'md' },
+    status: { icon: 'flag', href: path('reservation_status_index'),
+              add: path('reservation_status_new'), title: 'status.add'|trans, size: 'md' },
+    invoice_issuer: { icon: 'file-invoice', dialog: path('invoices.settings.get', { tab: 'einvoice' }), title: 'invoice.settings.text'|trans },
+    invoice_numbers: { icon: 'hashtag', href: path('settings.general.index') ~ '#settings-invoices' },
+    templates: { icon: 'file-lines', href: path('settings.templates.overview') },
+    mail: { icon: 'envelope', href: path('settings.general.index') ~ '#settings-mail' },
+    workflows: { icon: 'bolt', href: path('settings.workflows.index') },
+    online_booking: { icon: 'globe', href: path('settings.online_booking.index') },
+} %}
+{% set next = checklist.next %}
+{% set phase = not checklist.guided ? 'incomplete' : (checklist.complete ? 'complete' : (next ? 'welcome' : 'ready')) %}
+{% set total = checklist.items|length %}
+{% set settled = checklist.countSettled %}
+{% set remembered = app.request.cookies.get('feb_setup') %}
+{% set open = remembered ? remembered == 'open' : (next is not null or checklist.complete) %}
+<div class="container-fluid mb-3 setup-checklist" data-controller="setup-checklist" data-setup-phase="{{ phase }}">
+    <details class="card setup-card{{ open ? '' : ' is-folded' }}" data-test="setup-checklist" data-setup-checklist-target="details"{% if open %} open{% endif %}>
+        <summary class="setup-hero" data-setup-checklist-target="hero" data-action="click->setup-checklist#fold">
+            <span class="setup-ring" aria-hidden="true">
+                <svg viewBox="0 0 64 64">
+                    <circle class="setup-ring-track" cx="32" cy="32" r="29"/>
+                    <circle class="setup-ring-value" cx="32" cy="32" r="29" pathLength="100" data-setup-checklist-target="ring"
+                            style="--setup-progress: {{ (settled / total * 100)|round }}"/>
+                </svg>
+                <img src="{{ app.request.basepath }}/img/logo-fewohbee.png" width="100" height="100" alt="">
+            </span>
+            <span class="setup-hero-text">
+                <span class="setup-title" role="heading" aria-level="2">{{ ('setup.' ~ phase ~ '.title')|trans }}</span>
+                <span class="setup-lead" data-test="setup-intro">{{ ('setup.' ~ phase ~ '.text')|trans }}</span>
+            </span>
+            <span class="setup-hero-side">
+                <span class="setup-count" data-test="setup-progress">
+                    {{- 'setup.progress'|trans({ '%done%': settled, '%total%': total }) -}}
+                </span>
+                <i class="fas fa-chevron-down small setup-chevron" aria-hidden="true"></i>
+            </span>
+        </summary>
+        <div class="setup-groups">
+            {% for group, items in { required: checklist.required, recommended: checklist.recommended }|filter(items => items is not empty) %}
+                <section aria-labelledby="setup-{{ group }}">
+                    <h3 class="setup-group-title" id="setup-{{ group }}">{{ ('setup.group.' ~ group)|trans }}</h3>
+                    <ul class="setup-steps">
+                        {% for item in items %}
+                            {% set key = item.step.value %}
+                            {% set step = steps[key] %}
+                            {% set state = item.done ? 'done' : (item.skipped ? 'skipped' : 'open') %}
+                            {% set isNext = next and next.step == item.step %}
+                            <li class="setup-step is-{{ state }}{{ isNext ? ' is-next' }}" data-setup-step="{{ key }}" data-setup-state="{{ state }}"
+                                data-setup-checklist-target="step">
+                                <span class="setup-step-icon" aria-hidden="true"><i class="fas fa-{{ item.done ? 'check' : step.icon }}"></i></span>
+                                <div class="setup-step-text">
+                                    {% if step.dialog is defined %}
+                                        <a href="#" class="setup-step-link stretched-link"
+                                           data-action="remote-dialog#open setup-checklist#refreshAfterDialog"
+                                           data-url="{{ step.dialog }}" data-title="{{ step.title }}">{{ ('setup.step.' ~ key ~ '.title')|trans }}</a>
+                                    {% elseif step.add is defined and not item.done %}
+                                        <a href="{{ step.href }}" class="setup-step-link stretched-link"
+                                           data-action="remote-dialog#open setup-checklist#stayAfterSaving"
+                                           data-url="{{ step.add }}" data-title="{{ step.title }}" data-modal-size="{{ step.size }}">{{ ('setup.step.' ~ key ~ '.title')|trans }}</a>
+                                    {% else %}
+                                        <a href="{{ step.href }}" class="setup-step-link stretched-link">{{ ('setup.step.' ~ key ~ '.title')|trans }}</a>
+                                    {% endif %}
+                                    {% if item.open %}
+                                        <span class="setup-step-hint">
+                                            {%- if key == 'price' and checklist.categoriesWithoutPrice is not empty -%}
+                                                {{ 'setup.step.price.missing'|trans({ '%categories%': checklist.categoriesWithoutPrice|map(category => category.name)|join(', ') }) }}
+                                            {%- elseif key == 'templates' -%}
+                                                {{ 'setup.step.templates.text'|trans({ '%templates%': checklist.templatesWithSampleAddress|map(template => template.name)|join(', ') }) }}
+                                            {%- else -%}
+                                                {{ ('setup.step.' ~ key ~ '.text')|trans }}
+                                            {%- endif -%}
+                                        </span>
+                                    {% else %}
+                                        <span class="{{ item.done ? 'visually-hidden' : 'setup-step-hint' }}">{{ ('setup.state.' ~ state)|trans }}</span>
+                                    {% endif %}
+                                </div>
+                                {% if isNext %}
+                                    {# The step's link covers the whole row, this button included #}
+                                    <span class="btn btn-primary btn-sm setup-step-go" aria-hidden="true">{{ 'setup.go'|trans }}</span>
+                                {% elseif item.done and step.more|default(false) %}
+                                    <twig:IconButton class="setup-step-action" icon="plus" :label="step.title"
+                                                     data-action="remote-dialog#open setup-checklist#stayAfterSaving"
+                                                     data-url="{{ step.add }}" data-title="{{ step.title }}" data-modal-size="{{ step.size }}"/>
+                                {% elseif not item.step.isRequired and not item.done %}
+                                    <form method="post" action="{{ path('settings.setup.skip', { step: key }) }}" class="setup-step-action"
+                                          data-action="submit->setup-checklist#decide">
+                                        <input type="hidden" name="_token" value="{{ token }}">
+                                        <input type="hidden" name="skip" value="{{ item.skipped ? 0 : 1 }}">
+                                        <twig:IconButton type="submit" icon="{{ item.skipped ? 'rotate-left' : 'xmark' }}" :label="(item.skipped ? 'setup.resume' : 'setup.skip')|trans"/>
+                                    </form>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            {% endfor %}
+        </div>
+        {% if checklist.hideable %}
+            <form method="post" action="{{ path('settings.setup.finish') }}" class="setup-footer" data-test="setup-finish"
+                  data-action="submit->setup-checklist#decide">
+                <input type="hidden" name="_token" value="{{ token }}">
+                <span class="small text-body-secondary me-auto">{{ 'setup.finish.hint'|trans }}</span>
+                <button type="submit" class="btn btn-sm {{ checklist.complete ? 'btn-primary' : 'btn-secondary' }}">
+                    {{- (checklist.complete ? 'setup.finish.complete' : 'setup.finish')|trans -}}
+                </button>
+            </form>
+        {% endif %}
+    </details>
+</div>

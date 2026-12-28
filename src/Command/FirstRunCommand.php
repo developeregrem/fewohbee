@@ -24,6 +24,8 @@ use App\Entity\Subsidiary;
 use App\Entity\TemplateType;
 use App\Entity\User;
 use App\Service\ReleaseNotesService;
+use App\Service\Setup\ReservationDefaultsSeeder;
+use App\Service\Setup\SetupChecklistService;
 use App\Service\UserService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -53,6 +55,8 @@ class FirstRunCommand extends Command
         private readonly WorkflowSeeder $workflowSeeder,
         private readonly GuestCategorySeeder $guestCategorySeeder,
         private readonly ReleaseNotesService $releaseNotes,
+        private readonly ReservationDefaultsSeeder $reservationDefaultsSeeder,
+        private readonly SetupChecklistService $setupChecklist,
     ) {
         parent::__construct();
     }
@@ -195,6 +199,12 @@ class FirstRunCommand extends Command
 
         $this->guestCategorySeeder->seedDefaults();
         $io->note('Default guest categories prepared.');
+
+        $this->reservationDefaultsSeeder->seedDefaults();
+        $io->note('Default reservation origins and statuses prepared.');
+
+        // The start page leads the administrator through what is left to set up
+        $this->setupChecklist->start();
 
         $loadSampleData = $input->getOption('load-sample-data')
             || ($input->isInteractive() && $io->confirm('Load sample data (rooms, prices, reservations, invoices)?', false));

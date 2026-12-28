@@ -48,4 +48,15 @@ class InvoiceSettingsDataRepository extends ServiceEntityRepository
     {
         return $this->findOneBy(['isActive' => true]);
     }
+
+    /** Whether any invoice gets issuer data: from the active row or from one of its own branch. */
+    public function hasUsableIssuer(): bool
+    {
+        return (int) $this->createQueryBuilder('i')
+            ->select('COUNT(i.id)')
+            ->where('i.isActive = true')
+            ->orWhere('i.subsidiary IS NOT NULL')
+            ->getQuery()
+            ->getSingleScalarResult() > 0;
+    }
 }

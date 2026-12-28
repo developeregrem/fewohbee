@@ -85,7 +85,7 @@ class PriceServiceController extends AbstractController
      * @return Response
      */
     #[Route('/new', name: 'prices.new.price', methods: ['GET'])]
-    public function newPriceAction(ManagerRegistry $doctrine, CSRFProtectionService $csrf, AccountingSettingsService $accountingSettings, ReservationOriginRepository $originRepository)
+    public function newPriceAction(ManagerRegistry $doctrine, CSRFProtectionService $csrf, AccountingSettingsService $accountingSettings, ReservationOriginRepository $originRepository, PriceService $ps, Request $request)
     {
         $em = $doctrine->getManager();
 
@@ -101,7 +101,8 @@ class PriceServiceController extends AbstractController
             $originIds[] = $origin->getId();
         }
 
-        $price = new Price();
+        // ?room=1: the setup checklist asks for the price of a room
+        $price = $request->query->getBoolean('room') ? $ps->draftRoomPrice() : new Price();
         $price->setId('new');
 
         return $this->render('Prices/price_form_create.html.twig', [

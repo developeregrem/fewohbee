@@ -17,10 +17,10 @@ use App\Entity\Customer;
 use App\Entity\CustomerAddresses;
 use App\Entity\Price;
 use App\Entity\ReservationOrigin;
-use App\Entity\ReservationStatus;
 use App\Entity\RoomCategory;
 use App\Entity\Subsidiary;
 use App\Service\AppSettingsService;
+use App\Service\Setup\ReservationDefaultsSeeder;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Bundle\FixturesBundle\FixtureGroupInterface;
 use Doctrine\Persistence\ObjectManager;
@@ -37,6 +37,7 @@ class SettingsFixtures extends Fixture implements FixtureGroupInterface
     public function __construct(
         private readonly TranslatorInterface $translator,
         private readonly AppSettingsService $appSettingsService,
+        private readonly ReservationDefaultsSeeder $reservationDefaultsSeeder,
     ) {
     }
 
@@ -48,7 +49,8 @@ class SettingsFixtures extends Fixture implements FixtureGroupInterface
     public function load(ObjectManager $manager): void
     {
         $this->createRoomCategories($manager);
-        $this->createOrigins($manager);
+        // Already there after app:first-run
+        $this->reservationDefaultsSeeder->seedDefaults();
 
         $manager->flush();
 
@@ -62,8 +64,6 @@ class SettingsFixtures extends Fixture implements FixtureGroupInterface
         $this->createPrices($manager, $categories, $origins);
 
         $this->createCustomer($manager);
-
-        $this->createReservationStatus($manager);
 
         $this->configureInvoiceNumberRange();
 
@@ -92,19 +92,6 @@ class SettingsFixtures extends Fixture implements FixtureGroupInterface
             $cat = new RoomCategory();
             $cat->setName($roomCat);
             $manager->persist($cat);
-        }
-    }
-
-    private function createOrigins(ObjectManager $manager): void
-    {
-        $origins = [
-            $this->translator->trans('reservationorigin.private'),
-            $this->translator->trans('reservationorigin.business'),
-        ];
-        foreach ($origins as $origin) {
-            $o = new ReservationOrigin();
-            $o->setName($origin);
-            $manager->persist($o);
         }
     }
 
@@ -204,50 +191,5 @@ class SettingsFixtures extends Fixture implements FixtureGroupInterface
         $cus->setSalutation('Herr');
 
         $manager->persist($cus);
-    }
-
-    private function createReservationStatus(ObjectManager $manager): void
-    {
-        $repository = $manager->getRepository(ReservationStatus::class);
-        $reservationStatus = [
-            [
-                'name' => $this->translator->trans('status.confirmed'),
-                'color' => '#2D9434',
-                'contrast' => '#ffffff',
-                'code' => null,
-                'isBlocking' => true,
-            ], [
-                'name' => $this->translator->trans('status.option'),
-                'color' => '#f6e95c',
-                'contrast' => '#000000',
-                'code' => null,
-                'isBlocking' => true,
-            ], [
-                // System status: the label comes from the translation key
-                // derived from `code`, so the stored name is only a fallback
-                // and must not freeze the fixture-time locale.
-                'name' => $this->translator->trans('status.canceled_noshow', locale: 'en'),
-                'color' => '#6c757d',
-                'contrast' => '#ffffff',
-                'code' => ReservationStatus::CODE_CANCELED_NOSHOW,
-                'isBlocking' => false,
-            ],
-        ];
-        foreach ($reservationStatus as $status) {
-            if (null !== $status['code']) {
-                if ($repository->findOneBy(['code' => $status['code']]) instanceof ReservationStatus) {
-                    continue;
-                }
-            } elseif ($repository->findOneBy(['name' => $status['name']]) instanceof ReservationStatus) {
-                continue;
-            }
-            $rs = new ReservationStatus();
-            $rs->setName($status['name']);
-            $rs->setColor($status['color']);
-            $rs->setContrastColor($status['contrast']);
-            $rs->setCode($status['code']);
-            $rs->setIsBlocking($status['isBlocking']);
-            $manager->persist($rs);
-        }
     }
 }

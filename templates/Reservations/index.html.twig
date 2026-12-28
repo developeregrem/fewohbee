@@ -11,8 +11,9 @@
 {# The overview hides the bars in steps of its own (reservations_controller.js) #}
 {% block hide_nav %}{% endblock %}
 
+{# data-above-plan: the plan takes the height these leave it (reservations_controller.js) #}
 {% block flashMessage %}
-    <div class="container-fluid mt-3">
+    <div class="container-fluid mt-3" data-above-plan>
         <div class="row" id="flash-message-container">
             {% for type, flashMessages in app.flashes %}
                 {% for flashMessage in flashMessages %}
@@ -28,6 +29,9 @@
     </div>
 {% endblock %}
 {% block content %}
+{% if setupChecklist %}
+    <div data-above-plan>{{ include('Setup/_checklist.html.twig', { checklist: setupChecklist }) }}</div>
+{% endif %}
 <div class="container-fluid"
      data-controller="reservations"
      data-reservations-can-select-value="{{ is_granted('ROLE_RESERVATIONS') ? 'true' : 'false' }}"

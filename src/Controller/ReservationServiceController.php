@@ -55,6 +55,7 @@ use App\Service\Reservation\ReservationMailRecipientResolver;
 use App\Service\ReservationService;
 use App\Service\ReservationTableDecorationService;
 use App\Service\ReservationTableService;
+use App\Service\Setup\SetupChecklistService;
 use App\Service\TemplatesService;
 use App\Service\TouristTaxService;
 use App\Workflow\WorkflowSkippedException;
@@ -98,7 +99,7 @@ class ReservationServiceController extends AbstractController
      * @return Response
      */
     #[Route('/', name: 'start', methods: ['GET'])]
-    public function indexAction(ManagerRegistry $doctrine, RequestStack $requestStack, PublicHolidayService $cs)
+    public function indexAction(ManagerRegistry $doctrine, RequestStack $requestStack, PublicHolidayService $cs, SetupChecklistService $setup)
     {
         $em = $doctrine->getManager();
         $objects = $em->getRepository(Subsidiary::class)->findAll();
@@ -141,7 +142,7 @@ class ReservationServiceController extends AbstractController
             'hasExplicitYearlyApartmentRequested' => $hasExplicitYearlyApartmentRequested,
             'showCanceled' => $showCanceled,
             'showCalendarEntries' => $showCalendarEntries,
-            'showFirstSteps' => (0 == $firstApartmentId),
+            'setupChecklist' => $this->isGranted('ROLE_ADMIN') ? $setup->getChecklist() : null,
             'conflictCount' => $alertCount,
             'hasConflicts' => $conflictCount > 0,
         ]);

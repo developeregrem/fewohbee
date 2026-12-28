@@ -13,6 +13,9 @@ import { dialogParts, initDialogContent } from '../js/dialog.js';
  *   <form data-controller="ajax-form" data-action="submit->ajax-form#submit"
  *         data-ajax-form-url-value="…" data-ajax-form-success-url-value="…">
  *
+ * Before that page loads, `ajax-form:saved` is dispatched; where the dialog was opened from a page
+ * that wants to go on by itself, preventDefault() keeps success-url from being followed.
+ *
  * Without url the form's action is used. A controller that prepares the form (fills hidden
  * fields) comes first in data-action: submit->prices#beforeSubmitAction submit->ajax-form#submit.
  *
@@ -57,6 +60,9 @@ export default class extends Controller {
             return;
         }
         if (text.trim() !== '' && this.showMessage(text)) {
+            return;
+        }
+        if (this.dispatch('saved', { cancelable: true }).defaultPrevented) {
             return;
         }
         if (this.successUrlValue) {

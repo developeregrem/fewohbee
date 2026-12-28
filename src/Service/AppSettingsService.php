@@ -8,9 +8,11 @@ use App\Entity\AppSettings;
 use App\Repository\AppSettingsRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Mailer\Transport\Dsn;
+use Symfony\Contracts\Service\ResetInterface;
 
-class AppSettingsService
+class AppSettingsService implements ResetInterface
 {
+    /** Kept for one request; afterwards the entity manager no longer knows the entity. */
     private ?AppSettings $cachedSettings = null;
 
     public function __construct(
@@ -23,6 +25,11 @@ class AppSettingsService
         private readonly string $mailCopy,
         private readonly string $mailerDsn
     ) {
+    }
+
+    public function reset(): void
+    {
+        $this->cachedSettings = null;
     }
 
     /** Return the singleton settings row and create a default row on first access. */

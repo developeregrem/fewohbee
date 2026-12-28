@@ -1202,7 +1202,8 @@ class InvoiceServiceController extends AbstractController
 
         // getSettings is a sub-request (forwarded) only after a create/edit/delete of a setting;
         // in that case keep the user on the e-invoice tab instead of the default template tab.
-        $activeTab = $requestStack->getParentRequest() instanceof Request ? 'einvoice' : 'template';
+        // The setup checklist opens that tab directly.
+        $activeTab = $requestStack->getParentRequest() instanceof Request || 'einvoice' === $request->query->getString('tab') ? 'einvoice' : 'template';
 
         return $this->render('Invoices/invoice_form_settings.html.twig', [
             'settings' => $settings,

@@ -81,12 +81,6 @@
     {% endblock %}
 
     {% block content %}{% endblock %}
-
-    {% block firstSteps %}
-        {% if showFirstSteps is defined and showFirstSteps %}
-            {% include 'common/first_steps.html.twig' %}
-        {% endif %}
-    {% endblock %}
     </div>
 
     {% block bodyjs %}

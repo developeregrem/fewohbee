@@ -1,0 +1,366 @@
+/*
+ * Setup checklist of the start page (templates/Setup/_checklist.html.twig): the bee in a ring that
+ * fills with every step, a greeting, and the steps with the next one brought forward. Folded
+ * (is-folded), only a smaller greeting is left; setup_checklist_controller.js moves between the two.
+ */
+.setup-card {
+    overflow: hidden;
+    border-color: var(--feb-primary-subtle-border);
+    box-shadow: var(--feb-shadow-md);
+}
+
+/* Greeting: a wash from the brand's blue to its orange, with a honeycomb fading in at the right */
+.setup-hero {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    cursor: pointer;
+    background-image: linear-gradient(100deg,
+        var(--feb-primary-subtle),
+        color-mix(in srgb, var(--feb-accent) 14%, var(--feb-surface)));
+}
+
+.setup-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: var(--feb-accent);
+    opacity: .28;
+    pointer-events: none;
+    mask-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='72.75' viewBox='0 0 42 72.75'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.25' d='M21 0v12.12M21 12.12 42 24.25M21 12.12 0 24.25M0 24.25V48.5M42 24.25V48.5M0 48.5l21 12.12M42 48.5 21 60.62M21 60.62v12.13'/%3E%3C/svg%3E"),
+        linear-gradient(90deg, transparent 45%, #000);
+    mask-composite: intersect;
+}
+
+.setup-hero::-webkit-details-marker {
+    display: none;
+}
+
+.setup-hero > * {
+    position: relative;
+}
+
+.setup-hero:focus-visible {
+    outline: 2px solid var(--feb-primary);
+    outline-offset: -2px;
+}
+
+.setup-ring {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 4.75rem;
+    height: 4.75rem;
+    border-radius: 50%;
+    background-color: var(--feb-surface);
+    box-shadow: var(--feb-shadow-sm);
+}
+
+.is-folded .setup-ring {
+    width: 3.25rem;
+    height: 3.25rem;
+}
+
+.setup-ring svg {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+}
+
+.setup-ring circle {
+    fill: none;
+    stroke-width: 4;
+}
+
+.setup-ring-track {
+    stroke: var(--feb-surface-3);
+}
+
+.setup-ring-value {
+    stroke: var(--feb-accent);
+    stroke-dasharray: 100;
+    stroke-dashoffset: calc(100 - var(--setup-progress));
+    stroke-linecap: round;
+}
+
+[data-setup-phase="complete"] .setup-ring-value {
+    stroke: var(--feb-success);
+}
+
+.setup-ring img {
+    width: 64%;
+    height: auto;
+}
+
+.setup-hero-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.setup-title,
+.setup-lead {
+    display: block;
+}
+
+.setup-title {
+    font-size: 1.4rem;
+    font-weight: var(--feb-font-weight-strong);
+    letter-spacing: -.01em;
+    line-height: 1.3;
+}
+
+.is-folded .setup-title {
+    font-size: 1.05rem;
+}
+
+.setup-lead {
+    margin-top: .125rem;
+    overflow: hidden;
+    color: var(--feb-text-muted);
+}
+
+.setup-chevron {
+    transform: rotate(180deg);
+}
+
+.is-folded .setup-chevron {
+    transform: none;
+}
+
+.setup-hero-side {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: .75rem;
+    color: var(--feb-text-muted);
+}
+
+.setup-count {
+    padding: .25rem .75rem;
+    border-radius: 50rem;
+    background-color: var(--feb-surface);
+    box-shadow: var(--feb-shadow-xs);
+    color: var(--feb-text);
+    font-size: var(--feb-font-size-sm);
+    font-weight: var(--feb-font-weight-medium);
+    white-space: nowrap;
+}
+
+/* Required and recommended steps side by side where there is room */
+.setup-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+    gap: 1.25rem 2rem;
+    padding: 1.25rem;
+}
+
+.setup-group-title {
+    margin-bottom: .5rem;
+    font-size: 1rem;
+    font-weight: var(--feb-font-weight-strong);
+}
+
+.setup-steps {
+    display: grid;
+    gap: .25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.setup-step {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .875rem;
+    padding: .625rem .75rem;
+    border: 1px solid transparent;
+    border-radius: var(--feb-radius-lg);
+}
+
+.setup-step:hover {
+    background-color: var(--feb-surface-2);
+}
+
+.setup-step.is-next {
+    padding-block: .875rem;
+    border-color: var(--feb-primary-subtle-border);
+    background-color: var(--feb-primary-subtle);
+}
+
+/* The topic's icon in a tinted square as in the settings, a tick once the step is done */
+.setup-step-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--feb-radius);
+    background-color: var(--feb-surface-3);
+    color: var(--feb-text-muted);
+}
+
+.setup-step.is-next .setup-step-icon {
+    background-color: var(--feb-primary);
+    color: var(--feb-on-primary);
+}
+
+.setup-step.is-done .setup-step-icon {
+    background-color: color-mix(in srgb, var(--feb-success) 16%, var(--feb-surface));
+    color: var(--feb-success-text);
+}
+
+.setup-step.is-skipped .setup-step-icon {
+    opacity: .55;
+}
+
+.setup-step-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.setup-step-link {
+    color: var(--feb-text);
+    font-weight: var(--feb-font-weight-medium);
+    text-decoration: none;
+}
+
+.setup-step.is-done .setup-step-link,
+.setup-step.is-skipped .setup-step-link {
+    color: var(--feb-text-muted);
+}
+
+.setup-step-hint {
+    display: block;
+    color: var(--feb-text-muted);
+    font-size: var(--feb-font-size-sm);
+}
+
+.setup-step-go {
+    flex: none;
+}
+
+/* Above the link that covers the whole step */
+.setup-step-action {
+    position: relative;
+    z-index: 2;
+    flex: none;
+}
+
+.setup-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .5rem 1rem;
+    padding: .75rem 1.25rem;
+    border-top: 1px solid var(--feb-border);
+}
+
+@media (max-width: 575.98px) {
+    .setup-hero {
+        gap: .75rem;
+        padding: .875rem 1rem;
+    }
+
+    .setup-ring {
+        align-self: flex-start;
+        width: 3.75rem;
+        height: 3.75rem;
+    }
+
+    .setup-title {
+        font-size: 1.2rem;
+    }
+
+    /* Folded, only the title stands above the plan; a height can be moved to, display: none not */
+    .is-folded .setup-lead {
+        height: 0;
+        margin-top: 0;
+        opacity: 0;
+    }
+
+    .is-folded .setup-ring {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+
+    .is-folded .setup-title {
+        font-size: .975rem;
+        text-wrap: balance;
+    }
+
+    /* The title needs the room and the ring shows the progress; screen readers still read it */
+    .setup-count {
+        position: absolute;
+        clip-path: inset(50%);
+    }
+
+    .setup-hero-side {
+        gap: .5rem;
+    }
+
+    .setup-groups {
+        padding: 1rem .5rem;
+    }
+
+    .setup-group-title {
+        padding-inline: .75rem;
+    }
+
+    /* The button below the text, in line with it */
+    .setup-step.is-next {
+        flex-wrap: wrap;
+        row-gap: .625rem;
+    }
+
+    .setup-step.is-next .setup-step-text {
+        flex-basis: calc(100% - 3.125rem);
+    }
+
+    .setup-step-go {
+        margin-inline-start: 3.125rem;
+    }
+
+    .setup-footer {
+        padding-inline: 1rem;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .setup-ring-value {
+        transition: stroke-dashoffset 1.1s cubic-bezier(.22, 1, .36, 1);
+    }
+
+    .setup-chevron {
+        transition: transform .28s ease;
+    }
+
+    .setup-step {
+        transition: background-color .15s ease;
+    }
+
+    /* Progress just made (setup_checklist_controller.js) */
+    .setup-step.is-fresh .setup-step-icon {
+        animation: setup-tick .6s .25s cubic-bezier(.34, 1.56, .64, 1) backwards;
+    }
+
+    .setup-checklist.is-cheering .setup-ring img {
+        animation: setup-bee 1.1s .2s ease-in-out;
+    }
+}
+
+@keyframes setup-tick {
+    from { opacity: 0; transform: scale(.4); }
+}
+
+@keyframes setup-bee {
+    20% { transform: translateY(-12%) rotate(-8deg); }
+    45% { transform: translateY(4%) rotate(7deg); }
+    70% { transform: translateY(-6%) rotate(-4deg); }
+}

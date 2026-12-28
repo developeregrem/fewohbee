@@ -124,6 +124,16 @@ class WorkflowRepository extends ServiceEntityRepository
         return $this->findBy(['isSystem' => true], ['priority' => 'DESC']);
     }
 
+    /**
+     * Whether a workflow runs that the operator switched on. The system workflows run from the start,
+     * except the confirmation of online bookings.
+     */
+    public function hasOneSwitchedOn(): bool
+    {
+        return 0 < $this->count(['isEnabled' => true, 'isSystem' => false])
+            || 0 < $this->count(['isEnabled' => true, 'systemCode' => 'confirm_online_booking']);
+    }
+
     /** @return Workflow[] */
     public function findUserWorkflows(): array
     {

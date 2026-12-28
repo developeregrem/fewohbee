@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\Appartment;
+use App\Entity\Price;
 use App\Entity\RoomCategory;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -18,32 +20,18 @@ class RoomCategoryRepository extends ServiceEntityRepository
         parent::__construct($registry, RoomCategory::class);
     }
 
-    // /**
-    //  * @return RoomCategory[] Returns an array of RoomCategory objects
-    //  */
-    /*
-    public function findByExampleField($value)
+    /**
+     * Categories whose rooms can be reserved, but for which no active room price exists.
+     *
+     * @return list<RoomCategory>
+     */
+    public function findWithRoomsButWithoutPrice(): array
     {
-        return $this->createQueryBuilder('r')
-            ->andWhere('r.exampleField = :val')
-            ->setParameter('val', $value)
-            ->orderBy('r.id', \SortDirection::Ascending)
-            ->setMaxResults(10)
+        return $this->createQueryBuilder('rc')
+            ->where('EXISTS (SELECT room.id FROM '.Appartment::class.' room WHERE room.roomCategory = rc AND room.active = true)')
+            ->andWhere('NOT EXISTS (SELECT price.id FROM '.Price::class.' price WHERE price.type = 2 AND price.active = true AND rc MEMBER OF price.roomCategories)')
+            ->orderBy('rc.name', \SortDirection::Ascending)
             ->getQuery()
-            ->getResult()
-        ;
+            ->getResult();
     }
-    */
-
-    /*
-    public function findOneBySomeField($value): ?RoomCategory
-    {
-        return $this->createQueryBuilder('r')
-            ->andWhere('r.exampleField = :val')
-            ->setParameter('val', $value)
-            ->getQuery()
-            ->getOneOrNullResult()
-        ;
-    }
-    */
 }

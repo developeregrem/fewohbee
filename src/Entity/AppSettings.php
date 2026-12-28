@@ -174,6 +174,16 @@ class AppSettings
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     private bool $confirmationSendImmediately = false;
 
+    /**
+     * Guided setup of a new installation (SetupChecklistService): the recommended steps the
+     * operator skipped, as SetupStep values. Null once the setup is over, and in installations
+     * that were there before it.
+     *
+     * @var list<string>|null
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $setupSkippedSteps = null;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $updatedAt;
 
@@ -549,6 +559,20 @@ class AppSettings
     public function setPriceChangeRounding(PriceRounding $rounding): self
     {
         $this->priceChangeRounding = $rounding;
+
+        return $this;
+    }
+
+    /** @return list<string>|null */
+    public function getSetupSkippedSteps(): ?array
+    {
+        return $this->setupSkippedSteps;
+    }
+
+    /** @param list<string>|null $steps */
+    public function setSetupSkippedSteps(?array $steps): self
+    {
+        $this->setupSkippedSteps = $steps;
 
         return $this;
     }
