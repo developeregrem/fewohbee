@@ -205,6 +205,17 @@ final class CreateInAppNotificationActionTest extends TestCase
         self::assertSame('notification.stored.reservation_generic', $this->created()[0]->getTitleKey());
     }
 
+    public function testTheNotificationLeadsToTheReservation(): void
+    {
+        $reservation = $this->bookedReservation();
+        $reservation->setId(42);
+
+        $this->action()->execute([], $reservation, ['triggerType' => 'online_booking.created']);
+
+        self::assertSame('start', $this->created()[0]->getRouteName());
+        self::assertSame(['reservation' => 42], $this->created()[0]->getRouteParams());
+    }
+
     public function testAnArrivalReminderIsNeutral(): void
     {
         $reservation = $this->bookedReservation();
@@ -326,6 +337,7 @@ final class CreateInAppNotificationActionTest extends TestCase
                     ->setSeverity($severity)
                     ->setParams($params)
                     ->setRouteName($routeName)
+                    ->setRouteParams($routeParams)
                     ->setRequiredRole($requiredRole)
                     ->setEntityClass($entityClass)
                     ->setEntityId($entityId)

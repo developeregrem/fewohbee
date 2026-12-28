@@ -36,6 +36,8 @@
      data-controller="reservations"
      data-reservations-can-select-value="{{ is_granted('ROLE_RESERVATIONS') ? 'true' : 'false' }}"
      data-reservations-start-url="{{ path('start') }}"
+     {% if openReservationId > 0 %}data-reservations-open-url-value="{{ path('reservations.get.reservation', {'id': openReservationId}) }}"{% endif %}
+
      data-reservations-translations-value="{{
         {
             'nav.reservation.add': 'nav.reservation.add'|trans,

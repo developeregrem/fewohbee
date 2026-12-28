@@ -27,6 +27,7 @@ reservation.flash.create.success: Reservation has been successfully added.
 reservation.flash.delete.customer.success: The guest was successfully deleted from the room.
 reservation.flash.delete.not.possible: The reservation can no longer be deleted (does it already have an invoice?).
 reservation.flash.delete.success: Reservation has been successfully deleted.
+reservation.flash.open.not_found: This reservation no longer exists.
 reservation.flash.update.conflict: >-
   Please adjust the period. The selected period conflicts with another
   reservation of this room.
