@@ -7,6 +7,7 @@ namespace App\Workflow\Action;
 use App\Entity\Reservation;
 use App\Service\AppSettingsService;
 use App\Service\MailService;
+use App\Service\PublicUrlService;
 use App\Workflow\WorkflowSkippedException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -26,6 +27,7 @@ class SendNotificationEmailAction implements WorkflowActionInterface
         private readonly MailService $mailService,
         private readonly TranslatorInterface $translator,
         private readonly UrlGeneratorInterface $urlGenerator,
+        private readonly PublicUrlService $publicUrlService,
     ) {
     }
 
@@ -81,7 +83,7 @@ class SendNotificationEmailAction implements WorkflowActionInterface
     /** @param Reservation[] $reservations */
     private function sendOnlineBookingNotification(string $to, array $reservations): string
     {
-        $subject = $this->translator->trans('app_settings.notification_mail.online_booking_subject');
+        $subject = $this->subject('app_settings.notification_mail.online_booking_subject', $reservations[0], $this->bookerName($reservations[0]));
         $body = $this->buildOnlineBookingBody($reservations);
         $this->mailService->sendHTMLMail($to, $subject, $body);
 
@@ -90,7 +92,7 @@ class SendNotificationEmailAction implements WorkflowActionInterface
 
     private function sendCalendarImportNotification(string $to, Reservation $reservation): string
     {
-        $subject = $this->translator->trans('app_settings.notification_mail.calendar_import_subject');
+        $subject = $this->subject('app_settings.notification_mail.calendar_import_subject', $reservation, (string) $reservation->getCalendarSyncImport()?->getName());
         $body = $this->buildCalendarImportBody($reservation);
         $this->mailService->sendHTMLMail($to, $subject, $body);
 
@@ -111,9 +113,8 @@ class SendNotificationEmailAction implements WorkflowActionInterface
         $bookerInfo = '';
         $first = $reservations[0] ?? null;
         if ($first instanceof Reservation && null !== $first->getBooker()) {
-            $booker = $first->getBooker();
             $bookerLabel = $this->translator->trans('app_settings.notification_mail.booker');
-            $bookerName = trim($booker->getFirstname().' '.$booker->getLastname());
+            $bookerName = $this->bookerName($first);
             $bookerInfo = "<p><strong>{$bookerLabel}:</strong> {$this->esc($bookerName)}</p>";
         }
 
@@ -159,19 +160,53 @@ class SendNotificationEmailAction implements WorkflowActionInterface
         $from = $reservation->getStartDate()->format('d.m.Y');
         $to = $reservation->getVisibleEndDate()->format('d.m.Y');
         $persons = $reservation->getPersons();
+        $url = $this->appUrl('start', ['reservation' => $reservation->getId()]);
+        $linkText = $this->translator->trans('app_settings.notification_mail.open_reservation');
 
         return <<<HTML
             <table style="border-collapse:collapse;margin-bottom:8px">
                 <tr><td style="padding:2px 8px 2px 0;font-weight:bold">{$roomLabel}:</td><td>{$room}</td></tr>
                 <tr><td style="padding:2px 8px 2px 0;font-weight:bold">{$periodLabel}:</td><td>{$from} – {$to}</td></tr>
                 <tr><td style="padding:2px 8px 2px 0;font-weight:bold">{$guestsLabel}:</td><td>{$persons}</td></tr>
+                <tr><td colspan="2" style="padding:2px 0"><a href="{$this->esc($url)}">{$linkText}</a></td></tr>
             </table>
             HTML;
     }
 
+    /** What, who and when, so that the messages can be told apart in the inbox: "New online booking: Max Mustermann, 12.01.2030 – 14.01.2030" */
+    private function subject(string $labelKey, Reservation $reservation, string $name): string
+    {
+        return $this->translator->trans('app_settings.notification_mail.'.('' === $name ? 'subject' : 'subject_with_name'), [
+            '%label%' => $this->translator->trans($labelKey),
+            '%name%' => $name,
+            '%from%' => $reservation->getStartDate()->format('d.m.Y'),
+            '%to%' => $reservation->getVisibleEndDate()->format('d.m.Y'),
+        ]);
+    }
+
+    private function bookerName(Reservation $reservation): string
+    {
+        $booker = $reservation->getBooker();
+
+        return null === $booker ? '' : trim($booker->getFirstname().' '.$booker->getLastname());
+    }
+
+    /**
+     * The calendar import sends its mail from cron, where the router does not know the address of
+     * the app: the public address comes first, without one what the router knows (the address of
+     * the current request, in cron DEFAULT_URI).
+     *
+     * @param array<string, mixed> $parameters
+     */
+    private function appUrl(string $route, array $parameters = []): string
+    {
+        return $this->publicUrlService->generate($route, $parameters)
+            ?? $this->urlGenerator->generate($route, $parameters, UrlGeneratorInterface::ABSOLUTE_URL);
+    }
+
     private function buildFooter(): string
     {
-        $url = $this->urlGenerator->generate('dashboard.redirect', [], UrlGeneratorInterface::ABSOLUTE_URL);
+        $url = $this->appUrl('dashboard.redirect');
         $linkText = $this->translator->trans('app_settings.notification_mail.open_app');
         $footer = $this->translator->trans('app_settings.notification_mail.footer');
 

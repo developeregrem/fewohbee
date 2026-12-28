@@ -8,7 +8,7 @@ app_settings:
   save_hint: "Änderungen werden sofort wirksam."
   section:
     public_address: "Öffentliche Adresse"
-    public_address_desc: "Unter dieser Adresse ist FewohBee aus dem Internet erreichbar. Daraus entstehen Links, die Gäste erhalten, z. B. zum Online-Check-in."
+    public_address_desc: "Unter dieser Adresse ist FewohBee aus dem Internet erreichbar. Daraus entstehen Links, die Gäste erhalten, z. B. zum Online-Check-in. Auch die Links in Benachrichtigungs-E-Mails nutzen sie."
     currency: "Währung"
     currency_desc: "Währungscode und Symbol für Rechnungen und Preisanzeigen."
     invoices: "Rechnungen"
@@ -79,7 +79,9 @@ app_settings:
     failure: "SMTP-Test fehlgeschlagen: %message%"
     generic_error: "SMTP-Test fehlgeschlagen."
   notification_mail:
-    online_booking_subject: "Neue Onlinebuchung eingegangen"
+    subject: "%label%: %from% – %to%"
+    subject_with_name: "%label%: %name%, %from% – %to%"
+    online_booking_subject: "Neue Onlinebuchung"
     calendar_import_subject: "Neue Buchung via Kalenderimport"
     greeting: "Hallo,"
     online_booking_intro: "eine neue Onlinebuchung ist eingegangen:"
@@ -89,5 +91,6 @@ app_settings:
     guests: "Gäste"
     booker: "Bucher"
     origin: "Herkunft"
+    open_reservation: "Buchung öffnen"
     open_app: "Zur Anwendung"
     footer: "Diese Nachricht wurde automatisch erzeugt."
