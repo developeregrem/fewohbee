@@ -338,7 +338,8 @@ export default class extends Controller {
     /**
      * The booking confirmation: the server answers with the mail editor, or sends it right away
      * and answers with the details. A button of the address menu carries the address picked. An
-     * automation may change the status once it is sent, so the plan is told.
+     * automation may change the status once it is sent, so the plan is told then: not when the
+     * editor opens (it tells itself, correspondence:sent), nor when the mail could not be sent.
      */
     sendConfirmation(event) {
         event.preventDefault();
@@ -346,7 +347,11 @@ export default class extends Controller {
         // Sending right away takes a moment (PDFs and mail); a second click would send a second mail
         trigger.disabled = true;
         setModalTitle(trigger.dataset.title || '');
-        this.post(trigger.dataset.url, { _token: trigger.dataset.token, email: trigger.dataset.email || '' }, () => this.changed(true));
+        this.post(trigger.dataset.url, { _token: trigger.dataset.token, email: trigger.dataset.email || '' }, () => {
+            if (this.dialogContent.querySelector('#flash-message-overlay [data-flash="success"]')) {
+                this.changed(true);
+            }
+        });
     }
 
     // ----- helpers -----
