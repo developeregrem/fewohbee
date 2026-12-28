@@ -87,12 +87,12 @@ final class CustomerReservationHistoryTest extends WebTestCase
         $crawler = $this->client->request('GET', sprintf('/customers/%d/get', $this->guest->getId()));
 
         self::assertResponseIsSuccessful();
-        self::assertSame((string) self::STAYS, trim($crawler->filter('#reservationHistoryHeading .badge')->text()));
+        self::assertSame((string) self::STAYS, trim($crawler->filter('#reservationHistoryHeading [data-test="stay-count"]')->text()));
         $rows = $this->rows($crawler);
         self::assertCount(10, $rows);
         // The stay booked by someone else is the latest
         self::assertSame($this->period(self::STAYS - 1), trim($rows->first()->filter('.data-table-link-text')->text()));
-        self::assertSame('1', $crawler->filter('#reservationHistoryCollapse .pagination .active')->text());
+        self::assertSame('1', $crawler->filter('#reservationHistoryCollapse #pagination [aria-current="page"]')->text());
         self::assertStringEndsWith(
             sprintf('/customers/%d/reservations', $this->guest->getId()),
             (string) $crawler->filter('[data-controller="fragment-pagination"]')->attr('data-fragment-pagination-url-value'),
@@ -107,7 +107,7 @@ final class CustomerReservationHistoryTest extends WebTestCase
         $rows = $this->rows($crawler);
         self::assertCount(2, $rows);
         self::assertSame($this->period(0), trim($rows->last()->filter('.data-table-link-text')->text()));
-        self::assertSame('2', $crawler->filter('.pagination .active')->text());
+        self::assertSame('2', $crawler->filter('#pagination [aria-current="page"]')->text());
     }
 
     public function testAnUnknownGuestHasNoHistory(): void

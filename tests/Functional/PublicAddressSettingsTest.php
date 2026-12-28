@@ -30,7 +30,7 @@ final class PublicAddressSettingsTest extends WebTestCase
         $this->submitAddress($client, 'https://fewohbee.example.com/?utm=x');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('#app_settings_publicBaseUrl.is-invalid');
+        self::assertSelectorExists('#app_settings_publicBaseUrl_error1');
         self::assertNull($this->settings()->getPublicBaseUrl());
     }
 
@@ -41,7 +41,7 @@ final class PublicAddressSettingsTest extends WebTestCase
         $this->submitAddress($client, 'http://localhost:8000');
         $client->followRedirect();
 
-        self::assertSelectorExists('.alert-warning');
+        self::assertSelectorExists('[data-test="public-address-warning"]');
         self::assertSame('http://localhost:8000', $this->settings()->getPublicBaseUrl());
     }
 

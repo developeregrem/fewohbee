@@ -172,7 +172,7 @@ final class ReceiptProposalTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/journal/receipts/'.$proposal);
         self::assertResponseIsSuccessful();
-        self::assertCount(0, $crawler->filter('.alert-warning'));
+        self::assertCount(0, $crawler->filter('[data-test="booked-already"]'));
         // The payment found in the journal is preselected.
         self::assertSame('entry:'.$payment, $crawler->filter('input[name="payment"]:checked')->attr('value'));
 
@@ -201,7 +201,7 @@ final class ReceiptProposalTest extends WebTestCase
         $this->client->loginUser($this->createUserWithToken(['ROLE_CASHJOURNAL'], [])[0]);
 
         $crawler = $this->client->request('GET', '/journal/receipts/'.$proposal);
-        $warning = $crawler->filter('.alert-warning');
+        $warning = $crawler->filter('[data-test="booked-already"]');
         self::assertCount(1, $warning);
         self::assertCount(2, $warning->filter('tbody tr'));
         self::assertStringContainsString('89,81', $warning->text());
@@ -228,7 +228,7 @@ final class ReceiptProposalTest extends WebTestCase
         $this->client->loginUser($this->createUserWithToken(['ROLE_CASHJOURNAL'], [])[0]);
 
         $crawler = $this->client->request('GET', '/journal/receipts/'.$proposal);
-        self::assertCount(2, $crawler->filter('.alert-warning tbody tr'));
+        self::assertCount(2, $crawler->filter('[data-test="booked-already"] tbody tr'));
     }
 
     /** The journal form accepts 0.00; neither that nor a negative amount can have paid a receipt. */
@@ -242,7 +242,7 @@ final class ReceiptProposalTest extends WebTestCase
         $crawler = $this->client->request('GET', '/journal/receipts/'.$proposal);
 
         self::assertResponseIsSuccessful();
-        self::assertCount(0, $crawler->filter('.alert-warning tbody tr'));
+        self::assertCount(0, $crawler->filter('[data-test="booked-already"] tbody tr'));
     }
 
     public function testACashReceiptWithoutPaymentIsBookedAnewAgainstTheCash(): void
@@ -271,7 +271,7 @@ final class ReceiptProposalTest extends WebTestCase
         $this->client->submit($form);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertStringContainsString('57.99', $this->client->getCrawler()->filter('.alert-danger')->text());
+        self::assertStringContainsString('57.99', $this->client->getCrawler()->filter('[data-test="receipt-error"]')->text());
         self::assertSame(ReceiptProposalStatus::OPEN, $this->proposal($proposal)->getStatus());
         $entry = $this->em()->find(BookingEntry::class, $payment);
         self::assertInstanceOf(BookingEntry::class, $entry);
@@ -307,7 +307,7 @@ final class ReceiptProposalTest extends WebTestCase
         // The popover reloads the page, which then reports the outcome without the button.
         $crawler = $this->client->request('GET', '/journal/receipts/'.$proposal);
         self::assertResponseIsSuccessful();
-        self::assertCount(1, $crawler->filter('.alert-success'));
+        self::assertCount(1, $crawler->filter('[data-flash="success"]'));
         self::assertCount(0, $crawler->filter('[data-popover="delete"]'));
     }
 
@@ -321,7 +321,7 @@ final class ReceiptProposalTest extends WebTestCase
 
         $this->client->loginUser($this->createUserWithToken(['ROLE_CASHJOURNAL'], [])[0]);
         $crawler = $this->client->request('GET', '/journal');
-        self::assertGreaterThanOrEqual(1, (int) $crawler->filter('a[href="/journal/receipts"] .badge')->text());
+        self::assertGreaterThanOrEqual(1, (int) $crawler->filter('a[href="/journal/receipts"] [data-test="open-receipts"]')->text());
         self::assertStringContainsString('Lidl', $this->client->request('GET', '/journal/receipts')->filter('table')->text());
     }
 
@@ -348,7 +348,7 @@ final class ReceiptProposalTest extends WebTestCase
         $this->em()->flush();
         $crawler = $this->client->request('GET', '/journal');
         self::assertCount(1, $crawler->filter('a[href="/journal/receipts"]'));
-        self::assertCount(0, $crawler->filter('a[href="/journal/receipts"] .badge'));
+        self::assertCount(0, $crawler->filter('a[href="/journal/receipts"] [data-test="open-receipts"]'));
     }
 
     public function testAnAiTokenThatOnlyHandsInReceiptsCanBeCreated(): void

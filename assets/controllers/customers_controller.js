@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { request as httpRequest } from '../js/http.js';
+import { showListStart } from '../js/utils.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -12,7 +13,8 @@ export default class extends Controller {
     connect() {
         this.debounceTimer = null;
         if (this.hasSearchInputTarget && this.searchInputTarget.value.trim() !== '') {
-            this.searchAction();
+            // A search restored by the browser; the page stays where it was
+            this.performSearch({ fromStart: false });
         }
     }
 
@@ -48,7 +50,7 @@ export default class extends Controller {
         this.performSearch();
     }
 
-    performSearch() {
+    performSearch({ fromStart = true } = {}) {
         if (!this.hasSearchFormTarget || !this.hasTableTarget) {
             return;
         }
@@ -67,6 +69,9 @@ export default class extends Controller {
             target: this.tableTarget,
             onSuccess: (response) => {
                 this.tableTarget.innerHTML = response;
+                if (fromStart) {
+                    showListStart(this.tableTarget);
+                }
             },
         });
     }

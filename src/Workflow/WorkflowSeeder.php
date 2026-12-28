@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Workflow;
 
+use App\Entity\ReservationStatus;
 use App\Entity\Workflow;
 use App\Repository\WorkflowRepository;
 use App\Workflow\Trigger\AssistantReservationCreatedTrigger;
@@ -123,8 +124,19 @@ class WorkflowSeeder
         $this->em->flush();
     }
 
+    /**
+     * Seeds the examples that come with the sample data. Expects the sample reservation statuses
+     * to be stored already, because the booking confirmation refers to one of them.
+     */
     public function seedExampleWorkflows(): void
     {
+        $confirmationConditions = [['type' => 'reservation.has_booker_email', 'config' => []]];
+        // Options get no confirmation, and with a delay a booking cancelled meanwhile gets none either.
+        $confirmedStatusId = $this->findConfirmedStatusId();
+        if (null !== $confirmedStatusId) {
+            $confirmationConditions[] = ['type' => 'reservation.status_is', 'config' => ['statusId' => $confirmedStatusId]];
+        }
+
         $this->createOrUpdate(
             systemCode: 'example_booking_confirmation',
             name: 'workflow.system.example_booking_confirmation.name',
@@ -132,7 +144,7 @@ class WorkflowSeeder
             triggerType: 'reservation.created',
             actionType: 'send_template_email',
             defaultEnabled: false,
-            conditions: [['type' => 'reservation.has_booker_email', 'config' => []]],
+            conditions: $confirmationConditions,
             actionConfig: ['recipientType' => 'booker_email', 'templateId' => 0, 'customRecipient' => ''],
             isSystem: false,
         );
@@ -190,6 +202,17 @@ class WorkflowSeeder
         );
 
         $this->em->flush();
+    }
+
+    /**
+     * "Confirmed" is an ordinary status without a code. The sample data stores it under its
+     * translated name, so that name is the only way to recognise it.
+     */
+    private function findConfirmedStatusId(): ?int
+    {
+        return $this->em->getRepository(ReservationStatus::class)
+            ->findOneBy(['name' => $this->translator->trans('status.confirmed')])
+            ?->getId();
     }
 
     /**

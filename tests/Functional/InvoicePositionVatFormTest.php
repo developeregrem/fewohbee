@@ -95,8 +95,7 @@ final class InvoicePositionVatFormTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $valid = '' !== $vat;
         if (!$valid) {
-            self::assertCount(1, $crawler->filter('#'.$formName.'_vat.is-invalid'));
-            self::assertGreaterThan(0, $crawler->filter('#'.$formName.'_vat')->ancestors()->first()->filter('.invalid-feedback')->count());
+            self::assertCount(1, $crawler->filter('#'.$formName.'_vat_error1'));
         }
         if ($draft) {
             $session = $this->session();

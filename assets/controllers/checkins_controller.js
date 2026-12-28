@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { request } from '../js/http.js';
+import { showListStart } from '../js/utils.js';
 
 /* stimulusFetch: 'lazy' */
 
@@ -46,6 +47,7 @@ export default class extends Controller {
             signal: this.abort.signal,
             onSuccess: (html) => {
                 this.contentTarget.innerHTML = html;
+                showListStart(this.contentTarget);
                 window.history.replaceState(window.history.state, '', url);
             },
         });

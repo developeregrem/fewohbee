@@ -50,7 +50,7 @@ final class PriceSettingsControllerTest extends WebTestCase
         ]);
 
         self::assertResponseIsSuccessful();
-        self::assertCount(0, $crawler->filter('.alert-warning'));
+        self::assertCount(0, $crawler->filter('[data-flash="warning"]'));
         $price = $this->findPrice('zero-vat');
         self::assertNotNull($price);
         self::assertSame('12.34', $price->getPrice());
@@ -63,7 +63,7 @@ final class PriceSettingsControllerTest extends WebTestCase
         ]);
 
         self::assertResponseIsSuccessful();
-        self::assertCount(0, $crawler->filter('.alert-warning'));
+        self::assertCount(0, $crawler->filter('[data-flash="warning"]'));
         $edited = $this->findPrice('zero-vat');
         self::assertNotNull($edited);
         self::assertSame('0.00', $edited->getPrice());
@@ -82,7 +82,7 @@ final class PriceSettingsControllerTest extends WebTestCase
         $crawler = $this->postPrice($client, 'overlapping', 2, [$double]);
 
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString(self::PREFIX.'first', $crawler->filter('.alert ul')->text());
+        self::assertStringContainsString(self::PREFIX.'first', $crawler->filter('[data-flash] ul')->text());
         self::assertNull($this->findPrice('overlapping'));
     }
 
@@ -94,7 +94,7 @@ final class PriceSettingsControllerTest extends WebTestCase
         $this->postPrice($client, 'single', 2, [$single]);
         $crawler = $this->postPrice($client, 'double', 2, [$double]);
 
-        self::assertCount(0, $crawler->filter('.alert'));
+        self::assertCount(0, $crawler->filter('[data-flash]'));
         self::assertNotNull($this->findPrice('single'));
         self::assertNotNull($this->findPrice('double'));
     }
@@ -109,7 +109,7 @@ final class PriceSettingsControllerTest extends WebTestCase
 
         $crawler = $this->postPrice($client, 'editable', 2, [$double], (string) $id);
 
-        self::assertCount(0, $crawler->filter('.alert'));
+        self::assertCount(0, $crawler->filter('[data-flash]'));
         self::assertSame([$double], $this->idsOf($this->findPrice('editable')));
     }
 
@@ -197,7 +197,7 @@ final class PriceSettingsControllerTest extends WebTestCase
         $crawler = $this->postPrice($client, 'rejected', $type, 'mandatory' === $reason ? [] : [$single], $id, $edited);
 
         self::assertResponseIsSuccessful();
-        self::assertCount(1, $crawler->filter('.alert-warning'));
+        self::assertCount(1, $crawler->filter('[data-flash="warning"]'));
         // A later flush must not save the rejected form's mutations or orphan removals.
         $this->em()->flush();
         $saved = $this->findPrice('protected');
@@ -229,7 +229,7 @@ final class PriceSettingsControllerTest extends WebTestCase
 
         $crawler = $this->postPrice($client, 'no-category', 2, []);
 
-        self::assertCount(1, $crawler->filter('.alert'));
+        self::assertCount(1, $crawler->filter('[data-flash]'));
         self::assertNull($this->findPrice('no-category'));
     }
 
@@ -304,7 +304,7 @@ final class PriceSettingsControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/settings/prices/');
 
         self::assertResponseIsSuccessful();
-        $cards = $crawler->filter('.card')->reduce(
+        $cards = $crawler->filter('.data-card')->reduce(
             static fn ($card): bool => str_contains($card->text(), self::PREFIX.'overview')
         );
         self::assertCount(1, $cards);
@@ -347,7 +347,7 @@ final class PriceSettingsControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/settings/prices/');
 
         self::assertResponseIsSuccessful();
-        $names = $crawler->filter('.card tbody .data-table-link-text')->each(static fn ($cell): string => trim($cell->text()));
+        $names = $crawler->filter('.data-card tbody .data-table-link-text')->each(static fn ($cell): string => trim($cell->text()));
         $ours = array_values(array_filter($names, static fn (string $name): bool => str_starts_with($name, self::PREFIX)));
         self::assertSame([self::PREFIX.'overview-a', self::PREFIX.'overview-b'], $ours);
     }
@@ -471,7 +471,7 @@ final class PriceSettingsControllerTest extends WebTestCase
         $crawler = $this->postPrice($client, 'open', 2, [$single], overrides: ['number-of-persons-new' => ''] + $overrides);
 
         $translator = self::getContainer()->get(TranslatorInterface::class);
-        self::assertStringContainsString($translator->trans('price.flash.persons_required'), $crawler->filter('.alert')->text());
+        self::assertStringContainsString($translator->trans('price.flash.persons_required'), $crawler->filter('[data-flash]')->text());
         self::assertNull($this->findPrice('open'));
     }
 
@@ -483,7 +483,7 @@ final class PriceSettingsControllerTest extends WebTestCase
 
         $crawler = $this->postPrice($client, 'any-again', 2, [$single], overrides: ['number-of-persons-new' => '']);
 
-        self::assertStringContainsString(self::PREFIX.'any', $crawler->filter('.alert ul')->text());
+        self::assertStringContainsString(self::PREFIX.'any', $crawler->filter('[data-flash] ul')->text());
         self::assertNull($this->findPrice('any-again'));
     }
 

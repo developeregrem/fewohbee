@@ -51,6 +51,8 @@ online_booking:
     booking_status_required: "Booking status is required."
     reservation_origin_required: "Please select a valid reservation origin for online bookings."
     embedding_origin_invalid: "Please enter a complete website address with https://. Invalid entry: %origin%"
+  remark:
+    different_details: "Details from the online booking that differ from the stored guest: %details%"
   settings:
     page_title: "Online Booking"
     section_general: "General"

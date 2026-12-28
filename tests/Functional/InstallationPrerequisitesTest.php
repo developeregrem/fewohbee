@@ -84,7 +84,7 @@ final class InstallationPrerequisitesTest extends WebTestCase
         $this->client->request('POST', '/reservation/reservation/create', $values);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-warning', $this->trans('reservation.flash.origin.required'));
+        self::assertSelectorTextContains('[data-flash="warning"]', $this->trans('reservation.flash.origin.required'));
         self::assertSame($before, $this->em->getRepository(Reservation::class)->count([]));
     }
 
@@ -183,7 +183,7 @@ final class InstallationPrerequisitesTest extends WebTestCase
         self::assertSame(0, $this->em->getRepository(RoomCategory::class)->count([]));
         $crawler = $this->client->request('GET', '/settings/apartments/new');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-warning', $this->trans('appartment.category.missing'));
+        self::assertSelectorTextContains('[data-test="category-missing"]', $this->trans('appartment.category.missing'));
         self::assertSelectorExists('a[href="/settings/category/"]');
         $values = $this->roomFormValues($crawler);
         $before = $this->em->getRepository(Appartment::class)->count([]);
@@ -215,7 +215,7 @@ final class InstallationPrerequisitesTest extends WebTestCase
     private function assertMissingOriginNotice(): void
     {
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-warning', $this->trans('reservation.origin.missing'));
+        self::assertSelectorTextContains('[data-test="origin-missing"]', $this->trans('reservation.origin.missing'));
         self::assertSelectorExists('a[href="/settings/reservationorigin/"]');
         self::assertSelectorNotExists('[data-action="click->reservation-new#create"]');
     }

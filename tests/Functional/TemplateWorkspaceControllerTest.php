@@ -59,7 +59,7 @@ final class TemplateWorkspaceControllerTest extends WebTestCase
         ]);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('.alert-warning');
+        self::assertSelectorExists('[data-flash="warning"]');
         self::assertStringContainsString($cash->getName(), (string) $client->getResponse()->getContent());
 
         $em = self::getContainer()->get('doctrine')->getManager();
@@ -111,7 +111,7 @@ final class TemplateWorkspaceControllerTest extends WebTestCase
         ]);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('.alert-warning');
+        self::assertSelectorExists('[data-flash="warning"]');
         $em = self::getContainer()->get('doctrine')->getManager();
         // The rejected template must remain unchanged even if the manager is flushed later.
         $em->flush();
@@ -138,7 +138,7 @@ final class TemplateWorkspaceControllerTest extends WebTestCase
         ]);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-warning', '"source"');
+        self::assertSelectorTextContains('[data-flash="warning"]', '"source"');
         $em = self::getContainer()->get('doctrine')->getManager();
         $em->flush();
         $em->clear();

@@ -164,11 +164,11 @@ final class BookingRestrictionControllerTest extends WebTestCase
         $client = $this->authenticatedClient();
 
         $client->request('GET', '/settings/online-booking');
-        self::assertSelectorExists('#tab-settings.tab-pane.active');
-        self::assertSelectorNotExists('#tab-booking-rules.tab-pane.active');
+        self::assertSelectorExists('[role="tab"][aria-controls="tab-settings"][aria-selected="true"]');
+        self::assertSelectorNotExists('[role="tab"][aria-controls="tab-booking-rules"][aria-selected="true"]');
 
         $client->request('GET', '/settings/online-booking?tab=tab-booking-rules');
-        self::assertSelectorExists('#tab-booking-rules.tab-pane.active');
+        self::assertSelectorExists('[role="tab"][aria-controls="tab-booking-rules"][aria-selected="true"]');
         self::assertSelectorExists('#tab-booking-rules #booking-rule-calendar');
         self::assertSelectorExists('#tab-booking-rules #booking-rule-limits');
         self::assertSelectorNotExists('#tab-settings #booking-rule-calendar');

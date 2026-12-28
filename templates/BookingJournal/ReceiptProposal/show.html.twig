@@ -17,7 +17,7 @@
                      :back="path('journal.receipts.index')" :backLabel="'accounting.receipt_proposal.title'|trans"/>
 
     {% if error %}
-        <div class="alert alert-danger">{{ error|trans }}</div>
+        <div class="alert alert-danger" data-test="receipt-error">{{ error|trans }}</div>
     {% endif %}
 
     {# ── What the assistant read ── #}
@@ -48,7 +48,7 @@
     </div>
 
     {% if bookedAlready is not empty %}
-        <div class="alert alert-warning">
+        <div class="alert alert-warning" data-test="booked-already">
             <h6 class="alert-heading"><i class="fas fa-triangle-exclamation"></i> {{ 'accounting.receipt_proposal.booked_already.title'|trans }}</h6>
             <p class="small mb-2">{{ 'accounting.receipt_proposal.booked_already.text'|trans }}</p>
             <table class="table table-sm small mb-2">

@@ -174,7 +174,7 @@
                                 {%- if balance is not null -%}
                                     <span class="cell-narrow">{{ ('accounting.journal.' ~ book ~ '.balance')|trans }} </span>
                                     {{- balance|number_format(2, ',', '.') -}}
-                                    {%- if balanceWarning %}<i class="fas fa-exclamation-triangle ms-1" title="{{ 'accounting.journal.cashbook.balance_negative'|trans }}" aria-hidden="true"></i><span class="visually-hidden"> {{ 'accounting.journal.cashbook.balance_negative'|trans }}</span>{% endif -%}
+                                    {%- if balanceWarning %}<i class="fas fa-exclamation-triangle ms-1" title="{{ 'accounting.journal.cashbook.balance_negative'|trans }}" aria-hidden="true"></i><span class="visually-hidden" data-test="balance-negative"> {{ 'accounting.journal.cashbook.balance_negative'|trans }}</span>{% endif -%}
                                 {%- endif -%}
                             </td>
                             <td class="cell-meta journal-account">

@@ -21,7 +21,7 @@ final class NewReservationRoomsTest extends WebTestCase
     private const FROM = '2041-07-10';
     private const END = '2041-07-13';
     /** A picked room's name, within its item */
-    private const NAME = '[data-action$="#toggleRoom"] > .fw-semibold';
+    private const NAME = '[data-test="room-name"]';
 
     public function testTheRoomTakenOutIsTheOnePressed(): void
     {

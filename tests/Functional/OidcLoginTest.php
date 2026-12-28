@@ -274,7 +274,7 @@ final class OidcLoginTest extends WebTestCase
         $crawler = $client->request('GET', '/settings/users/');
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('/settings/users/'.$user->getId().'/unlink-sso', $client->getResponse()->getContent() ?: '');
-        self::assertGreaterThan(0, $crawler->filter('.fa-link-slash')->count(), 'A linked account must offer the unlink action.');
+        self::assertGreaterThan(0, $crawler->filter('[data-test="oidc-unlink"]')->count(), 'A linked account must offer the unlink action.');
 
         // The delete popover uses a session-bound CSRF token, so it has to come
         // from the rendered page rather than from the token manager directly.

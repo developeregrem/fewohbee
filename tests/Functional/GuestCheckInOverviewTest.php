@@ -121,7 +121,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
 
         $crawler = $this->list(['view' => 'review']);
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('Zu prüfen', $crawler->filter('.filter-chip.active')->text());
+        self::assertStringContainsString('Zu prüfen', $crawler->filter('.filter-chip[aria-current="page"]')->text());
         $this->assertListed($crawler, [$submitted], [$soon, $atDesk, $inHouse, $later, $cancelled]);
 
         $crawler = $this->list(['view' => 'pending']);
@@ -135,7 +135,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
 
         // The chip and the property stay chosen for the next visit from the menu.
         $crawler = $this->client->request('GET', '/operations/checkins');
-        self::assertStringContainsString('Alle', $crawler->filter('.filter-chip.active')->text());
+        self::assertStringContainsString('Alle', $crawler->filter('.filter-chip[aria-current="page"]')->text());
     }
 
     public function testFirstVisitOpensTheSubmissionsToReview(): void
@@ -146,7 +146,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
         $crawler = $this->list([]);
 
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('Zu prüfen', $crawler->filter('.filter-chip.active')->text());
+        self::assertStringContainsString('Zu prüfen', $crawler->filter('.filter-chip[aria-current="page"]')->text());
     }
 
     public function testSearchFindsAFellowTravellerInAnyMonth(): void
@@ -159,7 +159,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $this->assertListed($crawler, [$past], [$other]);
         self::assertSelectorNotExists('.period-pager', 'A search ignores the month.');
-        self::assertStringContainsString('Alle', $crawler->filter('.filter-chip.active')->text(), 'A search looks through all stays.');
+        self::assertStringContainsString('Alle', $crawler->filter('.filter-chip[aria-current="page"]')->text(), 'A search looks through all stays.');
 
         $crawler = $this->list(['search' => 'zach quxb']);
         $this->assertListed($crawler, [$past], [$other]);
@@ -185,7 +185,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorNotExists('.filter-chip');
-        self::assertSelectorExists('.alert-info a[href="/settings/guest-checkin"]');
+        self::assertSelectorExists('[data-test="checkin-disabled"] a[href="/settings/guest-checkin"]');
         $this->assertListed($crawler, [$soon], []);
         self::assertSelectorNotExists('[data-controller="frontdesk-checkin"]');
     }
@@ -207,7 +207,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame('true', $crawler->filter('[data-controller="frontdesk-checkin"]')->attr('data-frontdesk-checkin-notice-value'));
-        self::assertStringContainsString('Die Einladung zum Online-Check-in wurde verschickt.', $crawler->filter('.text-success')->text());
+        self::assertStringContainsString('Die Einladung zum Online-Check-in wurde verschickt.', $crawler->filter('[data-test="checkin-notice-sent"]')->text());
         $this->em()->clear();
         self::assertCount(1, $this->em()->getRepository(MailCorrespondence::class)->findBy(['reservation' => $reservation->getId()]));
 
@@ -249,7 +249,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
         );
         self::assertStringNotContainsString('erfasst', $this->rowText($crawler, $gaps), 'Both booked guests are recorded.');
         self::assertStringNotContainsString('Fehlt:', $this->rowText($crawler, $complete));
-        $count = $this->rowOf($crawler, $complete)->filter('.text-warning-emphasis');
+        $count = $this->rowOf($crawler, $complete)->filter('[data-test="guests-missing"]');
         self::assertSame('1 von 2 Gästen erfasst', trim($count->text()), 'Every guest is asked for, so a missing one is a gap.');
 
         // A submission waiting for review brings the data; a departed stay can no longer.
@@ -261,7 +261,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
         // Without the requirement the count is told plainly; without the check-in no field is due.
         $this->useFieldModes(['companions_mode' => GuestCheckInFieldMode::OPTIONAL]);
         $crawler = $this->list(['view' => 'pending']);
-        self::assertCount(1, $this->rowOf($crawler, $complete)->filter('.text-body-secondary:contains("1 von 2 Gästen erfasst")'));
+        self::assertCount(1, $this->rowOf($crawler, $complete)->filter('[data-test="guests-recorded"]:contains("1 von 2 Gästen erfasst")'));
         $this->config()->setEnabled(false);
         $this->em()->flush();
         $crawler = $this->list(['search' => 'Gaps']);
@@ -293,7 +293,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
             'intent' => 'invite',
         ]);
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('kein Online-Check-in möglich', $crawler->filter('.text-danger')->text());
+        self::assertStringContainsString('kein Online-Check-in möglich', $crawler->filter('[data-test="checkin-notice-failed"]')->text());
 
         $crawler = $this->list(['search' => 'Deskdone']);
         $cell = $crawler->filter($this->cell($atDesk));
@@ -302,7 +302,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
             '_token' => (string) $cell->attr('data-frontdesk-checkin-token-value'),
             'intent' => 'invite',
         ]);
-        self::assertStringContainsString('Der Gast hat schon eingecheckt', $crawler->filter('.text-danger')->text());
+        self::assertStringContainsString('Der Gast hat schon eingecheckt', $crawler->filter('[data-test="checkin-notice-failed"]')->text());
 
         $this->em()->clear();
         self::assertSame([], $this->em()->getRepository(MailCorrespondence::class)->findBy(['reservation' => [$departed->getId(), $atDesk->getId()]]));
@@ -322,7 +322,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
         ]);
 
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('Die Einladung wurde nicht verschickt', $crawler->filter('.text-danger')->text());
+        self::assertStringContainsString('Die Einladung wurde nicht verschickt', $crawler->filter('[data-test="checkin-notice-failed"]')->text());
         $this->em()->clear();
         self::assertSame([], $this->em()->getRepository(MailCorrespondence::class)->findBy(['reservation' => $reservation->getId()]));
     }
@@ -336,7 +336,7 @@ final class GuestCheckInOverviewTest extends WebTestCase
         $crawler = $this->client->request('GET', '/customers/'.$reservation->getBooker()?->getId().'/get');
 
         self::assertResponseIsSuccessful();
-        $badge = $crawler->filter('a.badge[data-url$="/reservation/get/'.$reservation->getId().'?tab=checkin"]');
+        $badge = $crawler->filter('a[data-url$="/reservation/get/'.$reservation->getId().'?tab=checkin"]');
         self::assertCount(1, $badge);
         self::assertSame('Check-in: Prüfen', trim($badge->text()));
     }

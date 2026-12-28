@@ -41,7 +41,7 @@
             {% if not publicBaseUrl %}
                 <div class="alert alert-info small mb-0">{{ 'app_settings.public_base_url.missing_hint'|trans }}</div>
             {% elseif publicBaseUrlWarning %}
-                <div class="alert alert-warning small mb-0">{{ ('app_settings.public_base_url.warning_' ~ publicBaseUrlWarning)|trans }}</div>
+                <div class="alert alert-warning small mb-0" data-test="public-address-warning">{{ ('app_settings.public_base_url.warning_' ~ publicBaseUrlWarning)|trans }}</div>
             {% endif %}
         </div>
     </section>

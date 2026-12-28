@@ -26,7 +26,7 @@ final class SettingsOverviewTest extends WebTestCase
         self::assertCount(1, $crawler->filter('.settings-groups a[href$="/journal/settings"]'));
         $mcpEnabled = (bool) self::getContainer()->getParameter('mcp_enabled');
         self::assertCount($mcpEnabled ? 1 : 0, $crawler->filter('.settings-groups a[href$="/settings/mcp"]'));
-        self::assertSelectorExists('.app-nav-link.active[href$="/settings"]');
+        self::assertSelectorExists('.app-nav-link[aria-current="page"][href$="/settings"]');
     }
 
     public function testSettingsPageMarksTheEntryAndKeepsItsOwnTitle(): void
@@ -36,7 +36,7 @@ final class SettingsOverviewTest extends WebTestCase
         $crawler = $client->request('GET', '/settings/users/');
 
         self::assertResponseIsSuccessful();
-        $entry = $crawler->filter('.app-nav-link.active[href$="/settings"]');
+        $entry = $crawler->filter('.app-nav-link[aria-current="page"][href$="/settings"]');
         self::assertCount(1, $entry);
         self::assertNotSame(trim($entry->text()), trim($crawler->filter('.app-title')->text()));
     }

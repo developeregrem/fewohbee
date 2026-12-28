@@ -230,7 +230,7 @@ final class CalendarEntryControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $endTimeGroup = $crawler->filter('[data-calendar-entry-form-target="endTimeGroup"]');
         self::assertStringNotContainsString('d-none', (string) $endTimeGroup->attr('class'));
-        self::assertGreaterThan(0, $endTimeGroup->filter('.invalid-feedback')->count());
+        self::assertGreaterThan(0, $endTimeGroup->filter('#calendar_entry_endTime_error1')->count());
     }
 
     // ── Helpers ───────────────────────────────────────────────────────

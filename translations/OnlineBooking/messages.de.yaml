@@ -51,6 +51,8 @@ online_booking:
     booking_status_required: "Ein Status für Buchungen ist erforderlich."
     reservation_origin_required: "Bitte wählen Sie eine gültige Reservierungsherkunft für Onlinebuchungen aus."
     embedding_origin_invalid: "Bitte gib eine vollständige Webadresse mit https:// ein. Ungültiger Eintrag: %origin%"
+  remark:
+    different_details: "Angaben aus der Online-Buchung, die vom gespeicherten Gast abweichen: %details%"
   settings:
     page_title: "Onlinebuchung"
     section_general: "Allgemein"

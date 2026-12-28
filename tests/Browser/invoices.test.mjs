@@ -247,6 +247,50 @@ uiTest('the invoice list finds invoices as typed, pages through them and counts 
     }
 });
 
+uiTest('search and footer of a long list stay in place while it scrolls, another page or search begins at its first row', page, async (page) => {
+    const mark = `ui-scroll-${Date.now()}`;
+    const invoices = Array.from({ length: 41 }, (_, i) => `('${mark}-${String(i + 1).padStart(2, '0')}', CURDATE(), 1, 'Listentest')`);
+    runSql(`INSERT INTO invoices (number, date, status, lastname) VALUES ${invoices.join(', ')}`);
+    try {
+        await page.goto(`${baseUrl}/invoices/`);
+        await controllersOf(page, '[data-controller~="invoices"]');
+        await page.fill('#search', mark);
+        await listShows(page, 20, mark, 41);
+
+        // Down to the end of the page, the last pixels one by one: there the footer used to jump
+        const places = await page.evaluate(async () => {
+            const end = document.scrollingElement.scrollHeight - window.innerHeight;
+            const places = [];
+            for (const top of [end / 2, ...Array.from({ length: 31 }, (_, i) => end - 30 + i)]) {
+                window.scrollTo({ top, behavior: 'instant' });
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+                places.push({
+                    search: document.querySelector('.data-toolbar').getBoundingClientRect().top,
+                    footer: document.querySelector('#invoice-table .data-footer').getBoundingClientRect().bottom,
+                });
+            }
+            return places;
+        });
+        for (const { search, footer } of places) {
+            assert.ok(Math.abs(search) < 1, `the search is at ${search}`);
+            assert.ok(Math.abs(footer - places[0].footer) < 1, `the footer moved from ${places[0].footer} to ${footer}`);
+        }
+
+        const atFirstRow = () => page.waitFor(() => Math.abs(document.querySelector('.data-card').getBoundingClientRect().top) < 1,
+            { message: 'the list does not begin at its first row' });
+        await page.click('#invoice-table .data-footer a[data-page="2"]');
+        await listShows(page, 20, mark, 41);
+        await atFirstRow();
+
+        await page.evaluate(() => window.scrollTo({ top: document.scrollingElement.scrollHeight, behavior: 'instant' }));
+        await page.fill('#search', `${mark}-`);
+        await page.waitFor(() => document.getElementById('page').value === '1');
+        await atFirstRow();
+    } finally {
+        runSql(`DELETE FROM invoices WHERE number LIKE '${mark}-%'`);
+    }
+});
+
 uiTest('a number and date typed just before going on are those of the preview', page, async (page) => {
     await withReservation(page, {}, async (reservation) => {
         await startInvoice(page, reservation);

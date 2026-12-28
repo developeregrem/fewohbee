@@ -49,7 +49,7 @@
             <li><hr class="dropdown-divider"></li>
         {% endif %}
         {# The payment means is otherwise only in the toggle's title, which a touch screen never shows #}
-        {% if meansName %}<li><h6 class="dropdown-header">{{ meansName }}</h6></li>{% endif %}
+        {% if meansName %}<li><h6 class="dropdown-header" data-test="payment-means">{{ meansName }}</h6></li>{% endif %}
         {% for item in statusEnum.menuOrder %}
             <li>
                 <button type="button" class="dropdown-item invoice-status-option{{ item == current ? ' active' }}"

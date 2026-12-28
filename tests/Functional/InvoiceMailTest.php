@@ -60,7 +60,7 @@ final class InvoiceMailTest extends WebTestCase
         self::assertSame('accounts@example.com', $crawler->filter('#template-to')->attr('value'), 'The address of the newest invoice');
         self::assertSame('Rechnung '.$newer->getNumber(), $crawler->filter('#template-subject')->attr('value'));
         self::assertStringContainsString('Ihre Rechnung '.$newer->getNumber(), $crawler->filter('#editor1')->text());
-        $attached = $crawler->filter('#template-form .list-group-item')->each(static fn (Crawler $item): string => $item->text());
+        $attached = $crawler->filter('#template-form [data-test="attachment"]')->each(static fn (Crawler $item): string => $item->text());
         self::assertCount(2, $attached);
         self::assertStringContainsString((string) $older->getNumber(), implode(' ', $attached));
         self::assertStringContainsString((string) $newer->getNumber(), implode(' ', $attached));
@@ -89,8 +89,8 @@ final class InvoiceMailTest extends WebTestCase
         $crawler = $this->open($client, $crawler->filter('#invoice-send-mail'));
 
         self::assertResponseIsSuccessful();
-        self::assertCount(1, $crawler->filter('#template-form .list-group-item'));
-        self::assertStringContainsString((string) $invoice->getNumber(), $crawler->filter('#template-form .list-group-item')->text());
+        self::assertCount(1, $crawler->filter('#template-form [data-test="attachment"]'));
+        self::assertStringContainsString((string) $invoice->getNumber(), $crawler->filter('#template-form [data-test="attachment"]')->text());
         self::assertSame($booker->getEmails()[0], $crawler->filter('#template-to')->attr('value'), 'Without an address on the invoice the booker\'s');
         self::assertSame(sprintf('/invoices/get/%d/', $invoice->getId()), $crawler->filter('[data-correspondence-details-url-value]')->attr('data-correspondence-details-url-value'));
 
@@ -257,7 +257,7 @@ final class InvoiceMailTest extends WebTestCase
         $client->request('POST', '/correspondence/attachment/add', ['isInvoice' => 'true', 'id' => $invoice->getId()]);
         self::assertResponseIsSuccessful();
         $crawler = $client->request('POST', '/reservation/select/template/0', ['inProcess' => 'false']);
-        self::assertCount(1, $crawler->filter('#template-form .list-group-item'));
+        self::assertCount(1, $crawler->filter('#template-form [data-test="attachment"]'));
 
         $this->send($client, $crawler, $mailTemplate, 'accounts@example.com');
 

@@ -68,8 +68,8 @@ final class OnlineBookingSettingsControllerTest extends WebTestCase
         self::assertStringStartsWith('<script>', $lines[1]);
         self::assertStringEndsWith('</script>', $lines[1]);
         self::assertStringNotContainsString('lang=', $embedCode);
-        self::assertSelectorTextContains('ul.small', 'lang=de');
-        self::assertSelectorTextContains('ul.small', 'lang=en');
+        self::assertSelectorTextContains('[data-test="embed-languages"]', 'lang=de');
+        self::assertSelectorTextContains('[data-test="embed-languages"]', 'lang=en');
     }
 
     private function submitSettings(KernelBrowser $client, string $placeholder): void

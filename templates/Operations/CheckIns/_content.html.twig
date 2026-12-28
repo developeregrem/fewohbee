@@ -93,7 +93,7 @@
                         {% endfor %}
                         {% if gaps and gaps.lacksGuests %}
                             {# A gap only where the settings ask for every guest; elsewhere a plain count #}
-                            <div class="small {{ gaps.allGuestsRequired ? 'text-warning-emphasis' : 'text-body-secondary' }}">
+                            <div class="small {{ gaps.allGuestsRequired ? 'text-warning-emphasis' : 'text-body-secondary' }}" data-test="{{ gaps.allGuestsRequired ? 'guests-missing' : 'guests-recorded' }}">
                                 <i class="fas fa-user-plus me-1" aria-hidden="true"></i>
                                 {{- 'guest_checkin.overview.recorded'|trans({'%count%': gaps.bookedGuests, '%recorded%': gaps.recordedGuests}) -}}
                             </div>

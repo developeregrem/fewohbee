@@ -33,7 +33,7 @@ final class TemplateSandboxTest extends TestCase
         $reservation->setRemark('unchanged');
 
         try {
-            $this->createSandbox()->render($source, ['r' => $reservation, 'u' => new User(), 'items' => ['probe']]);
+            $this->createSandbox()->render($source, ['r' => $reservation, 'u' => new User(), 'items' => ['probe'], 'list' => new ArrayCollection([$reservation, new User()])]);
             self::fail('The sandbox must reject: '.$source);
         } catch (Error $e) {
             self::assertInstanceOf($expected, $e);
@@ -71,6 +71,12 @@ final class TemplateSandboxTest extends TestCase
         yield 'entity setter' => ["{{ r.setRemark('changed') }}", SecurityNotAllowedMethodError::class];
         yield 'password hash' => ['{{ u.password }}', SecurityError::class];
         yield 'password getter' => ['{{ u.getPassword() }}', SecurityNotAllowedMethodError::class];
+
+        // An entry taken from a collection by its number follows the same rules.
+        yield 'setter of a collection entry' => ["{{ list[0].setRemark('changed') }}", SecurityNotAllowedMethodError::class];
+        yield 'password hash of a collection entry' => ['{{ list[1].password }}', SecurityError::class];
+        yield 'printing an account from a collection' => ['{{ list[1] }}', RuntimeError::class];
+        yield 'collection internals' => ['{{ list.elements }}', SecurityError::class];
     }
 
     public function testTemplatesKeepTheirEverydayFeatures(): void
@@ -94,6 +100,18 @@ final class TemplateSandboxTest extends TestCase
             "3,2,5|&lt;b&gt;Late arrival&lt;/b&gt;|<b>Late arrival</b>|2026-03-01|01.03.\nLATE ARRIVAL|translated:greeting|de",
             trim($output),
         );
+    }
+
+    public function testCollectionEntriesAreReadByTheirNumber(): void
+    {
+        $reservation = new Reservation();
+        $reservation->setRemark('Late arrival');
+
+        self::assertSame('Late arrival|Late arrival|none', $this->createSandbox()->render(
+            "{{ list[0].remark }}|{{ list.0.remark }}|{{ list[1] is defined ? 'more' : 'none' }}",
+            ['list' => new ArrayCollection([$reservation])],
+            strictVariables: true,
+        ));
     }
 
     public function testValidationReportsDisallowedFeaturesWithoutData(): void

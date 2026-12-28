@@ -12,7 +12,7 @@
 
     {% if newApiToken %}
         {# Shown once, right after creating: the token cannot be read again #}
-        <div class="alert alert-success m-3" data-controller="copy">
+        <div class="alert alert-success m-3" data-controller="copy" data-test="new-api-token">
             <p class="mb-2"><strong>{{ 'profile.apitokens.created_once_hint'|trans }}</strong></p>
             <div class="input-group">
                 <input type="text" class="form-control font-monospace" readonly value="{{ newApiToken }}" data-copy-target="input" aria-label="{{ 'profile.apitokens.token'|trans }}">

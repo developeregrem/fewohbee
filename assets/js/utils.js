@@ -183,6 +183,18 @@ export function isCompactTouchViewport() {
     return isCompactViewport() && window.matchMedia('(pointer: coarse)').matches;
 }
 
+/**
+ * A searched or paged list begins at its first row: from lg the search and the pages stay in the
+ * window (records.css), so they are used from the middle of a list, too. Not for a list that is
+ * only refreshed, e.g. after a dialog - that one stays where it was.
+ */
+export function showListStart(list) {
+    const card = list.closest('.data-card');
+    if (card && !isCompactViewport() && card.getBoundingClientRect().top < 0) {
+        card.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+}
+
 export function setModalTitle(title) {
     if (!title) return;
     const modalTitle = document.querySelector('#modalCenter .modal-title');

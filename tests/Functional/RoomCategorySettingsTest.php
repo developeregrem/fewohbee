@@ -37,7 +37,7 @@ final class RoomCategorySettingsTest extends WebTestCase
         $client->request('POST', $path, $values);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('#room_category_acronym.is-invalid');
+        self::assertSelectorExists('#room_category_acronym_error1');
     }
 
     /** @return iterable<string, array{bool}> */

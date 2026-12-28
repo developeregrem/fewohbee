@@ -161,7 +161,7 @@ final class PriceCalendarControllerTest extends WebTestCase
             'month' => $month->format('Y-m'),
         ]));
         self::assertResponseIsSuccessful();
-        $button = $calendar->filter(sprintf('.list-group [data-url*="night=%s"]', $night->format('Y-m-d')));
+        $button = $calendar->filter(sprintf('[data-test="nights"] [data-url*="night=%s"]', $night->format('Y-m-d')));
         self::assertCount(1, $button, 'The calendar must offer the night.');
 
         $client->request('GET', (string) $button->attr('data-url'));

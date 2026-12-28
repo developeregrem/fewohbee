@@ -38,7 +38,7 @@ final class ReservationMailInvoiceRecipientTest extends WebTestCase
         $crawler = $this->writeMailAndAttach($client, $reservation, $template, $invoice, 'guest@example.com');
 
         self::assertSame('accounts@example.com', $crawler->filter('#template-to')->attr('value'));
-        self::assertStringContainsString((string) $invoice->getNumber(), $crawler->filter('#template-to + .form-text')->text());
+        self::assertStringContainsString((string) $invoice->getNumber(), $crawler->filter('[data-test="recipient-from-invoice"]')->text());
     }
 
     public function testRecipientTypedInByTheUserIsKept(): void
@@ -49,7 +49,7 @@ final class ReservationMailInvoiceRecipientTest extends WebTestCase
         $crawler = $this->writeMailAndAttach($client, $reservation, $template, $invoice, 'someone@example.com');
 
         self::assertSame('someone@example.com', $crawler->filter('#template-to')->attr('value'));
-        self::assertCount(0, $crawler->filter('#template-to + .form-text'));
+        self::assertCount(0, $crawler->filter('[data-test="recipient-from-invoice"]'));
     }
 
     private function writeMailAndAttach(KernelBrowser $client, Reservation $reservation, Template $template, Invoice $invoice, string $to): Crawler

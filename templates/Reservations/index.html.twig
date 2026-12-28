@@ -17,7 +17,7 @@
             {% for type, flashMessages in app.flashes %}
                 {% for flashMessage in flashMessages %}
                     <div class="col">
-                        <div class="alert alert-{{ type }} alert-dismissible fade show" role="alert">
+                        <div class="alert alert-{{ type }} alert-dismissible fade show" role="alert" data-flash="{{ type }}">
                             {{ flashMessage|trans }}
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>                            
                         </div>

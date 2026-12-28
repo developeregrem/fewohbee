@@ -7,7 +7,7 @@
                 <label for="template-to" class="form-label required">{{ 'templates.recipient'|trans }}</label>
                 <input type="email" class="form-control" id="template-to" name="to" value="{{ emailDraft.to|default(defaultRecipient) }}" required>
                 {% if emailDraft.recipientFromInvoice is defined %}
-                    <div class="form-text"><i class="fas fa-circle-info me-1"></i>{{ 'templates.recipient.from_invoice'|trans({'%number%': emailDraft.recipientFromInvoice}) }}</div>
+                    <div class="form-text" data-test="recipient-from-invoice"><i class="fas fa-circle-info me-1"></i>{{ 'templates.recipient.from_invoice'|trans({'%number%': emailDraft.recipientFromInvoice}) }}</div>
                 {% endif %}
             </div>
             <div class="col-12 col-lg-6">
@@ -36,7 +36,7 @@
     {% if attachments is not empty %}
         <ul class="list-group">
             {% for attachment in attachments %}
-                <li class="list-group-item d-flex align-items-center gap-2" id="aid-{{ attachment.id }}">
+                <li class="list-group-item d-flex align-items-center gap-2" id="aid-{{ attachment.id }}" data-test="attachment">
                     <i class="fas {{ attachment.template.templateType.icon }} fa-fw text-body-secondary" aria-hidden="true" title="{{ attachment.template.templateType.name|trans }}"></i>
                     <span class="me-auto text-break">{{ attachment.name }}</span>
                     <a href="{{ path('correspondence.export.pdf', {'id': attachment.id}) }}" class="btn btn-icon" data-turbo="false"

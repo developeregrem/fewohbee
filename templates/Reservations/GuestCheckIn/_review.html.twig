@@ -67,7 +67,7 @@
         {% set existingOptions = person.options|filter(option => option.kind == 'existing') %}
         <details class="border rounded mb-2" data-guest-checkin-target="person"{% if person.needsChoice or person.differsFromBooker %} open{% endif %}>
             <summary class="d-flex flex-wrap align-items-center column-gap-2 px-3 py-2">
-                <span class="fw-semibold">{{ person.name }}</span>
+                <span class="fw-semibold" data-test="person-name">{{ person.name }}</span>
                 <span class="small text-body-secondary">{{ (person.main ? 'guest_checkin.tab.person_main' : 'guest_checkin.tab.person_companion')|trans }}</span>
                 <span class="small ms-auto" data-person-summary data-empty="{{ 'guest_checkin.tab.needs_choice'|trans }}"></span>
                 <i class="fas fa-chevron-down small text-body-secondary fhb-details-chevron" aria-hidden="true"></i>

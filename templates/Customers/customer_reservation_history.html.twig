@@ -11,7 +11,7 @@
                             aria-expanded="false"
                             aria-controls="reservationHistoryCollapse">
                         {{ 'customer.reservation.history'|trans }}
-                        <span class="badge bg-secondary ms-2">{{ stays.totalCount }}</span>
+                        <span class="badge bg-secondary ms-2" data-test="stay-count">{{ stays.totalCount }}</span>
                     </button>
                 </h2>
                 <div id="reservationHistoryCollapse"

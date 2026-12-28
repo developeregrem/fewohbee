@@ -145,7 +145,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         $this->verify($path, 'Schmidt');
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorExists('.alert-warning');
+        self::assertSelectorExists('[data-test="verify-failed"]');
         self::assertSame([], $this->client->getResponse()->headers->getCookies());
     }
 
@@ -219,7 +219,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
 
         // The stay page shows names and time, never the ID number.
         $crawler = $this->client->followRedirect();
-        self::assertSelectorExists('.alert-success');
+        self::assertSelectorExists('[data-test="checkin-sent"]');
         self::assertSelectorTextContains('.fhb-gci-checklist', '18:00');
         self::assertStringContainsString('Max Müller', $crawler->html());
         self::assertStringNotContainsString('P1234567', $crawler->html());
@@ -246,7 +246,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         $form['guest_check_in[mainGuest][vatId]'] = 'DE123456789';
         $crawler = $this->client->submit($form);
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorExists('details.fhb-gci-address[open] [name="guest_check_in[mainGuest][company]"].is-invalid');
+        self::assertSelectorExists('details.fhb-gci-address[open] #guest_check_in_mainGuest_company_error1');
 
         $form = $crawler->filter('form[name="guest_check_in"]')->form();
         $form['guest_check_in[mainGuest][company]'] = 'Muster GmbH';
@@ -350,7 +350,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
 
         self::assertSelectorNotExists('form[name="guest_check_in"]');
         self::assertSelectorExists('.fhb-gci-checklist');
-        self::assertSelectorExists('.alert-success');
+        self::assertSelectorExists('[data-test="checkin-sent"]');
     }
 
     public function testSwitchingLanguageKeepsWhatWasTypedAndStoresNothing(): void
@@ -373,8 +373,8 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         self::assertSame('18:30', $crawler->filter('[name="guest_check_in[arrivalTime]"]')->attr('value'));
         self::assertSame('Annabell', $crawler->filter('[name="guest_check_in[mainGuest][firstname]"]')->attr('value'));
         self::assertSame('Max', $crawler->filter('[name="guest_check_in[companions][0][firstname]"]')->attr('value'));
-        self::assertSelectorNotExists('.invalid-feedback', 'The empty last name is not complained about yet.');
-        self::assertSelectorNotExists('.alert-warning');
+        self::assertSelectorNotExists('[id$="_error1"]', 'The empty last name is not complained about yet.');
+        self::assertSelectorNotExists('[data-test="form-invalid"]');
         $this->em()->clear();
         self::assertFalse($this->checkIn()->hasPayload());
         self::assertNull($this->em()->find(Reservation::class, $reservation->getId())?->getArrivalTime());
@@ -567,7 +567,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         $this->em()->getRepository(GuestCheckInConfig::class)->findOneBy([])?->setExtrasEnabled(true);
         $this->em()->flush();
         $crawler = $this->client->request('GET', $path);
-        self::assertSelectorExists('.fhb-gci-extra-choice.form-switch input.form-check-input');
+        self::assertSelectorExists('.fhb-gci-extra-choice input[type="checkbox"]');
         self::assertSelectorNotExists('.fhb-gci-extra-choice label');
         self::assertSelectorTextContains('.fhb-gci-extra-name', 'Breakfast');
         // The test browser asks for English, so the amount is grouped the English way.
@@ -594,7 +594,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         $this->em()->flush();
         $this->client->submit($form);
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.alert-warning', 'Please check');
+        self::assertSelectorTextContains('[data-test="form-invalid"]', 'Please check');
         self::assertStringContainsString('A service or its price has changed', (string) $this->client->getResponse()->getContent());
         self::assertNull($this->checkIn()->getPayload());
 
@@ -624,7 +624,7 @@ final class PublicGuestCheckInControllerTest extends WebTestCase
         $this->em()->find(Price::class, $this->extraPriceId)?->setIsBookableOnline(false);
         $this->em()->flush();
         $this->client->request('GET', $path.'?edit=1');
-        self::assertSelectorTextContains('.alert-warning', 'no longer available');
+        self::assertSelectorTextContains('[data-test="extras-unavailable"]', 'no longer available');
         self::assertSelectorNotExists('.fhb-gci-extra-choice');
 
         $this->em()->find(Price::class, $this->extraPriceId)?->setIsBookableOnline(true);

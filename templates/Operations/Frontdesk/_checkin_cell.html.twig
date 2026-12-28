@@ -36,7 +36,7 @@
         </button>
         <ul class="dropdown-menu dropdown-menu-end fd-checkin-menu">
             {% if notice %}
-                <li><span class="dropdown-item-text small {{ notice.type == 'success' ? 'text-success' : 'text-danger' }}" role="status">
+                <li><span class="dropdown-item-text small {{ notice.type == 'success' ? 'text-success' : 'text-danger' }}" role="status" data-test="checkin-notice-{{ notice.type == 'success' ? 'sent' : 'failed' }}">
                     <i class="fas {{ notice.type == 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation' }} me-1" aria-hidden="true"></i>{{ notice.messageKey|trans(notice.parameters) }}</span></li>
             {% endif %}
             <li><span class="dropdown-item-text small text-body-secondary">{{ description }}</span></li>

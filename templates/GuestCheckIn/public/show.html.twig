@@ -41,7 +41,7 @@
         {# Labels above the fields: the app's horizontal theme has no room in half-width columns. #}
         {% form_theme form 'bootstrap_5_layout.html.twig' %}
         {% if form.vars.submitted and not form.vars.valid %}
-            <div class="alert alert-warning" role="alert">{{ 'guest_checkin.public.form_invalid'|trans }}</div>
+            <div class="alert alert-warning" role="alert" data-test="form-invalid">{{ 'guest_checkin.public.form_invalid'|trans }}</div>
         {% endif %}
         {{ form_errors(form) }}
 
@@ -155,7 +155,7 @@
                         </ul>
                     {% endif %}
                     {% if extrasChanged %}
-                        <div class="alert alert-warning" role="status">{{ 'guest_checkin.public.extras.unavailable'|trans }}</div>
+                        <div class="alert alert-warning" role="status" data-test="extras-unavailable">{{ 'guest_checkin.public.extras.unavailable'|trans }}</div>
                     {% endif %}
                     {% if bookedExtras is not empty %}
                         <p class="fhb-hint mb-2">{{ 'guest_checkin.public.extras.booked'|trans }}</p>
@@ -199,7 +199,7 @@
         {# ── Checked in (online or at the desk): the stay at a glance, the page guests come back to ── #}
         {% set payload = checkIn.payload %}
         {% set confirmed = checkIn.status.value == 'applied' %}
-        <div class="alert alert-success" role="status">{{ (confirmed ? 'guest_checkin.public.stay.confirmed' : 'guest_checkin.public.stay.submitted')|trans }}</div>
+        <div class="alert alert-success" role="status" data-test="checkin-sent">{{ (confirmed ? 'guest_checkin.public.stay.confirmed' : 'guest_checkin.public.stay.submitted')|trans }}</div>
 
         {# Names as sent while the house reviews them, as filed once it confirmed. #}
         {% set names = [] %}

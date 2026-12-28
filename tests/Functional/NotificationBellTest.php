@@ -54,7 +54,7 @@ final class NotificationBellTest extends WebTestCase
         self::assertResponseIsSuccessful();
         // A brand new user has never seen the running version, so the release
         // note is the one entry every role has in common.
-        self::assertGreaterThan(0, $crawler->filter('.dropdown-item')->count());
+        self::assertGreaterThan(0, $crawler->filter('[data-notification-panel] a')->count());
     }
 
     public function testReadOnlyStaffSeeRemindersButNotConflicts(): void
@@ -85,10 +85,10 @@ final class NotificationBellTest extends WebTestCase
         try {
             $crawler = $client->request('GET', '/notifications/panel');
             self::assertResponseIsSuccessful();
-            self::assertSelectorExists('a.dropdown-item[data-url*="/reservation/conflicts"]');
+            self::assertSelectorExists('[data-notification-panel] a[data-url*="/reservation/conflicts"]');
 
             // Entries are links; the "mark all read" button carries its own data-url.
-            $crawler->filter('a.dropdown-item[data-url]')->each(static function (Crawler $item): void {
+            $crawler->filter('[data-notification-panel] a[data-url]')->each(static function (Crawler $item): void {
                 self::assertSame(
                     'click->remote-dialog#open',
                     $item->attr('data-action'),
