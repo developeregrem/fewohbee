@@ -59,7 +59,6 @@ use App\Service\Setup\SetupChecklistService;
 use App\Service\TemplatesService;
 use App\Service\TouristTaxService;
 use App\Workflow\WorkflowSkippedException;
-use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -832,38 +831,12 @@ class ReservationServiceController extends AbstractController
         // depend on the origin
         $rs->applyDetailsInCreation($reservations, $origins[0]);
 
-        $rs->getMiscPricesInCreation($is, $reservations, $ps, $requestStack);
+        $rs->applyMiscPricesInCreation($reservations, $ps, $requestStack);
         $guestCategoriesById = [];
         $gCategories = $em->getRepository(GuestCategory::class)->findBy([], ['sortOrder' => 'ASC', 'id' => 'ASC']);
         foreach ($gCategories as $gc) {
             $guestCategoriesById[$gc->getId()] = $gc;
         }
-
-        $requestStack->getSession()->set('invoicePositionsAppartments', []);
-        foreach ($reservations as $reservation) {
-            $is->prefillAppartmentPositions($reservation, $requestStack);
-
-        }
-        $apartmentPricePositions = $requestStack->getSession()->get('invoicePositionsAppartments');
-        // Re-read after prefillAppartmentPositions so the snapshot includes
-        // apartment-modifier positions that the apartment-pricing pipeline
-        // has just appended to the misc session collection.
-        $miscPricePositions = $requestStack->getSession()->get('invoicePositionsMiscellaneous');
-
-        $vatSums = [];
-        $brutto = 0;
-        $netto = 0;
-        $apartmentTotal = 0;
-        $miscTotal = 0;
-        $is->calculateSums(
-            new ArrayCollection($apartmentPricePositions),
-            new ArrayCollection($miscPricePositions),
-            $vatSums,
-            $brutto,
-            $netto,
-            $apartmentTotal,
-            $miscTotal
-        );
 
         return $this->render('Reservations/reservation_form_show_preview.html.twig', [
             'booker' => $booker,
@@ -875,13 +848,7 @@ class ReservationServiceController extends AbstractController
             'origins' => $origins,
             'correspondences' => [],
             'miscPrices' => $ps->getActiveMiscellaneousPrices(),
-            'positionsMiscellaneous' => $miscPricePositions,
-            'positionsApartment' => $apartmentPricePositions,
-            'vats' => $vatSums,
-            'brutto' => $brutto,
-            'netto' => $netto,
-            'apartmentTotal' => $apartmentTotal,
-            'miscTotal' => $miscTotal,
+            ...$is->buildReservationPricePreview($reservations),
             'hasActiveTouristTax' => count($reservations) > 0
                 ? $touristTaxService->hasActiveTaxForSubsidiary($reservations[0]->getAppartment()?->getObject())
                 : false,
@@ -994,7 +961,7 @@ class ReservationServiceController extends AbstractController
      * Gets an already existing reservation and shows it.
      */
     #[Route('/get/{id}', name: 'reservations.get.reservation', methods: ['GET'])]
-    public function getReservationAction(ManagerRegistry $doctrine, CSRFProtectionService $csrf, RequestStack $requestStack, InvoiceService $is, PriceService $ps, TouristTaxService $touristTaxService, GuestCheckInReviewService $guestCheckInReview, PricePromiseService $pricePromises, ReservationConfirmationService $confirmations, InvoiceMailService $invoiceMails, Request $request, Reservation $reservation): Response
+    public function getReservationAction(ManagerRegistry $doctrine, CSRFProtectionService $csrf, InvoiceService $is, PriceService $ps, TouristTaxService $touristTaxService, GuestCheckInReviewService $guestCheckInReview, PricePromiseService $pricePromises, ReservationConfirmationService $confirmations, InvoiceMailService $invoiceMails, Request $request, Reservation $reservation): Response
     {
         $tab = $request->query->get('tab', 'booker');
         $em = $doctrine->getManager();
@@ -1008,29 +975,6 @@ class ReservationServiceController extends AbstractController
             $guestCategoriesById[$gc->getId()] = $gc;
         }
 
-        $requestStack->getSession()->set('invoicePositionsMiscellaneous', new ArrayCollection());
-        $is->prefillMiscPositionsWithReservations([$reservation], $requestStack, true);
-        $miscPricePositions = $requestStack->getSession()->get('invoicePositionsMiscellaneous');
-
-        $requestStack->getSession()->set('invoicePositionsAppartments', new ArrayCollection());
-        $is->prefillAppartmentPositions($reservation, $requestStack);
-        $apartmentPricePositions = $requestStack->getSession()->get('invoicePositionsAppartments');
-
-        $vatSums = [];
-        $brutto = 0;
-        $netto = 0;
-        $apartmentTotal = 0;
-        $miscTotal = 0;
-        $is->calculateSums(
-            $apartmentPricePositions,
-            $miscPricePositions,
-            $vatSums,
-            $brutto,
-            $netto,
-            $apartmentTotal,
-            $miscTotal
-        );
-
         return $this->render('Reservations/reservation_form_show.html.twig', [
             'booker' => $reservation->getBooker(),
             'customers' => $reservation->getCustomers(),
@@ -1041,13 +985,7 @@ class ReservationServiceController extends AbstractController
             'origins' => $origins,
             'correspondences' => $correspondences,
             'miscPrices' => $ps->getActiveMiscellaneousPrices(),
-            'positionsMiscellaneous' => $miscPricePositions,
-            'positionsApartment' => $apartmentPricePositions,
-            'vats' => $vatSums,
-            'brutto' => $brutto,
-            'netto' => $netto,
-            'apartmentTotal' => $apartmentTotal,
-            'miscTotal' => $miscTotal,
+            ...$is->buildReservationPricePreview([$reservation]),
             'hasActiveTouristTax' => $touristTaxService->hasActiveTaxForSubsidiary($reservation->getAppartment()?->getObject()),
             'guestCategoriesById' => $guestCategoriesById,
             'reservationStatuses' => $em->getRepository(ReservationStatus::class)->findAll(),

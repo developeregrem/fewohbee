@@ -433,6 +433,9 @@ Building blocks and patterns:
   - stacked lists (`data-table-stack`) rather than tables that scroll sideways; where the name
     opens a row, the whole row opens (`row-link`);
   - filters and the period sit in a `.page-toolbar` below the page header.
+- The brand's honeycomb (`honeycomb.css`) appears only where FewohBee itself greets someone or
+  shows something new (login, setup checklist, release notes dialog): never on working pages,
+  empty lists or the guest pages.
 - A page names itself in the `page_title` block. Navigation entries are in
   `templates/layout/_app_nav.html.twig`; a new settings page goes into the settings overview
   (`templates/Settings/index.html.twig`), not into the navigation.

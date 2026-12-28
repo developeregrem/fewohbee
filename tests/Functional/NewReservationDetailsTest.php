@@ -24,6 +24,16 @@ final class NewReservationDetailsTest extends WebTestCase
     private const FROM = '2041-06-10';
     private const END = '2041-06-13';
 
+    public function testThePreviewDoesNotCreateInvoicePositionsInTheSession(): void
+    {
+        $client = $this->authenticatedClient();
+        $this->startPreview($client);
+
+        $session = $client->getRequest()->getSession();
+        self::assertFalse($session->has('invoicePositionsAppartments'));
+        self::assertFalse($session->has('invoicePositionsMiscellaneous'));
+    }
+
     public function testThePreviewShowsTheDetailsSavedAgain(): void
     {
         $client = $this->authenticatedClient();

@@ -17,6 +17,7 @@ use App\Service\InvoiceService;
 use App\Service\InvoiceSumCalculator;
 use App\Service\OriginFeeCalculator;
 use App\Service\PriceService;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -27,6 +28,30 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class InvoiceServiceBuildPositionsTest extends TestCase
 {
+    public function testReservationPreviewTotalsAllRoomsAndOnlyTheirSelectedExtras(): void
+    {
+        $first = $this->createReservation(1, 2, '2026-03-25', '2026-03-26');
+        $second = $this->createReservation(2, 1, '2026-03-25', '2026-03-26');
+        $room = $this->createApartmentPrice(1, 50.0);
+        $extra = $this->createMiscPrice(2, false);
+        $extra->setVat(19);
+        $first->addPrice($extra);
+        $prices = $this->createStub(PriceService::class);
+        $prices->method('getNightRates')->willReturn($this->nightRates('2026-03-25', [$room]));
+        $prices->method('getPricesForReservationDays')->willReturnCallback(
+            static fn (Reservation $reservation, int $type, ?Collection $selected): array => [1 => $selected?->getValues()]
+        );
+
+        $preview = $this->createService($prices)->buildReservationPricePreview([$first, $second]);
+
+        self::assertCount(2, $preview['positionsApartment']);
+        self::assertCount(1, $preview['positionsMiscellaneous']);
+        self::assertSame(150.0, $preview['apartmentTotal']);
+        self::assertSame(20.0, $preview['miscTotal']);
+        self::assertSame(3.8, $preview['vats'][19]['netto']);
+        self::assertSame(173.8, $preview['brutto']);
+    }
+
     // ─── buildAppartmentPositions ───────────────────────────────────────
 
     public function testBuildAppartmentPositionsOvernightStay(): void

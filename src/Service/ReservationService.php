@@ -749,14 +749,11 @@ class ReservationService
     }
 
     /**
-     * Rebuilds the draft's miscellaneous invoice positions, including any tourist-tax positions.
-     * The first preview preselects the active prices marked as default.
+     * Apply the selected extras to the draft, using active defaults on the first preview.
      *
      * @param array<Reservation> $reservations
-     *
-     * @return list<\App\Entity\InvoicePosition>
      */
-    public function getMiscPricesInCreation(InvoiceService $is, array $reservations, PriceService $ps, RequestStack $requestStack): array
+    public function applyMiscPricesInCreation(array $reservations, PriceService $ps, RequestStack $requestStack): void
     {
         $session = $requestStack->getSession();
         $prices = $session->has(self::SESSION_CREATION_PRICES)
@@ -771,11 +768,6 @@ class ReservationService
                 $reservation->addPrice($price);
             }
         }
-
-        $session->set('invoicePositionsMiscellaneous', []);
-        $is->prefillMiscPositionsWithReservations($reservations, $requestStack, true);
-
-        return $session->get('invoicePositionsMiscellaneous');
     }
 
     /**

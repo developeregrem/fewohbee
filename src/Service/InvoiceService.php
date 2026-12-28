@@ -481,6 +481,52 @@ class InvoiceService
     }
 
     /**
+     * Both reservation dialogs can open alongside an invoice draft in another tab.
+     * Keep all preview positions local so the draft retains its own lines.
+     *
+     * @param array<Reservation> $reservations
+     *
+     * @return array{
+     *     positionsApartment: list<InvoiceAppartment>, positionsMiscellaneous: list<InvoicePosition>,
+     *     vats: VatTotals, brutto: float, netto: float, apartmentTotal: float, miscTotal: float
+     * }
+     */
+    public function buildReservationPricePreview(array $reservations): array
+    {
+        $positionsApartment = [];
+        foreach ($reservations as $reservation) {
+            array_push($positionsApartment, ...$this->buildAppartmentPositions($reservation));
+        }
+        $positionsMiscellaneous = [
+            ...$this->buildMiscPositions($reservations, useExistingPrices: true),
+            ...$this->buildTouristTaxPositions($reservations),
+            ...$this->buildApartmentModifierPositions($reservations),
+        ];
+
+        $vats = [];
+        $brutto = $netto = $apartmentTotal = $miscTotal = 0.0;
+        $this->calculateSums(
+            new ArrayCollection($positionsApartment),
+            new ArrayCollection($positionsMiscellaneous),
+            $vats,
+            $brutto,
+            $netto,
+            $apartmentTotal,
+            $miscTotal
+        );
+
+        return [
+            'positionsApartment' => $positionsApartment,
+            'positionsMiscellaneous' => $positionsMiscellaneous,
+            'vats' => $vats,
+            'brutto' => $brutto,
+            'netto' => $netto,
+            'apartmentTotal' => $apartmentTotal,
+            'miscTotal' => $miscTotal,
+        ];
+    }
+
+    /**
      * Retrieves valid prices for each day of stay and prefills the apartment position for the reservation
      * each day has exactly one valid price category.
      */

@@ -38,26 +38,13 @@ final class ReservationServiceMiscDefaultActivationTest extends TestCase
                 $priceInactive,
             ]));
 
-        $invoiceService = $this->createMock(InvoiceService::class);
-
         $requestStack = $this->createRequestStack();
-        $invoiceService
-            ->expects(self::once())
-            ->method('prefillMiscPositionsWithReservations')
-            ->with(self::isArray(), $requestStack, true)
-            ->willReturnCallback(static function (array $reservations, RequestStack $stack): void {
-                $stack->getSession()->set('invoicePositionsMiscellaneous', []);
-            });
+        $reservationService = $this->service($this->createStub(EntityManagerInterface::class), $requestStack, $this->createStub(InvoiceService::class));
+        $reservation = new Reservation();
 
-        $reservationService = $this->service($this->createStub(EntityManagerInterface::class), $requestStack, $invoiceService);
+        $reservationService->applyMiscPricesInCreation([$reservation], $priceService, $requestStack);
 
-        $reservationService->getMiscPricesInCreation(
-            $invoiceService,
-            [new Reservation()],
-            $priceService,
-            $requestStack
-        );
-
+        self::assertSame([$priceEnabledByDefault], $reservation->getPrices()->getValues());
         self::assertSame([1], $requestStack->getSession()->get(ReservationService::SESSION_CREATION_PRICES));
     }
 

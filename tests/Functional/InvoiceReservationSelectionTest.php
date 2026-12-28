@@ -33,6 +33,32 @@ final class InvoiceReservationSelectionTest extends WebTestCase
         $this->client->loginUser($user, 'main');
     }
 
+    public function testOpeningAnotherReservationKeepsTheInvoiceDraftIntact(): void
+    {
+        $this->prepareDraft();
+        $position = new InvoicePosition();
+        $position->setAmount(1);
+        $position->setDescription('Manual invoice extra');
+        $position->setPrice('20.00');
+        $position->setVat(19);
+        $session = $this->session();
+        $session->get('invoicePositionsMiscellaneous')->add($position);
+        $session->save();
+        $before = $this->snapshot();
+        $other = $this->em()->getRepository(Reservation::class)->findOneBy([], ['id' => 'DESC']);
+        self::assertInstanceOf(Reservation::class, $other);
+        self::assertNotContains($other->getId(), $before['selection']);
+
+        $this->client->request('GET', '/reservation/get/'.$other->getId().'?tab=prices');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextNotContains('#prices', 'Manual invoice extra');
+        self::assertSame($before, $this->snapshot());
+        $this->client->request('GET', '/invoices/new/invoice/preview');
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Manual invoice extra', (string) $this->client->getResponse()->getContent());
+    }
+
     #[DataProvider('draftScreens')]
     public function testAStaleSelectionIsRejectedWithoutChangingTheDraft(string $path): void
     {
