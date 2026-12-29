@@ -123,6 +123,52 @@ final class TemplateSandboxTest extends TestCase
         $sandbox->validate("{{ source('base.html.twig') }}");
     }
 
+    /** Found without data, also where the check never gets to: in branches, loops and arrow functions. */
+    #[DataProvider('disallowedMethodCalls')]
+    public function testValidationReportsMethodCallsNoObjectAllows(string $source, string $method): void
+    {
+        try {
+            $this->createSandbox()->validate($source);
+            self::fail('The validation must report: '.$source);
+        } catch (SecurityNotAllowedMethodError $e) {
+            self::assertSame($method, $e->getMethodName());
+        }
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function disallowedMethodCalls(): iterable
+    {
+        yield 'output' => ["{{ r.startDate.modify('+1 day')|date('d.m.Y') }}", 'modify'];
+        yield 'branch' => ["{% if r.persons > 2 %}{{ r.setRemark('x') }}{% endif %}", 'setRemark'];
+        yield 'loop' => ["{% for p in positions %}{{ p.startDate.sub(p.x) }}{% endfor %}", 'sub'];
+        yield 'arrow function' => ["{{ positions|map(p => p.startDate.modify('+1 day'))|length }}", 'modify'];
+        yield 'null-safe' => ["{{ r?.setRemark('x') }}", 'setRemark'];
+    }
+
+    public function testValidationAcceptsReadingCalls(): void
+    {
+        $this->createSandbox()->validate(
+            "{{ r.startDate.diff(r.endDate).days }}{{ r.startDate.format('d.m.') }}{{ r.getRemark() }}{{ r.remark() }}{{ r.countForCategory(c) }}{{ r.customers.first().lastname }}"
+        );
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function testNightsCanBeCountedFromTwoDates(): void
+    {
+        $reservation = new Reservation();
+        $reservation->setStartDate(new \DateTime('2026-12-01'));
+        $reservation->setEndDate(new \DateTime('2026-12-04'));
+
+        $output = $this->createSandbox()->render(
+            "{{ r.startDate.diff(r.endDate).days }}|{{ r.startDate.diff(r.endDate).format('%a') }}",
+            ['r' => $reservation],
+            strictVariables: true,
+        );
+
+        self::assertSame('3|3', $output);
+    }
+
     public function testStrictVariablesApplyPerRenderAndRestoreTheDefault(): void
     {
         $sandbox = $this->createSandbox();

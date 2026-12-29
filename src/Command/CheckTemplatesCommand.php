@@ -14,9 +14,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * Lists stored templates that use tags, filters, functions or tests the template sandbox rejects,
- * so operators can fix them before invoices or emails fail to render. Method and property
- * access depends on the data and is only reported when a template is rendered.
+ * Lists stored templates that use tags, filters, functions, tests or method calls the template
+ * sandbox rejects, so operators can fix them before invoices or emails fail to render. It makes
+ * the same check as saving a template. Other access to data is only checked while rendering, so
+ * the output points to the preview instead of promising that every template renders.
  */
 #[AsCommand(
     name: 'app:templates:check',
@@ -34,6 +35,7 @@ final class CheckTemplatesCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
+        $io->note('Templates are checked without data. Whether every value they read is available only shows when they are rendered: open the preview of your own templates once.');
         $rows = [];
 
         foreach ($this->em->getRepository(Template::class)->findBy([], ['id' => 'ASC']) as $template) {
@@ -50,7 +52,7 @@ final class CheckTemplatesCommand extends Command
         }
 
         if ([] === $rows) {
-            $io->success('All templates only use features allowed in the template sandbox.');
+            $io->success('No template uses a tag, filter, function or method call the template sandbox rejects.');
 
             return Command::SUCCESS;
         }

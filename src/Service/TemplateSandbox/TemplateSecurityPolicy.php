@@ -59,9 +59,18 @@ final class TemplateSecurityPolicy implements SecurityPolicyInterface
     /** Namespaces whose objects are template data rather than services. */
     private const DATA_NAMESPACES = ['App\\Entity\\', 'App\\Dto\\'];
 
+    /** Reading only: "modify" and the like would change the date of an entity. */
+    private const DATE_METHODS = ['diff', 'format', 'gettimestamp'];
+
     private const COLLECTION_METHODS = [
         'contains', 'containskey', 'count', 'first', 'get', 'getkeys', 'getvalues', 'isempty', 'last',
         'slice', 'toarray',
+    ];
+
+    /** Methods of dates and collections left out above, for {@see self::isRejectedOnEveryObject()}. */
+    private const REJECTED_METHODS = [
+        'add', 'clear', 'exists', 'filter', 'findfirst', 'forall', 'indexof', 'map', 'modify',
+        'partition', 'reduce', 'remove', 'set', 'sub',
     ];
 
     private const DATE_INTERVAL_PROPERTIES = ['d', 'days', 'f', 'h', 'i', 'invert', 'm', 's', 'y'];
@@ -118,6 +127,19 @@ final class TemplateSecurityPolicy implements SecurityPolicyInterface
         }
     }
 
+    /**
+     * Whether a method call is rejected on every kind of object, judged by its name alone.
+     *
+     * Reports mistakes before there is data to render; what may run is decided by
+     * {@see self::checkMethodAllowed()}. Twig also resolves remark() to getRemark(), so a name
+     * is only reported when it cannot mean an allowed accessor.
+     */
+    public static function isRejectedOnEveryObject(string $method): bool
+    {
+        return 1 === preg_match('/^(set|add|remove)[A-Z]/', $method)
+            || \in_array(strtolower($method), self::REJECTED_METHODS, true);
+    }
+
     private function isMethodAllowed(object $obj, string $method): bool
     {
         // Reachable through associations (e.g. created-by fields), but holds the password hash.
@@ -127,7 +149,7 @@ final class TemplateSecurityPolicy implements SecurityPolicyInterface
 
         $lowerMethod = strtolower($method);
         if ($obj instanceof \DateTimeInterface) {
-            return \in_array($lowerMethod, ['format', 'gettimestamp'], true);
+            return \in_array($lowerMethod, self::DATE_METHODS, true);
         }
         if ($obj instanceof \DateInterval) {
             return 'format' === $lowerMethod;

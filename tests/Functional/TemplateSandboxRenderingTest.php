@@ -9,6 +9,7 @@ use App\Entity\TemplateType;
 use App\Service\TemplatePreview\TemplatePreviewProviderRegistry;
 use App\Service\TemplatesService;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Command\Command;
@@ -88,7 +89,9 @@ final class TemplateSandboxRenderingTest extends KernelTestCase
         }
     }
 
-    public function testCheckCommandListsTemplatesThatUseDisallowedFeatures(): void
+    #[TestWith(["<p>[[ source('base.html.twig') ]]</p>", 'source'])]
+    #[TestWith(["[% for position in apartmentPositions %][[ position.startDate.modify('+1 day')|date('d.m.Y') ]][% endfor %]", 'modify'])]
+    public function testCheckCommandListsTemplatesThatUseDisallowedFeatures(string $text, string $rejected): void
     {
         self::bootKernel();
         $tester = new CommandTester(new Application(self::$kernel)->find('app:templates:check'));
@@ -99,7 +102,7 @@ final class TemplateSandboxRenderingTest extends KernelTestCase
         $template = new Template();
         $template->setTemplateType($type);
         $template->setName('Sandbox probe '.uniqid());
-        $template->setText("<p>[[ source('base.html.twig') ]]</p>");
+        $template->setText($text);
         $template->setParams('{}');
         $this->em()->persist($template);
         $this->em()->flush();
@@ -107,6 +110,7 @@ final class TemplateSandboxRenderingTest extends KernelTestCase
         try {
             self::assertSame(Command::FAILURE, $tester->execute([]));
             self::assertStringContainsString($template->getName(), $tester->getDisplay());
+            self::assertStringContainsString('"'.$rejected.'"', $tester->getDisplay());
         } finally {
             $this->em()->remove($template);
             $this->em()->flush();

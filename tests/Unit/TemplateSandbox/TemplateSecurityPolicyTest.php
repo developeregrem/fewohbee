@@ -36,6 +36,8 @@ final class TemplateSecurityPolicyTest extends TestCase
         yield 'doctrine proxy of an entity' => [new class extends Reservation {}, 'getRemark'];
         yield 'dto getter' => [new OriginFee(10.0, 100.0), 'getAmount'];
         yield 'date format' => [new \DateTimeImmutable(), 'format'];
+        yield 'date difference' => [new \DateTimeImmutable(), 'diff'];
+        yield 'difference of a mutable date' => [new \DateTime(), 'diff'];
         yield 'interval format' => [new \DateInterval('P1D'), 'format'];
         yield 'collection count' => [new ArrayCollection(), 'count'];
         yield 'collection first' => [new ArrayCollection(), 'first'];
@@ -62,6 +64,55 @@ final class TemplateSecurityPolicyTest extends TestCase
         yield 'collection mutation' => [new ArrayCollection(), 'clear'];
         yield 'collection add' => [new ArrayCollection(), 'add'];
         yield 'non-application object' => [new \ArrayObject(), 'getArrayCopy'];
+    }
+
+    #[DataProvider('callsRejectedOnEveryObject')]
+    public function testCallsNoObjectAllowsAreKnownByName(string $method): void
+    {
+        self::assertTrue(TemplateSecurityPolicy::isRejectedOnEveryObject($method));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function callsRejectedOnEveryObject(): iterable
+    {
+        foreach (['setRemark', 'addCustomer', 'removeCustomer', 'modify', 'MODIFY', 'sub', 'setTime', 'clear', 'removeElement', 'filter'] as $method) {
+            yield $method => [$method];
+        }
+    }
+
+    /**
+     * Saving a template is refused for these names, so none of them may be an accessor that
+     * renders. Twig calls getRemark() for remark() as well.
+     */
+    public function testNoAccessorOfTheTemplateDataIsReportedByName(): void
+    {
+        $source = \dirname(__DIR__, 3).'/src/';
+        $reported = [];
+        $checked = 0;
+
+        foreach (['Entity', 'Dto'] as $folder) {
+            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($source.$folder, \FilesystemIterator::SKIP_DOTS));
+            foreach ($files as $file) {
+                $class = 'App\\'.strtr(substr($file->getPathname(), \strlen($source), -4), '/', '\\');
+                if (!class_exists($class)) {
+                    continue;
+                }
+                foreach (get_class_methods($class) as $method) {
+                    if (1 !== preg_match('/^(?:get|is|has)([A-Z0-9_].*)$/', $method, $matches)) {
+                        continue;
+                    }
+                    ++$checked;
+                    foreach ([$method, $matches[1], lcfirst($matches[1])] as $name) {
+                        if (TemplateSecurityPolicy::isRejectedOnEveryObject($name)) {
+                            $reported[] = $class.'::'.$method.' as '.$name;
+                        }
+                    }
+                }
+            }
+        }
+
+        self::assertSame([], $reported);
+        self::assertGreaterThan(500, $checked);
     }
 
     #[DataProvider('allowedProperties')]

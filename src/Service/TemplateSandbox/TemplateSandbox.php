@@ -15,8 +15,14 @@ use Twig\Error\Error;
 use Twig\Error\SyntaxError;
 use Twig\Extension\ExtensionInterface;
 use Twig\Loader\ArrayLoader;
+use Twig\Node\Expression\ConstantExpression;
+use Twig\Node\Expression\GetAttrExpression;
+use Twig\Node\Node;
 use Twig\Sandbox\Sandbox;
 use Twig\Sandbox\SecurityError;
+use Twig\Sandbox\SecurityNotAllowedMethodError;
+use Twig\Source;
+use Twig\Template;
 
 /**
  * Renders user-authored template text (editor syntax already converted to Twig).
@@ -82,8 +88,9 @@ final class TemplateSandbox
      *
      * Twig checks a template's tags, filters, functions and tests right before it executes any
      * of it, so one render with an empty context finds every such violation. Without data, other
-     * runtime errors are expected and ignored. Methods and properties depend on the data and are
-     * checked when the template is rendered for real.
+     * runtime errors are expected and ignored. Method calls no data object allows are found in the
+     * source, also in branches and loops. Whether any other access is allowed depends on the data
+     * and is only checked when the template is rendered for real.
      *
      * @throws SyntaxError
      * @throws SecurityError
@@ -99,6 +106,24 @@ final class TemplateSandbox
             throw $e;
         } catch (\Throwable) {
             // Missing data, not a sandbox violation.
+        }
+
+        $this->checkMethodCalls($this->environment->parse($this->environment->tokenize(new Source($source, 'template'))));
+    }
+
+    /** @throws SecurityNotAllowedMethodError for a call like date.modify(), which no object allows */
+    private function checkMethodCalls(Node $node): void
+    {
+        if ($node instanceof GetAttrExpression && Template::METHOD_CALL === $node->getAttribute('type')) {
+            $name = $node->getNode('attribute');
+            $method = $name instanceof ConstantExpression ? (string) $name->getAttribute('value') : '';
+            if (TemplateSecurityPolicy::isRejectedOnEveryObject($method)) {
+                throw new SecurityNotAllowedMethodError(\sprintf('Calling "%s" method is not allowed.', $method), '', $method);
+            }
+        }
+
+        foreach ($node as $child) {
+            $this->checkMethodCalls($child);
         }
     }
 

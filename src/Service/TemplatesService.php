@@ -278,8 +278,8 @@ class TemplatesService
     /**
      * Check a template's body and subject against the template sandbox, without sample data.
      *
-     * Finds disallowed tags, filters, functions and tests without sample data (see
-     * {@see TemplateSandbox::validate()}). Methods and properties depend on the data and are
+     * Finds disallowed tags, filters, functions, tests and method calls such as setters (see
+     * {@see TemplateSandbox::validate()}). Other access to data depends on the data and is
      * checked while rendering. Syntax errors are not reported here; preview and rendering do.
      *
      * @return string|null Friendly message for the first violation, null when the template is allowed
