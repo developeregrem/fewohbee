@@ -237,6 +237,26 @@ class PricePromiseService
     }
 
     /**
+     * The price rules that changed the room price of the reservation, by name and each once, in
+     * the order of the nights: from its promise, so a rule renamed or deleted since keeps the
+     * name the stay was booked with. Rules without effect on the price, e.g. on a night with a
+     * day price, are not among them.
+     *
+     * @return list<string>
+     */
+    public function appliedRuleNames(Reservation $reservation): array
+    {
+        $names = [];
+        foreach ($this->priceService->getNightRates($reservation) as $rate) {
+            foreach ($rate->adjustment->rules ?? [] as [$name]) {
+                $names[] = $name;
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
      * A promise that covers nothing, for a reservation that could not be priced. It marks the
      * reservation as handled; its price keeps coming from the price list.
      *

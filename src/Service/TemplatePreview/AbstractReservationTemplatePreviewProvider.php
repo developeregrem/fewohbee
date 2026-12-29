@@ -232,6 +232,15 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
                 'complexity' => 'easy',
                 'content' => "<table style=\"width: 100%;\" data-if=\"miscPositions\">\n  <tbody>\n    <tr>\n      <th>{{ 'invoice.position.service'|trans }}</th>\n      <th>{{ 'invoice.position.amount'|trans }}</th>\n      <th style=\"text-align: right;\">{{ 'invoice.price.single'|trans }}</th>\n      <th style=\"text-align: right;\">{{ 'reservation.price'|trans }}</th>\n    </tr>\n    <tr data-repeat=\"miscPositions\" data-repeat-as=\"position\">\n      <td>[[ position.description ]]</td>\n      <td>[[ position.amount ]]</td>\n      <td style=\"text-align: right;\">[[ position.priceFormated ]] €</td>\n      <td style=\"text-align: right;\">[[ position.totalPrice ]] €</td>\n    </tr>\n    <tr>\n      <td colspan=\"4\" style=\"text-align: right;\">[[ sumMisc ]] €</td>\n    </tr>\n  </tbody>\n</table>",
             ],
+            [
+                // Starts with the name the early booking rule is suggested with
+                'id' => 'reservation.price_rule_text',
+                'label' => 'templates.editor.reservation.price_rule_text',
+                'description' => 'templates.editor.reservation.price_rule_text.desc',
+                'group' => 'templates.editor.group.reservation',
+                'complexity' => 'easy',
+                'content' => "<p data-if=\"'{{ 'price_rules.template.early_bird'|trans }}' in appliedPriceRuleNames\">{{ 'templates.editor.reservation.price_rule_text.sample'|trans }}</p>",
+            ],
         ];
     }
 
@@ -250,6 +259,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
             'apartmentPositions' => ['class' => InvoiceAppartment::class, 'collection' => true],
             'apartmentModifierPositions' => ['class' => InvoicePosition::class, 'collection' => true],
             'miscPositions' => ['class' => InvoicePosition::class, 'collection' => true],
+            'appliedPriceRuleNames' => ['type' => 'array'],
         ];
     }
 
@@ -372,6 +382,7 @@ abstract class AbstractReservationTemplatePreviewProvider implements ITemplatePr
             'apartmentPositions' => [],
             'apartmentModifierPositions' => [],
             'miscPositions' => [],
+            'appliedPriceRuleNames' => [],
         ];
 
         return $this->appendPreviewMeta($params, $ctx);

@@ -335,6 +335,9 @@ templates.preview.snippet.gdpr.addresses.desc: Inserts one block per stored cust
 templates.preview.snippet.gdpr.reservations.desc: Inserts one block per reservation with stay, booking source, guest count, and invoices.
 templates.editor.reservation.appartment_positions.desc: Inserts a table with all booked rooms, stay dates, guest counts, and prices, followed by the surcharges and discounts on the room price (e.g. per additional person) and the sum.
 templates.editor.reservation.misc_positions.desc: Inserts a table with all further services of the reservation, with number, unit price and price, and the sum below. Without any, the table is left out.
+templates.editor.reservation.price_rule_text: Text for a price rule
+templates.editor.reservation.price_rule_text.desc: 'Inserts a paragraph that only appears if the named price rule changed the room price of the reservation, e.g. for the terms of an early booking discount. Enter the name of the rule in code mode, exactly as under "Price rules".'
+templates.editor.reservation.price_rule_text.sample: Special terms apply to this booking.
 templates.editor.reservation.price.total.desc: Returns the total price of all rooms, with the surcharges and discounts on the room price.
 templates.send: Send
 templates.file.label: Label

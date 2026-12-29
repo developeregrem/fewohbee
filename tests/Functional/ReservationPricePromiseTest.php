@@ -10,6 +10,7 @@ use App\Entity\Enum\DayPriceSource;
 use App\Entity\Enum\InvoiceStatus;
 use App\Entity\Enum\ModifierType;
 use App\Entity\Enum\PercentageBase;
+use App\Entity\Enum\PriceRuleCondition;
 use App\Entity\Enum\TaxCalculationMode;
 use App\Entity\GuestCategory;
 use App\Entity\GuestCategoryModifier;
@@ -19,12 +20,16 @@ use App\Entity\PriceRule;
 use App\Entity\Reservation;
 use App\Entity\ReservationOrigin;
 use App\Entity\ReservationStatus;
+use App\Entity\Template;
+use App\Entity\TemplateType;
 use App\Entity\TouristTax;
 use App\Entity\User;
 use App\Repository\ReservationRepository;
 use App\Service\InvoiceService;
 use App\Service\OnlineBooking\PublicPricingService;
 use App\Service\Pricing\PricePromiseService;
+use App\Service\ReservationService;
+use App\Service\TemplatesService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -208,6 +213,41 @@ final class ReservationPricePromiseTest extends WebTestCase
             self::assertSame([['Messe', '10.00']], $night['d']['r'] ?? null);
         } finally {
             $this->em()->remove($this->em()->find(PriceRule::class, $rule->getId()));
+            $this->em()->flush();
+        }
+    }
+
+    public function testATemplateShowsATextOnlyForBookingsAPriceRuleApplied(): void
+    {
+        $client = $this->authenticatedClient();
+        $type = $this->em()->getRepository(TemplateType::class)->findOneBy(['name' => 'TEMPLATE_RESERVATION_PDF']);
+        $client->request('GET', '/settings/templates/snippets/'.$type?->getId());
+        self::assertResponseIsSuccessful();
+        $snippets = array_column(json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR), 'content', 'id');
+        $snippet = $snippets['reservation.price_rule_text'] ?? '';
+
+        $this->createRoomPrice('80.00');
+        $rule = new PriceRule();
+        $rule->setName('Frühbucher');
+        $rule->setCondition(PriceRuleCondition::EARLY_BIRD, days: 720);
+        $rule->setPercent(-10.0);
+        $this->em()->persist($rule);
+        $this->em()->flush();
+        $ruleId = $rule->getId();
+
+        try {
+            $early = $this->createReservation('+725 days', withPromise: true);
+            $late = $this->createReservation('+712 days', withPromise: true);
+
+            self::assertStringContainsString('Für diese Buchung gelten besondere Bedingungen.', $this->renderTemplate($snippet, $early));
+            self::assertSame('', $this->renderTemplate($snippet, $late), 'The stay is too near for the rule');
+            self::assertSame('Frühbucher', $this->renderTemplate("[[ appliedPriceRuleNames|join(', ') ]]", $late, $early));
+
+            $rule->setName('Frühbucher 2027');
+            $this->em()->flush();
+            self::assertSame('Frühbucher', $this->renderTemplate("[[ appliedPriceRuleNames|join(', ') ]]", $early), 'The booking keeps the name it was made with');
+        } finally {
+            $this->em()->remove($this->em()->find(PriceRule::class, $ruleId));
             $this->em()->flush();
         }
     }
@@ -479,6 +519,13 @@ final class ReservationPricePromiseTest extends WebTestCase
         $this->em()->flush();
 
         return $reservation;
+    }
+
+    private function renderTemplate(string $text, Reservation ...$reservations): string
+    {
+        $params = self::getContainer()->get(ReservationService::class)->buildTemplateRenderParams(new Template(), array_values($reservations));
+
+        return trim(self::getContainer()->get(TemplatesService::class)->renderTemplateString($text, $params));
     }
 
     private function apartment(): Appartment

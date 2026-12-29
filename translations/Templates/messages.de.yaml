@@ -300,6 +300,9 @@ templates.preview.snippet.gdpr.addresses.desc: 'Fügt für jede gespeicherte Kun
 templates.preview.snippet.gdpr.reservations.desc: 'Fügt für jede Reservierung einen Block mit Aufenthalt, Buchungsquelle, Gästezahl und Rechnungen ein.'
 templates.editor.reservation.appartment_positions.desc: 'Fügt eine Tabelle mit allen gebuchten Zimmern, Aufenthaltszeiträumen, Gästezahlen und Preisen ein, darunter die Aufschläge und Ermäßigungen zum Zimmerpreis (z. B. je weitere Person) und die Summe.'
 templates.editor.reservation.misc_positions.desc: 'Fügt eine Tabelle mit allen weiteren Leistungen der Reservierung ein, mit Anzahl, Einzelpreis und Preis, darunter die Summe. Hat die Reservierung keine, entfällt die Tabelle.'
+templates.editor.reservation.price_rule_text: 'Text bei Preisregel'
+templates.editor.reservation.price_rule_text.desc: 'Fügt einen Absatz ein, der nur erscheint, wenn die genannte Preisregel den Zimmerpreis der Reservierung verändert hat, z. B. für die Bedingungen eines Frühbucherrabatts. Den Namen der Regel in der Code-Ansicht genauso eintragen wie unter „Preisregeln“.'
+templates.editor.reservation.price_rule_text.sample: 'Für diese Buchung gelten besondere Bedingungen.'
 templates.editor.reservation.price.total.desc: 'Gibt den Gesamtpreis aller Zimmer aus, mit den Aufschlägen und Ermäßigungen zum Zimmerpreis.'
 templates.send: Senden
 templates.file.label: Bezeichnung

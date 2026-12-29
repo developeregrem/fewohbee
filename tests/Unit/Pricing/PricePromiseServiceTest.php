@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Pricing;
 use App\Dto\PriceBreakdown;
 use App\Dto\Pricing\NightRate;
 use App\Dto\Pricing\PricePromise;
+use App\Dto\Pricing\RateAdjustment;
 use App\Entity\Appartment;
 use App\Entity\Price;
 use App\Entity\Reservation;
@@ -219,6 +220,21 @@ final class PricePromiseServiceTest extends TestCase
         self::assertSame([], $promise->extras);
     }
 
+    public function testTheAppliedRulesAreNamedOnceOverAllNights(): void
+    {
+        $night = new \DateTimeImmutable('2026-12-20');
+        $plain = NightRate::live($night, $this->price(17, '80.00'));
+        $priceService = $this->createStub(PriceService::class);
+        $priceService->method('getNightRates')->willReturn([
+            $plain,
+            null, // a night without any price
+            $plain->adjusted('72.00', new RateAdjustment('80.00', -10.0, [['Frühbucher', -10.0]])),
+            $plain->adjusted('80.80', new RateAdjustment('80.00', 1.0, [['Wochenende', 11.0], ['Frühbucher', -10.0]])),
+        ]);
+
+        self::assertSame(['Frühbucher', 'Wochenende'], $this->serviceWith($priceService)->appliedRuleNames(new Reservation()));
+    }
+
     /**
      * @param list<Price> $nightPrices live price row per night, starting at the arrival night
      * @param list<Price> $existing    price rows that still exist
@@ -259,6 +275,11 @@ final class PricePromiseServiceTest extends TestCase
             }
         );
 
+        return $this->serviceWith($priceService, $today);
+    }
+
+    private function serviceWith(PriceService $priceService, string $today = '2026-10-02'): PricePromiseService
+    {
         return new PricePromiseService(
             $priceService,
             $this->createStub(InvoiceService::class),

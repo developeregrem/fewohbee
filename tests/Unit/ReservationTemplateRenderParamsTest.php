@@ -12,6 +12,7 @@ use App\Entity\Template;
 use App\Repository\GuestCategoryRepository;
 use App\Service\AvailabilityService;
 use App\Service\InvoiceService;
+use App\Service\Pricing\PricePromiseService;
 use App\Service\ReservationService;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -70,7 +71,23 @@ final class ReservationTemplateRenderParamsTest extends TestCase
         self::assertSame('540,00', $params['totalPrice']);
     }
 
-    private function createService(InvoiceService $invoiceService): ReservationService
+    public function testTheAppliedPriceRulesCoverAllReservationsOfTheTemplate(): void
+    {
+        $invoiceService = $this->createStub(InvoiceService::class);
+        $first = new Reservation();
+        $second = new Reservation();
+        $pricePromises = $this->createStub(PricePromiseService::class);
+        $pricePromises->method('appliedRuleNames')->willReturnMap([
+            [$first, ['Wochenende']],
+            [$second, ['Frühbucher', 'Wochenende']],
+        ]);
+
+        $params = $this->createService($invoiceService, $pricePromises)->buildTemplateRenderParams(new Template(), [$first, $second]);
+
+        self::assertSame(['Wochenende', 'Frühbucher'], $params['appliedPriceRuleNames']);
+    }
+
+    private function createService(InvoiceService $invoiceService, ?PricePromiseService $pricePromises = null): ReservationService
     {
         return new ReservationService(
             $this->createStub(EntityManagerInterface::class),
@@ -80,7 +97,7 @@ final class ReservationTemplateRenderParamsTest extends TestCase
             $this->createStub(GuestCategoryRepository::class),
             $this->createStub(AvailabilityService::class),
             new \App\Service\ReservationPeriodService(),
-            $this->createStub(\App\Service\Pricing\PricePromiseService::class),
+            $pricePromises ?? $this->createStub(PricePromiseService::class),
         );
     }
 }

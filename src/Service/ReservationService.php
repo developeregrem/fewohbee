@@ -881,6 +881,10 @@ class ReservationService
             'reservation1' => $reservation,
             'address' => $address,
             'reservations' => $param,
+            // For texts that depend on a rule, e.g. the terms of an early booking discount.
+            'appliedPriceRuleNames' => array_values(array_unique(array_merge(
+                ...array_map($this->pricePromises->appliedRuleNames(...), $param),
+            ))),
         ];
         $prices = $this->getTotalPricesForTemplate($param);
 
