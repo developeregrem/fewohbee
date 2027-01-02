@@ -1,0 +1,80 @@
+CUSTOMER_ADDRESS_TYPE_ADDITIONAL: 'alta'
+CUSTOMER_ADDRESS_TYPE_BUSINESS: 'Firmă'
+CUSTOMER_ADDRESS_TYPE_PRIVATE: 'Personală'
+customer.action: 'Acțiune'
+customer.additional: 'Suplimentar'
+customer.address: 'Adresă'
+customer.address.add: 'Adaugă o adresă nouă'
+customer.address.delete: 'Șterge adresa'
+customer.addresstype: 'Tip'
+customer.birthday: 'Data nașterii'
+customer.nationality: 'Cetățenie'
+customer.nationality_unknown: 'Nespecificată'
+customer.locale: 'Limba pentru e-mailuri'
+customer.locale_help: 'E-mailurile automate către acest oaspete folosesc varianta șablonului în limba aleasă, dacă există.'
+customer.city: 'Localitate'
+customer.company: 'Firmă'
+customer.contact: 'Contact'
+customer.contactdata: 'Date de contact'
+customer.count.books: 'Număr de rezervări'
+customer.country: 'Țară'
+customer.delete.ask: >-
+  Confirmați ștergerea acestui oaspete? Notă: toate rezervările anterioare vor
+  apărea ca fiind făcute de un oaspete „șters”.
+customer.details: 'Detaliile oaspetelui'
+customer.email: 'E-mail'
+Family: 'Familia'
+customer.fax: 'Fax'
+customer.firstname: 'Prenume'
+customer.flash.create.success: 'Oaspetele a fost adăugat.'
+customer.flash.delete.error.still.in.use: >-
+  Oaspetele nu poate fi șters, deoarece apare într-o rezervare curentă sau
+  viitoare.
+customer.flash.delete.success: 'Oaspetele a fost șters.'
+customer.flash.edit.success: 'Datele oaspetelui au fost modificate.'
+customer.id.number: 'Numărul actului de identitate'
+customer.id.type.driving_licence: 'Permis de conducere'
+customer.id.type.name: 'Tipul actului de identitate'
+customer.id.type.national_id: 'Carte de identitate'
+customer.id.type.passport: 'Pașaport'
+customer.lastname: 'Nume'
+customer.list.bookings: '{0}Nicio rezervare|{1}1 rezervare|]1,20[%count% rezervări|[20,Inf[%count% de rezervări'
+customer.list.bookings.header: 'Rezervări'
+customer.list.count: '{0}Niciun oaspete|{1}1 oaspete|]1,20[%count% oaspeți|[20,Inf[%count% de oaspeți'
+customer.list.empty: 'Nu a fost găsit niciun oaspete'
+customer.list.empty.hint: 'Modificați căutarea sau adăugați un oaspete nou.'
+customer.list.name: 'Nume'
+customer.mobilephone: 'Telefon mobil'
+Mr: 'Domnul'
+Ms: 'Doamna'
+customer.person: 'Persoană'
+customer.phone: 'Telefon'
+customer.remark: 'Observații'
+customer.salutation: 'Formulă de adresare'
+customer.search.addresses: 'Căutați adrese…'
+customer.search.placeholder: 'Căutați oaspeți'
+customer.template: 'Șablon'
+customer.zip: 'Cod poștal'
+customer.buyerVatId: 'Cod de TVA (cumpărător)'
+customer.invoiceEmail.label: 'E-mail pentru facturi'
+customer.invoiceEmail.placeholder: 'doar dacă este diferit'
+customer.buyerReference.label: 'Referința clientului'
+customer.buyerReference.placeholder: 'de ex. Leitweg-ID'
+customer.buyerReference.hint: >-
+  Un identificator stabilit de oaspete pentru evidența sa internă, cunoscut și
+  ca Leitweg-ID.
+customer.cardNumber: 'Numărul cardului'
+customer.cardNumber.hint: >-
+  Introduceți doar ultimele 4-6 cifre ale cardului, niciodată numărul complet.
+customer.cardHolder.label: 'Titularul cardului'
+customer.cardHolder.hint: >-
+  Câmpurile „Titularul cardului” (opțional) și „Numărul cardului” (obligatoriu)
+  țin de metoda de plată cu cardul.
+customer.accountIBAN.label: 'IBAN'
+customer.accountIBAN.hint: >-
+  Pentru plata prin debitare directă trebuie completate IBAN-ul și numărul de
+  referință al mandatului.
+customer.mandateReference.label: 'Numărul de referință al mandatului'
+customer.reservation.history: 'Istoricul rezervărilor'
+customer.reservation.history.empty: 'Nu a fost găsită nicio rezervare.'
+customer.reservation.history.period: 'Perioadă'

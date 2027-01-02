@@ -1,0 +1,26 @@
+login:
+  oidc:
+    error:
+      already_linked: >-
+        Acest utilizator este deja asociat cu alt cont SSO. Contactați
+        administratorul.
+      ambiguous: >-
+        Această adresă de e-mail aparține mai multor utilizatori. Contactați
+        administratorul.
+      disabled: >-
+        Autentificarea SSO nu este disponibilă momentan. Contactați
+        administratorul.
+      email_unverified: >-
+        Furnizorul dumneavoastră de identitate nu a confirmat adresa de e-mail,
+        așa că autentificarea nu este posibilă.
+      inactive: 'Acest cont de utilizator este dezactivat.'
+      no_match: >-
+        Nu există un utilizator FewohBee pentru acest cont. Cereți
+        administratorului să creeze unul.
+      password_disabled: >-
+        Autentificarea cu parolă este dezactivată. Autentificați-vă prin SSO.
+      provider: 'Autentificarea a fost anulată.'
+      state: >-
+        Autentificarea a expirat sau a fost întreruptă. Încercați din nou.
+      token: >-
+        Autentificarea nu a putut fi finalizată. Încercați din nou.

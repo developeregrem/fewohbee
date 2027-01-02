@@ -1,0 +1,47 @@
+login:
+  copy: 'FewohBee'
+  description: 'Autentificați-vă'
+  oidc: 'Autentificare prin SSO'
+  password:
+    placeholder: 'Parolă'
+  pwforgotten:
+    button: 'Trimite linkul'
+    description: 'Ați uitat parola? O puteți reseta aici.'
+    email: 'E-mail'
+    flash:
+      error: 'Introduceți adresa de e-mail.'
+    hint: 'Introduceți adresa de e-mail. Veți primi un link pentru a stabili o parolă nouă.'
+    link: 'Ați uitat parola?'
+    mail:
+      end: 'FewohBee'
+      greeting: 'Bună ziua,'
+      ignore: >-
+        Dacă nu ați cerut acest lucru, ștergeți pur și simplu acest e-mail.
+        Parola dumneavoastră rămâne neschimbată.
+      subject: 'Linkul pentru resetarea parolei'
+      text1: 'folosiți linkul de mai jos pentru a stabili o parolă nouă.'
+      valid: 'Linkul expiră în %validity%.'
+    reset:
+      button: 'Resetează parola'
+      description: 'Resetarea parolei'
+      password: 'Parolă nouă'
+      passwordrepeat: 'Repetați parola'
+      title: 'Resetarea parolei'
+    sent:
+      back: 'Înapoi la autentificare'
+      description: >-
+        Dacă adresa dumneavoastră de e-mail este salvată în FewohBee, veți primi
+        în curând un e-mail cu un link. Folosiți-l pentru a stabili o parolă
+        nouă.
+      hint: 'Nu ați primit niciun e-mail? Verificați și dosarul de spam.'
+      title: 'Verificați-vă e-mailul'
+    title: 'Parolă uitată'
+  rememberme: 'Ține-mă minte'
+  submit:
+    value: 'Autentificare'
+  title: 'Autentificare'
+  username:
+    placeholder: 'Nume de utilizator'
+  passkey: 'Autentificare cu passkey'
+  webauthn:
+    failure: 'Autentificarea nu a reușit'
