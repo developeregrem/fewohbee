@@ -1,0 +1,4 @@
+guest_checkin:
+  public:
+    extras:
+      changed: "Un serviciu sau prețul lui s-a schimbat. Reîncărcați pagina și verificați selecția."
